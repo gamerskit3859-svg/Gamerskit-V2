@@ -7,7 +7,7 @@ import { CouponModel } from "../models/Coupon.js";
 import { getEffectivePrice } from "../lib/pricing.js";
 import { getOrderDeliveryCharge } from "../lib/delivery.js";
 import { adminRequired, authPayloadFromRequest } from "../lib/auth.js";
-import { hashUserData, newEventId, sendCapiEvent } from "../lib/fb.js";
+import { firstIp, hashUserData, newEventId, sendCapiEvent } from "../lib/fb.js";
 import { setPrivateNoStore } from "../lib/http.js";
 import {
   fetchCourierStatus,
@@ -563,12 +563,19 @@ router.post("/", async (req, res) => {
   await Promise.all([...stockUpdates, couponUpdate].filter(Boolean));
 
   // Fire CAPI Purchase event (deduplicated with Pixel via eventId)
-  const [firstName, ...rest] = data.customer.name.split(" ");
+  const [firstName, ...rest] = data.customer.name.trim().split(/\s+/);
+  const isStorefront = data.source !== "manual";
+  // Meta rejects "website" events without event_source_url. The checkout
+  // POST comes straight from the browser, so Origin is the storefront.
+  const siteOrigin =
+    (typeof req.headers.origin === "string" && req.headers.origin) ||
+    "https://gamerskitbd.com";
   void sendCapiEvent({
     event_name: "Purchase",
     event_id: eventId,
     event_time: Math.floor(Date.now() / 1000),
-    action_source: data.source === "manual" ? "system_generated" : "website",
+    action_source: isStorefront ? "website" : "system_generated",
+    event_source_url: isStorefront ? `${siteOrigin}/checkout` : undefined,
     user_data: {
       ...hashUserData({
         email: data.customer.email || undefined,
@@ -578,12 +585,22 @@ router.post("/", async (req, res) => {
         // CAPI's city field accepts either pair; prefer the legacy `city`
         // when present, fall back to the storefront's `district`.
         city: data.customer.city ?? data.customer.district,
-        externalId: orderNumber,
+        // A stable per-customer id (not the order number, which is new
+        // every time and so never matches anyone).
+        externalId: userId ? String(userId) : data.customer.phone.replace(/\D/g, ""),
       }),
       fbp: data.fbp,
       fbc: data.fbc,
-      client_user_agent: data.clientUserAgent,
-      client_ip_address: data.clientIp,
+      // Storefront orders are POSTed by the shopper's browser, so the request
+      // itself carries their IP/UA. Manual orders come from the admin, whose
+      // IP must not be attributed to the customer.
+      client_user_agent:
+        data.clientUserAgent ?? (isStorefront ? req.headers["user-agent"] : undefined),
+      client_ip_address:
+        data.clientIp ??
+        (isStorefront
+          ? firstIp(req.headers["x-forwarded-for"]) ?? firstIp(req.ip)
+          : undefined),
     },
     custom_data: {
       currency: "BDT",

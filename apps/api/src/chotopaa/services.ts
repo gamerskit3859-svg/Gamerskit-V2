@@ -12,7 +12,7 @@
  *   age groups  src/modules/age-group/age-group.services.js
  *   videos      src/modules/video/video.services.js (getPublicVideos)
  * When one of those changes, change it here too and run the parity check
- * (chotopaa: deploy/read-api/compare-read-api.mjs).
+ * (chotopaa: chotopaa-backend/deploy/read-api/compare-read-api.mjs).
  */
 import mongoose from "mongoose";
 import { getChotopaaDb } from "./db.js";
@@ -241,7 +241,12 @@ export async function getAllProducts(query: Query) {
 /** By slug (preferred) or ObjectId, with `effectiveSizeChart` added. */
 export async function getSingleProduct(identifier: string) {
   const m = await models();
-  const query = isObjectId(identifier) ? { _id: identifier } : { slug: identifier };
+  // Anonymous reads only: a hidden or deleted product is a 404, as in the list
+  // (mirrors ChotoPaa's getSingleProduct for a non-admin caller).
+  const query = {
+    ...(isObjectId(identifier) ? { _id: identifier } : { slug: identifier }),
+    isActive: { $ne: false },
+  };
 
   const product = await m.Product.findOne(query)
     .populate("category", "name slug displayName")
@@ -332,9 +337,9 @@ export async function getAllBlogs(query: Query) {
   if (typeof query.category === "string" && query.category && query.category !== "All") {
     filters.category = query.category.trim();
   }
-  if (query.isPublished !== undefined) {
-    filters.isPublished = query.isPublished === "true";
-  }
+  // Anonymous reads only ever see published posts — drafts are unreleased
+  // work (mirrors ChotoPaa's getAllBlogs for a non-admin caller).
+  filters.isPublished = true;
 
   const [data, total] = await Promise.all([
     m.Blog.find(filters).sort({ createdAt: -1 }).skip(skip).limit(limit),
@@ -349,7 +354,11 @@ export async function getAllBlogs(query: Query) {
 
 export async function getSingleBlog(identifier: string) {
   const m = await models();
-  const query = /^[0-9a-fA-F]{24}$/.test(identifier) ? { _id: identifier } : { slug: identifier };
+  const query = {
+    ...(/^[0-9a-fA-F]{24}$/.test(identifier) ? { _id: identifier } : { slug: identifier }),
+    // A draft is a 404 here, like a post that doesn't exist.
+    isPublished: true,
+  };
   const blog = await m.Blog.findOne(query);
   if (!blog) throw notFound("Blog post not found.");
   return blog;

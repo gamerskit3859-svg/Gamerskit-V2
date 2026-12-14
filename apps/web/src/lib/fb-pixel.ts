@@ -262,7 +262,7 @@ export function trackViewContent(product: {
   category?: string;
   price: number;
 }) {
-  const itemId = product.sku || product._id;
+  const itemId = product._id; // must match the catalog feed id (routes/feed.ts)
   return track({
     event: "ViewContent",
     contentIds: [itemId],
@@ -292,7 +292,7 @@ export function trackAddToCart(
   },
   quantity = 1,
 ) {
-  const itemId = product.sku || product._id;
+  const itemId = product._id; // must match the catalog feed id (routes/feed.ts)
   return track({
     event: "AddToCart",
     contentIds: [itemId],
@@ -320,9 +320,9 @@ export function trackInitiateCheckout(
     event: "InitiateCheckout",
     currency: "BDT",
     value: lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0),
-    contentIds: lines.map((line) => line.variantSku || line.productId),
+    contentIds: lines.map((line) => line.productId),
     items: lines.map((line) => ({
-      id: line.variantSku || line.productId,
+      id: line.productId,
       name: line.title,
       category: line.category,
       price: line.unitPrice,

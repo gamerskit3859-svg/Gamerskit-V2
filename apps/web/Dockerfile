@@ -1,11 +1,11 @@
 # ── stage 1: install deps ─────────────────────────────────────────────────────
-FROM node:20-alpine AS deps
+FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json ./
 RUN npm install
 
 # ── stage 2: build Next.js (NEXT_PUBLIC_* must be present here) ───────────────
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 WORKDIR /app
 
 # Build-time public vars — baked into the client bundle by Next.js.
@@ -36,7 +36,7 @@ COPY . .
 RUN npm run build
 
 # ── stage 3: minimal runtime using Next.js standalone output ──────────────────
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production

@@ -6,5 +6,3 @@ node_modules
 .git
 .gitignore
 *.md
-auth.json
-orders.json

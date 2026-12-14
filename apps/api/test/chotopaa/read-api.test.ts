@@ -59,6 +59,10 @@ async function seed() {
     { title: "Hidden product", isActive: true, order: 2, product: ids.p3 },
     { title: "Off", isActive: false, order: 0 },
   ]);
+  await db.collection("blogs").insertMany([
+    { title: "First Steps Guide", slug: "first-steps", isPublished: true, createdAt: new Date(1) },
+    { title: "Secret Launch", slug: "secret-launch", isPublished: false, createdAt: new Date(2) },
+  ]);
 }
 
 beforeAll(async () => {
@@ -70,6 +74,8 @@ beforeAll(async () => {
   process.env.CHOTOPAA_PURGE_SECRET = "purge-secret";
   process.env.CHOTOPAA_CORS_ORIGINS = "https://chotopaa.com";
   process.env.CHOTOPAA_CACHE_TTL_SECONDS = "60";
+  // Pinned: a developer's .env may set it, and the settings test expects none.
+  process.env.CHOTOPAA_BKASH_NUMBER = "";
   await seed();
   server = createApp().listen(0);
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/chotopaa/v1`;
@@ -136,6 +142,11 @@ describe("products", () => {
     expect(fallback.data.effectiveSizeChart).toHaveLength(DEFAULT_SIZE_CHART.length);
   });
 
+  it("answers a hidden or deleted product with a 404, even by slug or id", async () => {
+    expect((await get("/products/hidden-shoe")).status).toBe(404);
+    expect((await get(`/products/${ids.p3}`)).status).toBe(404);
+  });
+
   it("answers an unknown product with ChotoPaa's 404 envelope", async () => {
     const res = await get("/products/no-such-shoe");
     expect(res.status).toBe(404);
@@ -144,6 +155,20 @@ describe("products", () => {
       message: "Product not found.",
       error: { code: 404, description: "An unexpected error occurred. Please try again later." },
     });
+  });
+});
+
+describe("blogs", () => {
+  it("lists published posts only, whatever ?isPublished asks for", async () => {
+    for (const path of ["/blogs", "/blogs?isPublished=false"]) {
+      const body = await (await get(path)).json();
+      expect(body.data.map((b: { slug: string }) => b.slug)).toEqual(["first-steps"]);
+    }
+  });
+
+  it("answers a draft with a 404", async () => {
+    expect((await get("/blogs/first-steps")).status).toBe(200);
+    expect((await get("/blogs/secret-launch")).status).toBe(404);
   });
 });
 
