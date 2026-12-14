@@ -46,13 +46,46 @@ export function hashUserData(input: {
 }) {
   const out: NonNullable<FbServerEvent["user_data"]> = {};
   if (input.email) out.em = [sha256(input.email)];
-  if (input.phone) out.ph = [sha256(input.phone.replace(/\D/g, ""))];
+  if (input.phone) {
+    const phone = normalizePhone(input.phone);
+    if (phone) out.ph = [sha256(phone)];
+  }
   if (input.firstName) out.fn = [sha256(input.firstName)];
   if (input.lastName) out.ln = [sha256(input.lastName)];
-  if (input.city) out.ct = [sha256(input.city)];
+  if (input.city) {
+    const city = input.city.toLowerCase().replace(/[^a-z]/g, "");
+    if (city) out.ct = [sha256(city)];
+  }
   if (input.externalId) out.external_id = [sha256(input.externalId)];
+  // Every customer is in Bangladesh; country is a cheap match-quality boost.
+  out.country = [sha256("bd")];
   return out;
 }
+
+/**
+ * Meta wants phone numbers with the country code, digits only
+ * (8801712345678). Customers type 01712345678 or +880 1712-345678.
+ */
+export function normalizePhone(raw: string): string {
+  let d = raw.replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  if (/^01[3-9]\d{8}$/.test(d)) return `88${d}`;
+  if (/^1[3-9]\d{8}$/.test(d)) return `880${d}`;
+  return d;
+}
+
+/** x-forwarded-for can be "client, proxy1, proxy2"; Meta wants one IP. */
+export function firstIp(value: string | string[] | undefined): string | undefined {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const ip = raw?.split(",")[0]?.trim().replace(/^::ffff:/, "");
+  return ip || undefined;
+}
+
+export function capiConfigured(): boolean {
+  return Boolean(env.FB_PIXEL_ID && env.FB_CAPI_TOKEN);
+}
+
+let warnedMissingToken = false;
 
 export function newEventId(): string {
   return randomUUID();
@@ -65,8 +98,17 @@ export function newEventId(): string {
 export async function sendCapiEvent(
   event: FbServerEvent,
 ): Promise<{ ok: boolean; status: number; body: unknown }> {
-  if (!env.FB_PIXEL_ID || !env.FB_CAPI_TOKEN) {
-    if (env.NODE_ENV !== "production") {
+  if (!capiConfigured()) {
+    if (env.NODE_ENV === "production") {
+      // Log once so a missing token shows up in the container logs instead
+      // of every Purchase silently never reaching Meta.
+      if (!warnedMissingToken) {
+        warnedMissingToken = true;
+        console.warn(
+          "[fb] Conversions API DISABLED: FB_CAPI_TOKEN is not set, server events are not sent to Meta.",
+        );
+      }
+    } else {
       console.info(
         "[fb] CAPI skipped (missing FB_PIXEL_ID/FB_CAPI_TOKEN):",
         event.event_name,

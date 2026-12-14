@@ -1,8 +1,18 @@
 import { Router } from "express";
 import { z } from "zod";
-import { hashUserData, sendCapiEvent } from "../lib/fb.js";
+import { env } from "../env.js";
+import { capiConfigured, firstIp, hashUserData, sendCapiEvent } from "../lib/fb.js";
 
 const router = Router();
+
+/** Quick check that the Conversions API is wired up (no secrets returned). */
+router.get("/status", (_req, res) => {
+  res.json({
+    pixelId: env.FB_PIXEL_ID,
+    capiConfigured: capiConfigured(),
+    testEventCode: Boolean(env.FB_TEST_EVENT_CODE),
+  });
+});
 
 const eventSchema = z.object({
   event_name: z.string(),
@@ -63,7 +73,7 @@ router.post("/event", async (req, res) => {
       ...hashUserData(user_data ?? {}),
       fbp: user_data?.fbp,
       fbc: user_data?.fbc,
-      client_ip_address: (req.headers["x-forwarded-for"] as string) ?? req.ip,
+      client_ip_address: firstIp(req.headers["x-forwarded-for"]) ?? firstIp(req.ip),
       client_user_agent: req.headers["user-agent"],
     },
     custom_data: custom_data

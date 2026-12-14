@@ -7,7 +7,7 @@
  *   src/modules/product/product.attributes.js
  *   src/modules/product/size-chart.js
  * Change them there first, then here, then run the parity check
- * (chotopaa: deploy/read-api/compare-read-api.mjs).
+ * (chotopaa: chotopaa-backend/deploy/read-api/compare-read-api.mjs).
  */
 
 export const AGE_GROUPS = ["0-6m", "6-12m", "1-2y", "2-3y", "3-5y", "5-8y", "8-12y"] as const;

@@ -240,7 +240,7 @@ export default function CheckoutPage() {
         orderId: order.orderNumber,
         value: order.total,
         items: order.items.map((item) => ({
-          id: item.variantSku ?? item.productId ?? item.title,
+          id: item.productId ?? `custom-${item.title}`, // same id the server CAPI event sends
           name: item.title,
           category: cartLines.find((line) => line.productId === item.productId)
             ?.category,

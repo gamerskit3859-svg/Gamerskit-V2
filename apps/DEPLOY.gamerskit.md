@@ -3,12 +3,14 @@
 ## Architecture on the server
 
 ```
-internet → nginx (port 80/443)
-               ├─ /api/*  → apps-api  (Express, port 4000, internal)
-               └─ /*      → apps-web  (Next.js, port 3000, internal)
+internet → (your reverse proxy / TLS)
+               ├─ :4202 → gamerskit-api  (Express, container port 4000)
+               └─ :4200 → gamerskit-web  (Next.js, container port 3000)
 ```
 
-MongoDB Atlas is external — no database container is needed.
+Images are built and pushed from your own machine; the VPS only pulls them.
+MongoDB Atlas is external (GamersKit's cluster, plus ChotoPaa's own cluster
+for the ChotoPaa read API) — no database container is needed.
 
 ---
 
@@ -22,65 +24,84 @@ sudo usermod -aG docker $USER   # log out and back in after this
 
 ---
 
-## Deploy
+## Deploy an update
 
-### 1. Clone the repo
-
-```bash
-git clone https://github.com/YOUR_USER/YOUR_REPO.git /opt/gamerskit
-cd /opt/gamerskit/apps
-```
-
-### 2. Set secrets
+### 1. Build and push the images (local machine, from `apps/`)
 
 ```bash
-cp .env.gamerskit.example .env.gamerskit
-nano .env.gamerskit
+docker build -t nasi07/gamerskit-api:latest ./api
+docker build \
+  --build-arg NEXT_PUBLIC_API_URL=https://gamerskitbd.com \
+  --build-arg NEXT_PUBLIC_SITE_URL=https://gamerskitbd.com \
+  --build-arg NEXT_PUBLIC_GOOGLE_CLIENT_ID=... \
+  --build-arg NEXT_PUBLIC_GOOGLE_REDIRECT_URI=https://gamerskitbd.com/auth/google/callback \
+  --build-arg NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=... \
+  --build-arg NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET=... \
+  -t nasi07/gamerskit-web:latest ./web
+docker push nasi07/gamerskit-api:latest
+docker push nasi07/gamerskit-web:latest
 ```
 
-Fill in at minimum:
+> `NEXT_PUBLIC_*` values are baked into the web image at build time — setting
+> them in `.env.gamerskit` on the VPS does **not** change the browser bundle.
+> Pass every one you use as a `--build-arg` (see `web/Dockerfile`).
+
+### 2. Update `.env.gamerskit` on the VPS
+
+Compare it with `.env.gamerskit.example` and add any new variables. Core:
 
 | Variable | What to put |
 |---|---|
-| `NEXT_PUBLIC_API_URL` | Your public domain, e.g. `https://gamerskitbd.com` |
-| `MONGODB_URI` | Atlas connection string |
+| `MONGODB_URI` | GamersKit Atlas connection string |
 | `JWT_SECRET` | `openssl rand -hex 32` |
-| `ADMIN_PASSWORD` | Strong password for the bootstrap admin account |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Bootstrap admin account |
+| `CORS_ORIGIN` | `https://gamerskitbd.com,https://www.gamerskitbd.com` |
 
-Required only if you use the demo video admin (`/api/v1/gooblique/demo-videos`) —
-while these are blank, those upload routes return `503`:
+Admin AI assistant — while the key is blank, `/api/admin/ai` returns `503`:
 
 | Variable | What to put |
 |---|---|
-| `R2_ACCOUNT_ID` | Cloudflare account ID (R2 dashboard) |
-| `R2_ACCESS_KEY_ID` | R2 API token access key |
-| `R2_SECRET_ACCESS_KEY` | R2 API token secret |
-| `R2_BUCKET` | Bucket name, e.g. `gamerskit-media` |
-| `R2_PUBLIC_URL` | Public bucket base URL (custom domain or `r2.dev`), no trailing slash |
+| `ANTHROPIC_API_KEY` | Key from console.anthropic.com |
+| `AI_MODEL` | Model id (default `claude-sonnet-5`) |
 
-`.env.gamerskit` is git-ignored and never committed — keep it only on the server.
+ChotoPaa read API (`/api/chotopaa/v1`) — while `CHOTOPAA_MONGODB_URI` is blank,
+those routes return `503`; GamersKit itself is unaffected:
 
-### 3. Build and start
+| Variable | What to put |
+|---|---|
+| `CHOTOPAA_MONGODB_URI` | ChotoPaa's Atlas cluster, user with only the `read` role |
+| `CHOTOPAA_DB_NAME` | `chotopaa` |
+| `CHOTOPAA_CORS_ORIGINS` | `https://chotopaa.com,https://www.chotopaa.com` |
+| `CHOTOPAA_STOCK_ENFORCEMENT` | Same as `STOCK_ENFORCEMENT` on ChotoPaa's backend |
+| `CHOTOPAA_BKASH_NUMBER` | Same as `BKASH_NUMBER` on ChotoPaa's backend |
+| `CHOTOPAA_CACHE_TTL_SECONDS` | `60` |
+| `CHOTOPAA_PURGE_SECRET` | Same as `READ_API_PURGE_SECRET` on ChotoPaa's backend |
+
+Demo video uploads (`/api/v1/gooblique/demo-videos`) — all five required, else `503`:
+`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_URL`.
+
+`.env.gamerskit` holds live secrets — keep it only on the server.
+
+### 3. Pull and restart (VPS)
 
 ```bash
-docker compose -f docker-compose.gamerskit.yml --env-file .env.gamerskit build --no-cache
-docker compose -f docker-compose.gamerskit.yml --env-file .env.gamerskit up -d
+cd /opt/gamerskit/apps
+docker compose -f docker-compose.gamerskit.yml pull
+docker compose -f docker-compose.gamerskit.yml up -d
+docker image prune -f
 ```
 
-> **Important:** `NEXT_PUBLIC_API_URL` is baked into the client bundle during `docker compose build`.
-> If you change it (e.g. switch domains), you must rebuild the image.
+Tags are `:latest`, so `up -d` without `pull` keeps the old containers running.
+Env-file changes alone need only `up -d` (Compose recreates the containers).
 
 ### 4. Verify
 
 ```bash
-# Site loads
-curl -I http://localhost
-
-# API is reachable through the proxy
-curl http://localhost/api/health   # → { "ok": true, ... }
-
-# Container status
 docker compose -f docker-compose.gamerskit.yml ps
+curl http://localhost:4202/health                     # → { "ok": true, ... }
+curl -I http://localhost:4200                         # site loads
+curl http://localhost:4202/api/chotopaa/v1/settings   # 200 (503 = ChotoPaa DB not configured)
+docker compose -f docker-compose.gamerskit.yml logs --tail=50 api
 ```
 
 ---
@@ -105,7 +126,7 @@ docker compose build && docker compose up -d
 | View live logs | `docker compose -f docker-compose.gamerskit.yml logs -f` |
 | Tail a single service | `... logs -f web` or `... logs -f api` |
 | Restart a service | `... restart api` |
-| Pull updates + redeploy | `git pull && ... build && ... up -d` |
+| Pull updates + redeploy | `... pull && ... up -d` |
 | Stop everything | `... down` |
 
 ---
@@ -148,7 +169,8 @@ running Certbot.
 ## Notes on things to do manually on the server
 
 1. **Rotate secrets** — change `ADMIN_PASSWORD` and `JWT_SECRET` from any defaults before first start.
-2. **Atlas whitelist** — add your VPS IP to the MongoDB Atlas IP access list, or use `0.0.0.0/0` temporarily.
+2. **Atlas whitelist** — add your VPS IP to the IP access list of **both** Atlas clusters (GamersKit's and ChotoPaa's).
 3. **Rebuild on domain change** — `NEXT_PUBLIC_API_URL` is baked at build time. If you change the domain, run `docker compose build` again.
-4. **Image rebuilds** — `docker compose pull` updates only base images (node, nginx). After a `git pull`, always run `docker compose build`.
-5. **CORS** — set `CORS_ORIGIN` in `.env.gamerskit` to your production domain(s). The API rejects cross-origin requests that aren't listed.
+4. **Image rebuilds** — code changes reach the VPS only through a new image: build + push locally, then `pull` + `up -d` on the server.
+5. **CORS** — `CORS_ORIGIN` covers GamersKit's site; ChotoPaa's routes use `CHOTOPAA_CORS_ORIGINS` instead.
+6. **Proxy timeouts** — the admin AI assistant can take up to ~50s per answer. Whatever proxy sits in front of `:4202` must allow at least 60s for `/api/admin/ai` (see `nginx/gamerskit.conf`).
