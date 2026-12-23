@@ -31,12 +31,12 @@ export function getDeliveryCharge({ freeDelivery, district }: DeliveryChargeInpu
   return STANDARD_FEE;
 }
 
-// An order only carries free delivery when every line item qualifies —
-// there's a single shippingFee per order, not one per line.
+// One free-delivery product makes the whole order free: it all goes in the
+// same parcel, so adding something else must never bring a charge back.
 export function getOrderDeliveryCharge(
   items: Array<{ freeDelivery?: boolean }>,
   district?: string | null,
 ): number {
-  const allFreeDelivery = items.length > 0 && items.every((item) => item.freeDelivery === true);
-  return getDeliveryCharge({ freeDelivery: allFreeDelivery, district });
+  const freeDelivery = items.some((item) => item.freeDelivery === true);
+  return getDeliveryCharge({ freeDelivery, district });
 }

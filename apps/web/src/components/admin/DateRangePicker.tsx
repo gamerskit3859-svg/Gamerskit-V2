@@ -1,5 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
+import { CalendarDays, ChevronDown } from "lucide-react";
+import { closePanel, PopPanel } from "@/components/admin/PopPanel";
 import { Button, Input } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
@@ -187,6 +189,118 @@ export function DateRangePicker({
         </div>
       )}
     </div>
+  );
+}
+
+/** "Today", or the dates themselves for a custom range: "12 Dec – 24 Dec". */
+export function rangeText(range: DateRange): string {
+  if (range.key !== "custom") return range.label;
+  const day = (value: string) =>
+    new Date(`${value}T00:00:00Z`).toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    });
+  return range.from === range.to
+    ? day(range.from)
+    : `${day(range.from)} – ${day(range.to)}`;
+}
+
+/** The same choices behind one button that says which is on. */
+export function DateRangeButton({
+  value,
+  onChange,
+}: {
+  value: DateRange;
+  onChange: (r: DateRange) => void;
+}) {
+  const text = rangeText(value);
+  const pick = (range: DateRange, from: Element) => {
+    onChange(range);
+    closePanel(from);
+  };
+  return (
+    <PopPanel
+      title="Order dates"
+      buttonLabel={`Order dates: ${text}`}
+      buttonClassName="flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-line-strong bg-white px-4 text-sm transition-colors hover:border-foreground"
+      button={
+        <>
+          <CalendarDays size={16} strokeWidth={1.8} />
+          {text}
+          <ChevronDown size={15} strokeWidth={1.8} className="text-fg-muted" />
+        </>
+      }>
+      <div className="mt-1 grid grid-cols-2 gap-1.5">
+        {PRESETS.map((preset) => (
+          <button
+            key={preset.key}
+            type="button"
+            aria-pressed={value.key === preset.key}
+            onClick={(e) => pick(rangeFromPreset(preset), e.currentTarget)}
+            className={cn(
+              "min-h-11 rounded-sm px-3 text-left text-sm transition-colors md:min-h-9",
+              value.key === preset.key
+                ? "bg-foreground font-medium text-background"
+                : "bg-bg-soft hover:bg-line",
+            )}>
+            {preset.label}
+          </button>
+        ))}
+      </div>
+      {/* Keyed so it starts again from the range that is on. */}
+      <CustomDates key={`${value.from}:${value.to}`} value={value} onApply={pick} />
+    </PopPanel>
+  );
+}
+
+function CustomDates({
+  value,
+  onApply,
+}: {
+  value: DateRange;
+  onApply: (r: DateRange, from: Element) => void;
+}) {
+  // "All time" starts in 1970, which is no use as a starting point.
+  const known = value.key !== "all";
+  const [from, setFrom] = useState(known ? value.from : "");
+  const [to, setTo] = useState(known ? value.to : "");
+  return (
+    <form
+      className="mt-4 border-t border-line pt-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onApply({ from, to, label: "Custom", key: "custom" }, e.currentTarget);
+      }}>
+      <p className="text-sm text-fg-soft">Or choose your own dates</p>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <label className="text-xs text-fg-soft">
+          From
+          <Input
+            type="date"
+            required
+            max={to || undefined}
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+            className="mt-1"
+          />
+        </label>
+        <label className="text-xs text-fg-soft">
+          To
+          <Input
+            type="date"
+            required
+            min={from || undefined}
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            className="mt-1"
+          />
+        </label>
+      </div>
+      <Button type="submit" size="sm" className="mt-3 w-full">
+        Show these dates
+      </Button>
+    </form>
   );
 }
 

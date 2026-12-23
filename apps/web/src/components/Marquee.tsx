@@ -1,7 +1,7 @@
 const ITEMS = [
-  "Free delivery across Bangladesh",
+  "Free delivery on selected items",
   "100% genuine products",
-  "Easy 7-day returns",
+  "Easy 7-day exchange",
   "Cash on delivery",
   "WhatsApp support",
 ];

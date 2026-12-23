@@ -3,6 +3,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 interface UseInfiniteScrollOptions {
   onLoadMore: () => void;
   threshold?: number;
+  /** Grow the area that counts as "in view", as in IntersectionObserver. */
+  rootMargin?: string;
   enabled?: boolean;
 }
 
@@ -12,6 +14,7 @@ interface UseInfiniteScrollOptions {
 export function useInfiniteScroll({
   onLoadMore,
   threshold = 0.2,
+  rootMargin,
   enabled = true,
 }: UseInfiniteScrollOptions) {
   const observerTarget = useRef<HTMLDivElement>(null);
@@ -26,13 +29,13 @@ export function useInfiniteScroll({
           onLoadMore();
         }
       },
-      { threshold }
+      { threshold, rootMargin }
     );
 
     observer.observe(observerTarget.current);
 
     return () => observer.disconnect();
-  }, [onLoadMore, threshold, enabled]);
+  }, [onLoadMore, threshold, rootMargin, enabled]);
 
   return observerTarget;
 }

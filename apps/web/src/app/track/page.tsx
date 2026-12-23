@@ -5,10 +5,11 @@ import { api } from "@/lib/api";
 import {
   formatCourierStatus,
   getCourierStatusText,
+  COURIER_SMS_HINT,
   getCourierTrackUrl,
 } from "@/lib/courier";
 import { formatBDT, formatDateTime } from "@/lib/format";
-import type { Order, OrderStatus } from "@/types/shared";
+import { TERMINAL_ORDER_STATUSES, type OrderStatus, type PublicOrder } from "@/types/shared";
 import { Button, LinkButton, Card, Section, Input } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
@@ -60,7 +61,7 @@ function statusPillColor(status: OrderStatus) {
 
 export default function TrackPage() {
   const [query, setQuery] = useState("");
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [orders, setOrders] = useState<PublicOrder[]>([]);
   const [loading, setLoading] = useState(false);
   const [syncingCourier, setSyncingCourier] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,7 +77,7 @@ export default function TrackPage() {
    * page refreshes them itself once the customer has found their orders.
    */
   async function refreshCourierStatuses(
-    found: Order[],
+    found: PublicOrder[],
     lookup: string,
     searchId: number,
   ) {
@@ -91,7 +92,7 @@ export default function TrackPage() {
     );
     if (searchIdRef.current !== searchId) return;
 
-    const updated = new Map<string, Order>();
+    const updated = new Map<string, PublicOrder>();
     for (const result of results) {
       if (result.status === "fulfilled" && result.value.order) {
         updated.set(result.value.order.orderNumber, result.value.order);
@@ -166,7 +167,7 @@ export default function TrackPage() {
         <span className="block text-xs font-medium uppercase tracking-[0.18em] text-fg-soft">
           Tracking
         </span>
-        <h1 className="mt-2 text-[clamp(36px,5vw,64px)] leading-[1.06] tracking-[-0.035em] font-semibold">
+        <h1 className="heading mt-2 text-[clamp(36px,5vw,64px)] leading-[1.06]">
           Find your order.
         </h1>
         <p className="mt-3 text-fg-soft">
@@ -217,7 +218,7 @@ export default function TrackPage() {
       {orders.length > 0 && (
         <div className="space-y-6">
           <div className="mb-8 text-center">
-            <h2 className="text-xl font-semibold">
+            <h2 className="heading text-xl">
               Found {orders.length} order{orders.length !== 1 ? "s" : ""}
             </h2>
             <button
@@ -233,7 +234,7 @@ export default function TrackPage() {
             <Card key={order._id} tone="soft">
               <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
-                  <h3 className="break-words text-lg font-semibold">
+                  <h3 className="heading break-words text-lg">
                     Order {order.orderNumber}
                   </h3>
                   <p className="mt-1 text-sm text-fg-soft">
@@ -290,7 +291,7 @@ export default function TrackPage() {
   );
 }
 
-function CourierPanel({ order, syncing }: { order: Order; syncing: boolean }) {
+function CourierPanel({ order, syncing }: { order: PublicOrder; syncing: boolean }) {
   const courier = order.courier;
   const trackUrl = getCourierTrackUrl(courier?.trackingCode);
   // An order is with the courier once a consignment exists, whether or not
@@ -314,7 +315,7 @@ function CourierPanel({ order, syncing }: { order: Order; syncing: boolean }) {
     <div className="mb-4 rounded-lg border border-line bg-white p-4 text-sm">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <h4 className="font-semibold">Delivery Tracking</h4>
+          <h4 className="heading">Delivery Tracking</h4>
           <p className="mt-1 text-fg-soft">{detail}</p>
           {dispatched && courier?.trackingCode && (
             <p className="mt-1 font-mono text-xs text-fg-muted">
@@ -329,6 +330,9 @@ function CourierPanel({ order, syncing }: { order: Order; syncing: boolean }) {
                   ? `Updated ${formatDateTime(courier.updatedAt)}`
                   : "Waiting for the first courier update"}
             </p>
+          )}
+          {dispatched && !trackUrl && !TERMINAL_ORDER_STATUSES.includes(order.status) && (
+            <p className="mt-1 text-xs text-fg-muted">{COURIER_SMS_HINT}</p>
           )}
         </div>
         {trackUrl && (
@@ -377,7 +381,7 @@ function StatusTimeline({ status }: { status: OrderStatus }) {
                 className={cn(
                   "h-2 w-2 rounded-full",
                   isCompleted ? "bg-black" : "bg-gray-300",
-                  isCurrent && "ring-2 ring-offset-1 ring-black",
+                  isCurrent && "ring-2 ring-offset-1 ring-offset-background ring-black",
                 )}
               />
               {i < STATUSES.length - 1 && (

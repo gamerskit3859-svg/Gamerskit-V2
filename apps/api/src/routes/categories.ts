@@ -116,7 +116,7 @@ router.get("/admin/all", adminRequired, async (_req, res) => {
     setPrivateNoStore(res);
     const categories = await CategoryModel.find({})
       .sort({ parentId: 1, order: 1, name: 1 })
-      .select(PUBLIC_CATEGORY_FIELDS)
+      .select(`${PUBLIC_CATEGORY_FIELDS} addOns`)
       .lean();
 
     const countedCategories = await withLiveProductCounts(categories as CategoryRecord[]);
@@ -172,7 +172,7 @@ router.get("/:id", async (req, res) => {
 // Create category (admin only)
 router.post("/", adminRequired, async (req, res) => {
   try {
-    const { slug, name, description, image, icon, parentId, order, featured } = req.body;
+    const { slug, name, description, image, icon, parentId, order, featured, addOns } = req.body;
 
     if (!slug || !name) {
       res.status(400).json({ error: "slug and name are required" });
@@ -197,6 +197,7 @@ router.post("/", adminRequired, async (req, res) => {
       order: order || 0,
       featured: featured || false,
       active: true,
+      addOns: addOns ?? [],
     });
 
     res.status(201).json({ item: category });
@@ -208,7 +209,7 @@ router.post("/", adminRequired, async (req, res) => {
 // Update category (admin only)
 router.patch("/:id", adminRequired, async (req, res) => {
   try {
-    const { slug, name, description, image, icon, parentId, order, active, featured } = req.body;
+    const { slug, name, description, image, icon, parentId, order, active, featured, addOns } = req.body;
 
     if (parentId && parentId === req.params.id) {
       res.status(400).json({ error: "Category cannot be its own parent." });
@@ -251,6 +252,7 @@ router.patch("/:id", adminRequired, async (req, res) => {
         ...(order !== undefined && { order }),
         ...(active !== undefined && { active }),
         ...(featured !== undefined && { featured }),
+        ...(addOns !== undefined && { addOns }),
       },
       { new: true },
     ).lean();

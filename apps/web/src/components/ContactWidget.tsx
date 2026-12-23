@@ -28,9 +28,9 @@ const CHANNEL_STYLE: Record<
   messenger: { icon: MessageSquare, className: "bg-[#0084FF]" },
   telegram: { icon: Send, className: "bg-[#229ED9]" },
   instagram: { icon: Instagram, className: "bg-[#E1306C]" },
-  phone: { icon: Phone, className: "bg-neutral-800" },
-  email: { icon: Mail, className: "bg-neutral-700" },
-  custom: { icon: Link2, className: "bg-neutral-800" },
+  phone: { icon: Phone, className: "bg-[#3f3f46]" },
+  email: { icon: Mail, className: "bg-[#52525b]" },
+  custom: { icon: Link2, className: "bg-[#3f3f46]" },
 };
 
 /**
@@ -124,7 +124,8 @@ export function ContactWidget() {
   return (
     <div
       ref={panelRef}
-      className="pb-safe fixed bottom-5 right-5 z-[70] flex flex-col items-end gap-3"
+      className="pb-safe fixed right-5 z-[70] flex flex-col items-end gap-3 transition-[bottom] duration-300"
+      style={{ bottom: "calc(1.25rem + var(--bottom-bar-offset, 0px))" }}
     >
       <AnimatePresence>
         {open && (
@@ -161,7 +162,7 @@ export function ContactWidget() {
                     >
                       <span
                         className={cn(
-                          "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white",
+                          "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-on-color",
                           style.className,
                         )}
                       >

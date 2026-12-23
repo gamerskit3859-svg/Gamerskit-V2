@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./dark.css";
 
 /* ────────────────────────────────────────────────────────────────────────────
  * Design tokens
@@ -8,8 +9,8 @@
  * `text-fg-muted`, `border-line`, `border-line-strong`, `text-foreground`
  * and `text-accent` are auto-generated — no `tailwind.config.ts` needed.
  *
- * `@custom-variant dark` lets components opt in to `dark:bg-...` later
- * without re-plumbing anything.
+ * Dark mode lives in dark.css. The `dark:`
+ * variant is for the odd thing swapping colours cannot do.
  */
 :root {
   /* Surface / ink */
@@ -37,6 +38,16 @@
   --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.10);
 }
 
+/* Storefront headings and product names: Archivo bold capitals, slightly wide. It sets weight and
+ * letter spacing itself, so don't add font-* or tracking-* next to it. */
+@utility heading {
+  font-family: var(--font-archivo), var(--font-sans);
+  font-weight: 700;
+  font-stretch: 112%;
+  letter-spacing: -0.015em;
+  text-transform: uppercase;
+}
+
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
@@ -49,6 +60,9 @@
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-accent: var(--accent);
+  /* The same in light and dark: see dark.css. */
+  --color-scrim: #000;
+  --color-on-color: #fff;
 
   /* Fonts */
   --font-sans:
@@ -58,6 +72,7 @@
   /* Animations */
   --animate-marquee: marquee 40s linear infinite;
   --animate-fade-up: fade-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-pop: pop 0.32s ease-out both;
 
   @keyframes marquee {
     from { transform: translateX(0); }
@@ -66,6 +81,11 @@
   @keyframes fade-up {
     from { opacity: 0; transform: translateY(8px); }
     to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.5); }
+    60%  { opacity: 1; transform: scale(1.2); }
+    to   { opacity: 1; transform: scale(1); }
   }
 }
 
@@ -252,6 +272,77 @@ body {
     padding: 8px 16px;
   }
 }
+/* Phones: the menu is at the bottom (BottomNav), so the top is only the logo
+ * and plain icons. Scrolling back up brings it over the page's content, where
+ * it gets a plain white strip to stay readable. */
+@media (max-width: 767.98px) {
+  .lg-navbar,
+  .lg-navbar.scrolled {
+    padding: 0 8px 0 20px;
+    transition: transform 0.22s ease;
+  }
+  .lg-navbar.scrolled {
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  .lg-inner,
+  .lg-navbar.scrolled .lg-inner {
+    height: 60px;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .lg-inner::before { display: none; }
+  .lg-logo { height: 44px; }
+  .lg-actions { gap: 0; }
+  .lg-inner .lg-icon-btn,
+  .lg-inner .lg-icon-btn:hover {
+    width: 44px;
+    height: 44px;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    transform: none;
+  }
+  .lg-inner .lg-icon-btn svg { width: 22px; height: 22px; }
+  .lg-inner .lg-cart-badge { top: 2px; right: 1px; }
+  /* Over the home page's dark banner. */
+  .lg-navbar.on-dark:not(.scrolled) :is(.lg-logo, .lg-icon-btn) { color: #fff; }
+  .lg-navbar.on-dark:not(.scrolled) .lg-logo img { filter: brightness(0) invert(1); }
+}
+
+/* Phones' bottom menu: the same glass as the desktop navbar, a little
+ * more solid so the icons stay readable over any photo. */
+.nav-glass,
+.nav-glass-dark {
+  /* Prefixed one first: the build drops the standard one if it comes first. */
+  -webkit-backdrop-filter: blur(24px) saturate(200%);
+  backdrop-filter: blur(24px) saturate(200%);
+}
+.nav-glass {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.72),
+    rgba(255, 255, 255, 0.46)
+  );
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.05),
+    0 12px 36px rgba(0, 0, 0, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.nav-glass-dark {
+  background: rgba(12, 12, 14, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 12px 36px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
 .lg-links a:hover,
 .lg-nav-trigger:hover { color: #111827; }
 
@@ -391,6 +482,18 @@ body {
   display: none;
 }
 
+/* The page behind the shop's sort-and-filter sheet stays put. */
+html:has(dialog[data-shop-filters][open]) {
+  overflow: hidden;
+}
+
+/* Same behind an admin panel (PopPanel) while it is a sheet, on phones. */
+@media (max-width: 767px) {
+  html:has(dialog[data-panel][open]) {
+    overflow: hidden;
+  }
+}
+
 /* ────────────────────────────────────────────────────────────────────────────
  * Print — /admin/reports → Download PDF
  * ──────────────────────────────────────────────────────────────────────────── */
@@ -454,6 +557,30 @@ body {
   .gk-loader-logo,
   .gk-loader-glow {
     animation: none;
+  }
+}
+
+/* Bars at the bottom of phone screens: the menu (BottomNav sets
+ * body[data-bottom-nav]) and the product page's buy bar (ProductPageClient sets
+ * body[data-buy-bar]). The footer keeps room for the bar, and floating widgets
+ * read --bottom-bar-offset to sit above it while it is showing. */
+:root {
+  --bottom-bar-offset: 0px;
+  --bottom-bar-room: 0px;
+}
+.site-footer {
+  padding-bottom: var(--bottom-bar-room);
+}
+@media (max-width: 767.98px) {
+  body[data-bottom-nav] {
+    --bottom-bar-offset: calc(4.25rem + env(safe-area-inset-bottom));
+    --bottom-bar-room: calc(5rem + env(safe-area-inset-bottom));
+  }
+  body[data-buy-bar] {
+    --bottom-bar-room: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+  body[data-buy-bar="shown"] {
+    --bottom-bar-offset: calc(4.5rem + env(safe-area-inset-bottom));
   }
 }
 

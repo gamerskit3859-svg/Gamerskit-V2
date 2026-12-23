@@ -88,7 +88,7 @@ function CategoryTile({ tile, index }: { tile: Tile; index: number }) {
       }}>
       <Link
         href={`/shop?category=${tile.slug}`}
-        className="group relative block aspect-[16/10] overflow-hidden rounded-[var(--radius-xl)] bg-black">
+        className="fixed-colors group relative block aspect-[16/10] overflow-hidden rounded-[var(--radius-xl)] bg-black">
         {tile.featured && (
           <div className="absolute left-3 top-3 z-10 rounded-full bg-yellow-400 px-2 py-1 text-xs font-bold text-black">
             🌟 Featured
@@ -116,7 +116,7 @@ function CategoryTile({ tile, index }: { tile: Tile; index: number }) {
           <span className="text-xs font-medium uppercase tracking-[0.18em] text-white/70">
             {tile.blurb}
           </span>
-          <h3 className="mt-1 text-3xl font-semibold tracking-tight md:text-4xl">
+          <h3 className="heading mt-1 text-3xl md:text-4xl">
             {tile.label}
           </h3>
           <span className="mt-3 text-sm underline underline-offset-4 opacity-80 group-hover:opacity-100">

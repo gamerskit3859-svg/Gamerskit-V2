@@ -79,7 +79,10 @@ router.post("/event", async (req, res) => {
     custom_data: custom_data
       ? {
           ...custom_data,
-          content_type: (custom_data.content_type as "product" | "product_group" | undefined) ?? "product",
+          // Not for searches and logins, which carry no product ids.
+          content_type: custom_data.content_ids?.length
+            ? ((custom_data.content_type as "product" | "product_group" | undefined) ?? "product")
+            : undefined,
         }
       : undefined,
   });

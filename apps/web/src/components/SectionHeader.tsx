@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Reveal } from "@/components/Reveal";
 
 interface SectionHeaderProps {
   eyebrow: string;
@@ -14,12 +15,12 @@ export function SectionHeader({
   linkLabel,
 }: SectionHeaderProps) {
   return (
-    <div className="flex items-end justify-between gap-4 mb-8 md:mb-10">
+    <Reveal className="flex items-end justify-between gap-4 mb-8 md:mb-10">
       <div>
         <span className="block mb-2 text-xs font-medium uppercase tracking-[0.18em] text-fg-soft">
           {eyebrow}
         </span>
-        <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold tracking-tight">
+        <h2 className="heading text-3xl md:text-4xl lg:text-5xl">
           {title}
         </h2>
       </div>
@@ -31,6 +32,6 @@ export function SectionHeader({
           {linkLabel ?? "View all"} →
         </Link>
       )}
-    </div>
+    </Reveal>
   );
 }

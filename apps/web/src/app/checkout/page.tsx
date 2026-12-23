@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useState, type FormEvent, type InputHTMLAttributes } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, Sparkles } from "lucide-react";
@@ -15,20 +16,17 @@ import {
   trackInitiateCheckout,
   trackPurchase,
 } from "@/lib/fb-pixel";
-import { api } from "@/lib/api";
+import { api, apiErrorMessage } from "@/lib/api";
 import { getOrderDeliveryCharge } from "@/lib/delivery";
 import {
   Button,
   LinkButton,
-  Card,
   Section,
-  Input,
   Textarea,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { allLocation } from "@/static/Location";
 
-type Step = 1 | 2 | 3;
 type PaymentMethod = "cod" | "bkash" | "nagad";
 type PaymentType = "full" | "partial";
 
@@ -64,21 +62,47 @@ const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   nagad: "Nagad",
 };
 
-const STEP_LABELS: Record<Step, string> = {
-  1: "Information",
-  2: "Payment",
-  3: "Review",
-};
+/** Bangla digits typed on a Bangla keyboard, as ordinary ones. */
+function asciiDigits(value: string) {
+  return value.replace(/[০-৯]/g, (digit) => String(digit.charCodeAt(0) - 0x09e6));
+}
+
+/** A Bangladeshi mobile number as 01XXXXXXXXX, or null if it isn't one. */
+function mobileNumber(value: string) {
+  const digits = asciiDigits(value).replace(/\D/g, "").replace(/^(00)?88(?=01)/, "");
+  return /^01[3-9]\d{8}$/.test(digits) ? digits : null;
+}
+
+type FormErrors = Partial<Record<keyof CheckoutForm, string>>;
+/** In page order, so the first problem is the one scrolled to. */
+const CHECKED_FIELDS = [
+  "name",
+  "phone",
+  "email",
+  "address",
+  "district",
+  "thana",
+  "paidAmount",
+  "senderNumber",
+] as const;
+
+interface AppliedCoupon {
+  code: string;
+  type: "percent" | "fixed";
+  value: number;
+}
 
 export default function CheckoutPage() {
   const router = useRouter();
   const lines = useCart((s) => s.lines);
   const subtotal = useCart((s) => s.subtotal());
   const clear = useCart((s) => s.clear);
-  const [step, setStep] = useState<Step>(1);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<OrderSuccess | null>(null);
+  const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
+  // Problems show once the shopper has tried to order, then follow the typing.
+  const [showErrors, setShowErrors] = useState(false);
 
   // Pre-fill name/phone/email from the signed-in customer's profile so they
   // don't have to retype it. Reads the auth store once on mount; the persist
@@ -135,7 +159,7 @@ export default function CheckoutPage() {
   if (lines.length === 0 && !success) {
     return (
       <Section width="narrow" spacing="lg" className="!max-w-2xl text-center">
-        <h1 className="text-[clamp(36px,5vw,64px)] leading-[1.06] tracking-[-0.035em] font-semibold">
+        <h1 className="heading text-[clamp(36px,5vw,64px)] leading-[1.06]">
           Your bag is empty.
         </h1>
 
@@ -150,7 +174,14 @@ export default function CheckoutPage() {
     lines.map((l) => ({ freeDelivery: l.freeDelivery })),
     form.district,
   );
-  const total = subtotal + deliveryCharge;
+  // Worked out the way the server does, which has the final say.
+  const discount = !coupon
+    ? 0
+    : coupon.type === "percent"
+      ? Math.round((subtotal * coupon.value) / 100)
+      : Math.min(coupon.value, subtotal);
+  const total = Math.max(0, subtotal + deliveryCharge - discount);
+  const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
   const isMobilePayment =
     form.paymentMethod === "bkash" || form.paymentMethod === "nagad";
   const paidAmount =
@@ -158,39 +189,64 @@ export default function CheckoutPage() {
       ? total
       : Number(form.paidAmount || 0);
   const dueAmount = isMobilePayment ? Math.max(0, total - paidAmount) : total;
-  const senderDigits = form.senderNumber.replace(/\D/g, "");
-  const senderNumberValid = /^01[3-9]\d{8}$/.test(senderDigits);
-  const paymentValid =
-    !isMobilePayment ||
-    (senderNumberValid &&
-      (form.paymentType === "full" ||
-        (paidAmount > 0 && paidAmount < total)));
-  const paymentError =
-    !isMobilePayment || paymentValid
-      ? null
-      : !senderNumberValid
-        ? "Enter a valid sender bKash/Nagad number."
-        : "Partial paid amount must be greater than 0 and less than order total.";
+  const phone = mobileNumber(form.phone);
+  const senderNumber = mobileNumber(form.senderNumber);
+
+  const problems: FormErrors = {
+    name: form.name.trim().length < 2 ? "Enter your full name." : undefined,
+    phone: phone ? undefined : "Enter an 11-digit mobile number, like 01712345678.",
+    email:
+      form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())
+        ? "Check the email address, or leave it empty."
+        : undefined,
+    address:
+      form.address.trim().length < 5 ? "Enter your house, road and area." : undefined,
+    district: form.district ? undefined : "Choose your district.",
+    thana: form.thana ? undefined : "Choose your thana.",
+    paidAmount:
+      isMobilePayment &&
+      form.paymentType === "partial" &&
+      !(paidAmount > 0 && paidAmount < total)
+        ? `Enter an amount between ৳1 and ${formatBDT(total - 1)}.`
+        : undefined,
+    senderNumber:
+      isMobilePayment && !senderNumber
+        ? "Enter the 11-digit number you sent the money from."
+        : undefined,
+  };
+  const errors: FormErrors = showErrors ? problems : {};
+
+  function update(patch: Partial<CheckoutForm>) {
+    setForm((current) => ({ ...current, ...patch }));
+  }
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (submitting) return;
+    const firstProblem = CHECKED_FIELDS.find((field) => problems[field]);
+    if (firstProblem) {
+      setShowErrors(true);
+      const el = document.getElementById(`checkout-${firstProblem}`);
+      el?.focus({ preventScroll: true });
+      el?.scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
+    void submitOrder();
+  }
 
   async function submitOrder() {
     setSubmitting(true);
     setError(null);
 
     try {
-      if (!paymentValid) {
-        setError(paymentError || "Please check payment details.");
-        setSubmitting(false);
-        return;
-      }
-
       track({
         event: "AddPaymentInfo",
         currency: "BDT",
         value: total,
         contentIds: lines.map((l) => l.productId),
         user: {
-          email: form.email || undefined,
-          phone: form.phone,
+          email: form.email.trim() || undefined,
+          phone: phone ?? form.phone,
           firstName: form.name.split(" ")[0],
           lastName: form.name.split(" ").slice(1).join(" "),
         },
@@ -203,10 +259,10 @@ export default function CheckoutPage() {
       const { order, eventId } = await api.createOrder(
         {
           customer: {
-            name: form.name,
-            phone: form.phone,
-            email: form.email || undefined,
-            address: form.address,
+            name: form.name.trim(),
+            phone: phone ?? form.phone,
+            email: form.email.trim() || undefined,
+            address: form.address.trim(),
             district: form.district,
             thana: form.thana,
           },
@@ -221,13 +277,14 @@ export default function CheckoutPage() {
             variantPrice: l.unitPrice,
           })),
           shippingFee: deliveryCharge,
-          discount: 0,
+          discount,
+          couponCode: coupon?.code,
           advance: isMobilePayment ? paidAmount : 0,
           paymentMethod: form.paymentMethod,
           paymentType: isMobilePayment ? form.paymentType : null,
           paidAmount: isMobilePayment ? paidAmount : 0,
           dueAmount: isMobilePayment ? dueAmount : total,
-          senderNumber: isMobilePayment ? senderDigits : null,
+          senderNumber: isMobilePayment ? senderNumber : null,
           source: "storefront",
           notes: form.notes,
           eventId: purchaseEventId,
@@ -248,8 +305,8 @@ export default function CheckoutPage() {
           quantity: item.quantity,
         })),
         user: {
-          email: form.email || undefined,
-          phone: form.phone,
+          email: form.email.trim() || undefined,
+          phone: phone ?? form.phone,
           firstName: form.name.split(" ")[0],
           lastName: form.name.split(" ").slice(1).join(" "),
         },
@@ -264,391 +321,261 @@ export default function CheckoutPage() {
       });
       clear();
     } catch (e) {
-      setError((e as Error).message);
+      setError(apiErrorMessage(e));
     } finally {
       setSubmitting(false);
     }
   }
 
-  const canStep2 =
-    form.name.trim().length > 1 &&
-    form.phone.replace(/\D/g, "").length >= 10 &&
-    form.address.trim().length > 4 &&
-    form.district.trim().length > 1 &&
-    form.thana.trim().length > 1;
-
   return (
     <>
-    <Section width="narrow" spacing="md" className="!max-w-[1100px]">
-      <span className="block text-xs font-medium uppercase tracking-[0.18em] text-fg-soft">
-        Checkout
-      </span>
+    <Section width="narrow" spacing="sm" className="!max-w-[1100px]">
+      <h1 className="heading text-3xl md:text-5xl">Checkout</h1>
+      <a
+        href="#order-summary"
+        className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm text-fg-soft underline underline-offset-4 lg:hidden">
+        {itemCount} item{itemCount === 1 ? "" : "s"}, total {formatBDT(total)}
+      </a>
 
-      <h1 className="mt-2 mb-8 text-[clamp(36px,5vw,64px)] leading-[1.06] tracking-[-0.035em] font-semibold">
-        Almost there.
-      </h1>
-
-      <div className="mb-10 flex items-center gap-2 text-xs text-fg-soft">
-        {([1, 2, 3] as Step[]).map((s) => (
-          <div key={s} className="flex items-center gap-2">
-            <span
-              className={cn(
-                "flex h-7 w-7 items-center justify-center rounded-full font-medium",
-                step >= s ? "bg-black text-white" : "bg-bg-soft text-fg-muted",
-              )}
-            >
-              {s}
-            </span>
-
-            {s < 3 && <span className="h-px w-12 bg-line-strong" />}
-          </div>
-        ))}
-
-        <span className="ml-4 uppercase tracking-widest">
-          {STEP_LABELS[step]}
-        </span>
-      </div>
-
-      <div className="grid items-start gap-10 lg:grid-cols-[1fr_360px]">
-        <motion.div
-          key={step}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-        >
-          {step === 1 && (
-            <div className="grid gap-3">
+      <form
+        noValidate
+        onSubmit={handleSubmit}
+        className="mt-4 grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-10">
+        <div className="grid gap-8">
+          <section aria-labelledby="delivery-heading" className="grid gap-4">
+            <h2 id="delivery-heading" className="heading text-lg">Delivery details</h2>
+            <Field
+              id="name"
+              label="Full name"
+              autoComplete="name"
+              value={form.name}
+              error={errors.name}
+              onChange={(name) => update({ name })}
+            />
+            <div className="grid gap-4 sm:grid-cols-2">
               <Field
-                label="Full name"
-                value={form.name}
-                onChange={(v) => setForm({ ...form, name: v })}
+                id="phone"
+                label="Mobile number"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="01XXXXXXXXX"
+                value={form.phone}
+                error={errors.phone}
+                onChange={(value) => update({ phone: value })}
               />
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field
-                  label="Phone"
-                  value={form.phone}
-                  onChange={(v) => setForm({ ...form, phone: v })}
-                />
-
-                <Field
-                  label="Email (optional)"
-                  value={form.email}
-                  onChange={(v) => setForm({ ...form, email: v })}
-                />
-              </div>
-
               <Field
-                label="Address"
-                value={form.address}
-                onChange={(v) => setForm({ ...form, address: v })}
+                id="email"
+                label="Email (optional)"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                value={form.email}
+                error={errors.email}
+                onChange={(email) => update({ email })}
               />
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="flex flex-col gap-1">
-                  <span className="text-xs text-fg-soft">District</span>
-
-                  <select
-                    value={form.district}
-                    onChange={(e) => {
-                      setForm({
-                        ...form,
-                        district: e.target.value,
-                        thana: "",
-                      });
-                    }}
-                    className="h-11 rounded-[22px] border border-line bg-bg px-3 text-sm outline-none focus:ring-2 focus:ring-black"
-                  >
-                    <option value="">Select district</option>
-
-                    {locations.map((item) => (
-                      <option key={item.name} value={item.district}>
-                        {item.district}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="flex flex-col gap-1">
-                  <span className="text-xs text-fg-soft">Thana</span>
-
-                  <select
-                    value={form.thana}
-                    onChange={(e) =>
-                      setForm({ ...form, thana: e.target.value })
-                    }
-                    disabled={!form.district}
-                    className="h-11 rounded-[22px] border border-line bg-bg px-3 text-sm outline-none focus:ring-2 focus:ring-black disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    <option value="">Select thana</option>
-
-                    {thanas.map((thana) => (
-                      <option key={thana} value={thana}>
-                        {thana}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-
-              <Button
-                disabled={!canStep2}
-                onClick={() => setStep(2)}
-                className="mt-4 w-full"
-              >
-                Continue
-              </Button>
             </div>
-          )}
-
-          {step === 2 && (
-            <div className="grid gap-3">
-              {PAYMENT_OPTIONS.map((m) => (
-                <label
-                  key={m.id}
-                  className={cn(
-                    "flex cursor-pointer items-center justify-between rounded-[var(--radius-md)] border border-line bg-bg-soft p-4 transition-shadow",
-                    form.paymentMethod === m.id && "ring-2 ring-black",
-                  )}
-                >
-                  <div>
-                    <div className="font-medium">{m.label}</div>
-                    <div className="text-sm text-fg-soft">{m.hint}</div>
-                  </div>
-
-                  <input
-                    type="radio"
-                    name="payment"
-                    checked={form.paymentMethod === m.id}
-                    onChange={() =>
-                      setForm({
-                        ...form,
-                        paymentMethod: m.id,
-                        paymentType: "full",
-                        paidAmount: "",
-                        senderNumber: m.id === "cod" ? "" : form.senderNumber,
-                      })
-                    }
-                  />
-                </label>
-              ))}
-
-              {isMobilePayment && (
-                <Card tone="soft" className="grid gap-4">
-                  <div>
-                    <h3 className="font-semibold">
-                      {form.paymentMethod === "bkash" ? "bKash" : "Nagad"} payment
-                    </h3>
-                    <p className="mt-1 text-sm text-fg-soft">
-                      Choose how much you sent and add the sender number.
-                    </p>
-                  </div>
-
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {(["full", "partial"] as PaymentType[]).map((type) => (
-                      <label
-                        key={type}
-                        className={cn(
-                          "flex cursor-pointer items-center justify-between rounded-[22px] border border-line bg-white px-3 py-3 text-sm font-medium",
-                          form.paymentType === type && "ring-2 ring-black",
-                        )}
-                      >
-                        <span>
-                          {type === "full" ? "Full Payment" : "Partial Payment"}
-                        </span>
-                        <input
-                          type="radio"
-                          name="paymentType"
-                          checked={form.paymentType === type}
-                          onChange={() =>
-                            setForm({
-                              ...form,
-                              paymentType: type,
-                              paidAmount: "",
-                            })
-                          }
-                        />
-                      </label>
-                    ))}
-                  </div>
-
-                  {form.paymentType === "partial" && (
-                    <Field
-                      label="Paid Amount"
-                      value={form.paidAmount}
-                      onChange={(v) =>
-                        setForm({
-                          ...form,
-                          paidAmount: v.replace(/[^\d.]/g, ""),
-                        })
-                      }
-                    />
-                  )}
-
-                  <Field
-                    label={`Sender ${
-                      form.paymentMethod === "bkash" ? "bKash" : "Nagad"
-                    } Number`}
-                    value={form.senderNumber}
-                    onChange={(v) => setForm({ ...form, senderNumber: v })}
-                  />
-
-                  <div className="grid gap-2 rounded-[var(--radius-sm)] border border-line bg-white p-3 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-fg-soft">Paid amount</span>
-                      <span className="font-medium">{formatBDT(paidAmount)}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-fg-soft">Due amount</span>
-                      <span className="font-medium">{formatBDT(dueAmount)}</span>
-                    </div>
-                  </div>
-
-                  {paymentError && (
-                    <p className="text-sm text-red-600">{paymentError}</p>
-                  )}
-                </Card>
-              )}
-
+            <Field
+              id="address"
+              label="Address"
+              autoComplete="street-address"
+              placeholder="House, road, area"
+              value={form.address}
+              error={errors.address}
+              onChange={(address) => update({ address })}
+            />
+            <div className="grid grid-cols-2 gap-3 sm:gap-4">
+              <Choice
+                id="district"
+                label="District"
+                placeholder="Choose district"
+                options={locations.map((item) => item.district)}
+                value={form.district}
+                error={errors.district}
+                onChange={(district) => update({ district, thana: "" })}
+              />
+              <Choice
+                id="thana"
+                label="Thana"
+                placeholder="Choose thana"
+                options={thanas}
+                value={form.thana}
+                error={errors.thana}
+                disabled={!form.district}
+                onChange={(thana) => update({ thana })}
+              />
+            </div>
+            <label className="grid gap-1.5 text-sm">
+              Order notes (optional)
               <Textarea
-                placeholder="Order notes (optional)"
+                rows={2}
                 value={form.notes}
-                onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                className="mt-2"
+                onChange={(e) => update({ notes: e.target.value })}
+                className="!text-base lg:!text-sm"
               />
+            </label>
+          </section>
 
-              <div className="mt-4 flex gap-3">
-                <Button
-                  variant="ghost"
-                  className="flex-1"
-                  onClick={() => setStep(1)}
-                >
-                  Back
-                </Button>
+          <fieldset className="grid gap-3">
+            <legend className="heading mb-3 text-lg">Payment</legend>
+            {PAYMENT_OPTIONS.map((option) => (
+              <label
+                key={option.id}
+                className={cn(
+                  "flex cursor-pointer items-center gap-3 rounded-md border p-4 transition-colors",
+                  form.paymentMethod === option.id ? "border-foreground bg-bg-soft" : "border-line-strong",
+                )}>
+                <input
+                  type="radio"
+                  name="payment"
+                  checked={form.paymentMethod === option.id}
+                  onChange={() =>
+                    update({ paymentMethod: option.id, paymentType: "full", paidAmount: "" })
+                  }
+                  className="h-5 w-5 accent-foreground"
+                />
+                <span>
+                  <span className="block font-medium">{option.label}</span>
+                  <span className="block text-sm text-fg-soft">{option.hint}</span>
+                </span>
+              </label>
+            ))}
 
-                <Button
-                  className="flex-1"
-                  disabled={!paymentValid}
-                  onClick={() => setStep(3)}
-                >
-                  Review order
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {step === 3 && (
-            <div className="grid gap-4">
-              <Card tone="soft">
-                <h3 className="mb-3 font-semibold">Delivery to</h3>
-
-                <p className="text-sm leading-relaxed">
-                  {form.name}
-                  <br />
-                  {form.phone}
-
-                  {form.email && (
-                    <>
-                      <br />
-                      {form.email}
-                    </>
-                  )}
-
-                  <br />
-                  {form.address}, {form.thana}, {form.district}
+            {isMobilePayment && (
+              <div className="grid gap-4 rounded-md bg-bg-soft p-4">
+                <p className="text-sm">
+                  Send the money with {PAYMENT_LABELS[form.paymentMethod]} to{" "}
+                  <strong className="whitespace-nowrap">01303-775977</strong>, then tell us the
+                  number you sent it from.
                 </p>
-              </Card>
-
-              <Card tone="soft">
-                <h3 className="mb-3 font-semibold">Payment</h3>
-                <div className="grid gap-1 text-sm">
-                  <p className="capitalize">{form.paymentMethod}</p>
-                  {isMobilePayment && (
-                    <>
-                      <p className="capitalize text-fg-soft">
-                        {form.paymentType} payment
-                      </p>
-                      <p>Paid: {formatBDT(paidAmount)}</p>
-                      <p>Due: {formatBDT(dueAmount)}</p>
-                      <p>Sender: {senderDigits}</p>
-                    </>
-                  )}
+                <div className="grid grid-cols-2 gap-2">
+                  {(["full", "partial"] as PaymentType[]).map((type) => (
+                    <label
+                      key={type}
+                      className={cn(
+                        "flex min-h-11 cursor-pointer items-center gap-2 rounded-md border bg-background px-3 text-sm",
+                        form.paymentType === type ? "border-foreground font-medium" : "border-line-strong",
+                      )}>
+                      <input
+                        type="radio"
+                        name="paymentType"
+                        checked={form.paymentType === type}
+                        onChange={() => update({ paymentType: type, paidAmount: "" })}
+                        className="h-4 w-4 accent-foreground"
+                      />
+                      {type === "full" ? `Full, ${formatBDT(total)}` : "Part of it"}
+                    </label>
+                  ))}
                 </div>
-              </Card>
-
-              {error && <div className="text-sm text-red-600">Error: {error}</div>}
-
-              <div className="flex gap-3">
-                <Button
-                  variant="ghost"
-                  className="flex-1"
-                  onClick={() => setStep(2)}
-                >
-                  Back
-                </Button>
-
-                <Button
-                  className="flex-1"
-                  onClick={submitOrder}
-                  disabled={submitting}
-                >
-                  {submitting ? "Placing…" : `Place order · ${formatBDT(total)}`}
-                </Button>
+                {form.paymentType === "partial" && (
+                  <Field
+                    id="paidAmount"
+                    label="Amount sent (৳)"
+                    inputMode="numeric"
+                    value={form.paidAmount}
+                    error={errors.paidAmount}
+                    onChange={(value) =>
+                      update({ paidAmount: asciiDigits(value).replace(/[^\d.]/g, "") })
+                    }
+                  />
+                )}
+                <Field
+                  id="senderNumber"
+                  label={`Your ${PAYMENT_LABELS[form.paymentMethod]} number`}
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="01XXXXXXXXX"
+                  value={form.senderNumber}
+                  error={errors.senderNumber}
+                  onChange={(value) => update({ senderNumber: value })}
+                />
               </div>
-            </div>
-          )}
-        </motion.div>
+            )}
+          </fieldset>
+        </div>
 
-        <aside className="glass-strong sticky top-24 h-fit rounded-[var(--radius-lg)] p-6">
-          <h2 className="mb-4 text-lg font-semibold">Your order</h2>
+        <aside
+          id="order-summary"
+          className="scroll-mt-28 rounded-lg border border-line p-5 lg:sticky lg:top-28 lg:p-6">
+          <div className="flex items-center justify-between">
+            <h2 className="heading text-lg">Your order</h2>
+            <Link href="/cart" className="text-sm text-fg-soft underline underline-offset-4 hover:text-foreground">
+              Edit bag
+            </Link>
+          </div>
 
-          <ul className="flex flex-col gap-3">
+          <ul className="mt-4 grid gap-3">
             {lines.map((l) => (
-              <li key={l.productId} className="flex items-center gap-3">
-                <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded-md bg-white">
+              <li key={l.id ?? l.productId} className="flex items-center gap-3">
+                <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-sm bg-bg-soft">
                   {l.image && (
-                    <Image
-                      src={l.image}
-                      alt=""
-                      fill
-                      sizes="48px"
-                      className="object-cover"
-                    />
+                    <Image src={l.image} alt="" fill sizes="56px" className="object-cover" />
                   )}
                 </div>
-
                 <div className="min-w-0 flex-1">
-                  <div className="line-clamp-1 text-sm font-medium">
-                    {l.title}
+                  <div className="heading line-clamp-3 text-[13px] leading-tight">{l.title}</div>
+                  <div className="line-clamp-2 text-xs text-fg-soft">
+                    {[`Qty ${l.quantity}`, ...Object.values(l.selectedVariants ?? {})].join(" · ")}
                   </div>
-                  <div className="text-xs text-fg-muted">Qty {l.quantity}</div>
                 </div>
-
-                <div className="text-sm font-medium">
-                  {formatBDT(l.unitPrice * l.quantity)}
-                </div>
+                <div className="text-sm font-medium">{formatBDT(l.unitPrice * l.quantity)}</div>
               </li>
             ))}
           </ul>
 
-          <div className="mt-4 flex flex-col gap-1.5 border-t border-line pt-4 text-sm">
-            <div className="flex justify-between text-fg-soft">
-              <span>Subtotal</span>
-              <span>{formatBDT(subtotal)}</span>
+          <CouponBox
+            subtotal={subtotal}
+            applied={coupon}
+            discount={discount}
+            onChange={(next) => {
+              setCoupon(next);
+              setError(null);
+            }}
+          />
+
+          <dl className="mt-5 grid gap-2 border-t border-line pt-4 text-sm">
+            <div className="flex justify-between">
+              <dt className="text-fg-soft">Subtotal</dt>
+              <dd>{formatBDT(subtotal)}</dd>
             </div>
-            <div className="flex justify-between text-fg-soft">
-              <span>Shipping</span>
-              <span>
-                {deliveryCharge === 0 ? "Free" : formatBDT(deliveryCharge)}
-              </span>
+            {discount > 0 && (
+              <div className="flex justify-between text-emerald-700">
+                <dt>Coupon {coupon?.code}</dt>
+                <dd>−{formatBDT(discount)}</dd>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <dt className="text-fg-soft">Delivery{form.district && ` to ${form.district}`}</dt>
+              <dd>{deliveryCharge === 0 ? "Free" : formatBDT(deliveryCharge)}</dd>
             </div>
-            <div className="mt-1 flex justify-between border-t border-line pt-2 font-semibold">
-              <span>Total</span>
-              <span>{formatBDT(total)}</span>
+            <div className="flex justify-between border-t border-line pt-3 text-lg font-semibold">
+              <dt>Total</dt>
+              <dd>{formatBDT(total)}</dd>
             </div>
-          </div>
+            {isMobilePayment && form.paymentType === "partial" && paidAmount > 0 && paidAmount < total && (
+              <div className="flex justify-between">
+                <dt className="text-fg-soft">To pay on delivery</dt>
+                <dd>{formatBDT(dueAmount)}</dd>
+              </div>
+            )}
+          </dl>
+
+          {error && (
+            <p role="alert" className="mt-4 text-sm text-red-600">
+              The order wasn&apos;t placed. {error}
+            </p>
+          )}
+          <Button type="submit" size="lg" disabled={submitting} className="mt-5 w-full">
+            {submitting ? "Placing order…" : `Place order · ${formatBDT(total)}`}
+          </Button>
+          <p className="mt-3 text-center text-xs text-fg-soft">
+            <Link href="/returns" className="underline underline-offset-4">
+              7-day exchange
+            </Link>{" "}
+            if there is no physical damage.
+          </p>
         </aside>
-      </div>
+      </form>
     </Section>
     <OrderSuccessModal
       success={success}
@@ -661,18 +588,183 @@ export default function CheckoutPage() {
   );
 }
 
-interface FieldProps {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
+const controlClass = (error?: string) =>
+  cn(
+    // 16px on phones: anything smaller makes iOS zoom the page.
+    "h-12 w-full rounded-md border bg-white px-3.5 text-base transition-colors placeholder:text-fg-muted focus:outline-none focus:ring-4 focus:ring-black/5 disabled:bg-bg-soft disabled:text-fg-muted lg:text-sm",
+    error ? "border-red-600" : "border-line-strong focus:border-foreground",
+  );
+
+function FieldError({ id, error }: { id: string; error?: string }) {
+  return error ? (
+    <span id={`checkout-${id}-error`} className="text-sm text-red-600">
+      {error}
+    </span>
+  ) : null;
 }
 
-function Field({ label, value, onChange }: FieldProps) {
+function Field({
+  id,
+  label,
+  error,
+  onChange,
+  ...input
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "id" | "onChange"> & {
+  id: keyof CheckoutForm;
+  label: string;
+  error?: string;
+  onChange: (value: string) => void;
+}) {
   return (
-    <label className="flex flex-col gap-1">
-      <span className="text-xs text-fg-soft">{label}</span>
-      <Input value={value} onChange={(e) => onChange(e.target.value)} />
+    <label className="grid content-start gap-1.5 text-sm">
+      {label}
+      <input
+        {...input}
+        id={`checkout-${id}`}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `checkout-${id}-error` : undefined}
+        onChange={(e) => onChange(e.target.value)}
+        className={controlClass(error)}
+      />
+      <FieldError id={id} error={error} />
     </label>
+  );
+}
+
+function Choice({
+  id,
+  label,
+  placeholder,
+  options,
+  value,
+  error,
+  disabled,
+  onChange,
+}: {
+  id: keyof CheckoutForm;
+  label: string;
+  placeholder: string;
+  options: string[];
+  value: string;
+  error?: string;
+  disabled?: boolean;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="grid min-w-0 content-start gap-1.5 text-sm">
+      {label}
+      <select
+        id={`checkout-${id}`}
+        value={value}
+        disabled={disabled}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `checkout-${id}-error` : undefined}
+        onChange={(e) => onChange(e.target.value)}
+        className={controlClass(error)}>
+        <option value="">{placeholder}</option>
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+      <FieldError id={id} error={error} />
+    </label>
+  );
+}
+
+function CouponBox({
+  subtotal,
+  applied,
+  discount,
+  onChange,
+}: {
+  subtotal: number;
+  applied: AppliedCoupon | null;
+  discount: number;
+  onChange: (coupon: AppliedCoupon | null) => void;
+}) {
+  const [code, setCode] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function apply() {
+    const wanted = code.trim();
+    if (!wanted) {
+      setProblem("Enter a coupon code first.");
+      return;
+    }
+    setChecking(true);
+    setProblem(null);
+    try {
+      const { coupon } = await api.validateCoupon(wanted, subtotal);
+      onChange({ code: coupon.code, type: coupon.type, value: coupon.value });
+      setCode("");
+    } catch (e) {
+      setProblem(apiErrorMessage(e));
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  if (applied) {
+    return (
+      <div className="mt-5 flex items-center justify-between gap-3 rounded-md bg-emerald-50 py-1 pl-4 pr-1 text-sm text-emerald-800">
+        <span role="status">
+          <strong className="font-semibold">{applied.code}</strong> applied, you save{" "}
+          {formatBDT(discount)}
+        </span>
+        <button
+          type="button"
+          onClick={() => onChange(null)}
+          className="h-11 px-3 underline underline-offset-4">
+          Remove
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-5">
+      <label htmlFor="checkout-coupon" className="text-sm">
+        Coupon code
+      </label>
+      <div className="mt-1.5 flex gap-2">
+        <input
+          id="checkout-coupon"
+          value={code}
+          autoCapitalize="characters"
+          autoComplete="off"
+          spellCheck={false}
+          aria-invalid={Boolean(problem)}
+          aria-describedby={problem ? "checkout-coupon-error" : undefined}
+          onChange={(e) => {
+            setCode(e.target.value.toUpperCase());
+            setProblem(null);
+          }}
+          onKeyDown={(e) => {
+            // Enter here applies the coupon; it must not place the order.
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            void apply();
+          }}
+          className={controlClass(problem ?? undefined)}
+        />
+        <Button
+          variant="secondary"
+          type="button"
+          className="!h-12 shrink-0"
+          disabled={checking}
+          onClick={() => void apply()}>
+          {checking ? "Checking…" : "Apply"}
+        </Button>
+      </div>
+      {problem && (
+        <p id="checkout-coupon-error" role="alert" className="mt-1.5 text-sm text-red-600">
+          {problem}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -689,7 +781,7 @@ function OrderSuccessModal({
     <AnimatePresence>
       {success && (
         <motion.div
-          className="fixed inset-0 z-[1000] flex items-end justify-center bg-black/45 px-3 py-4 backdrop-blur-sm sm:items-center sm:p-6"
+          className="fixed inset-0 z-[1000] flex items-end justify-center bg-scrim/45 px-3 py-4 backdrop-blur-sm sm:items-center sm:p-6"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -726,7 +818,7 @@ function OrderSuccessModal({
 
               <h2
                 id="order-success-title"
-                className="mt-5 text-2xl font-semibold tracking-tight text-foreground"
+                className="heading mt-5 text-2xl text-foreground"
               >
                 Congratulations!
               </h2>

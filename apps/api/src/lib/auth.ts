@@ -147,9 +147,14 @@ export function roleRequired(allowedRoles: Array<"customer" | "staff" | "admin">
 
 /**
  * Bootstrap admin user on first start using ADMIN_EMAIL / ADMIN_PASSWORD env vars.
+ * Only when there is no admin at all: once an admin has changed their email
+ * on the profile page, recreating ADMIN_EMAIL with the default password on the
+ * next restart would open a second, well-known way in.
  */
 export async function ensureAdmin(): Promise<void> {
-  const existing = await UserModel.findOne({ email: env.ADMIN_EMAIL }).lean();
+  const existing = await UserModel.exists({
+    $or: [{ email: env.ADMIN_EMAIL }, { role: "admin" }],
+  });
   if (existing) return;
   const passwordHash = await hashPassword(env.ADMIN_PASSWORD);
   await UserModel.create({

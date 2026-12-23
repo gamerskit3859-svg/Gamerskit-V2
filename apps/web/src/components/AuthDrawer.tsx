@@ -217,7 +217,7 @@ export function AuthDrawer({
               width: "min(100vw, 480px)",
               display: "flex",
               flexDirection: "column",
-              background: "#fff",
+              background: "var(--color-white)",
               boxShadow: "-8px 0 60px rgba(0,0,0,0.14)",
             }}>
             {/* Header */}
@@ -227,7 +227,7 @@ export function AuthDrawer({
                 alignItems: "center",
                 justifyContent: "space-between",
                 padding: "20px 24px",
-                borderBottom: "1px solid #f0f0f0",
+                borderBottom: "1px solid var(--line)",
                 flexShrink: 0,
               }}>
               <div>
@@ -237,18 +237,17 @@ export function AuthDrawer({
                     fontWeight: 600,
                     letterSpacing: "0.12em",
                     textTransform: "uppercase",
-                    color: "#999",
+                    color: "var(--fg-muted)",
                     margin: 0,
                   }}>
                   GK Shop
                 </p>
                 <h2
+                  className="heading"
                   style={{
                     fontSize: 20,
-                    fontWeight: 700,
-                    color: "#111",
+                    color: "var(--fg)",
                     margin: "2px 0 0",
-                    letterSpacing: "-0.03em",
                   }}>
                   {activeTab === "login" ? "Welcome back" : "Create account"}
                 </h2>
@@ -260,14 +259,14 @@ export function AuthDrawer({
                   width: 36,
                   height: 36,
                   borderRadius: "50%",
-                  border: "1px solid #e5e5e5",
-                  background: "#fafafa",
+                  border: "1px solid var(--line)",
+                  background: "var(--bg-soft)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                   cursor: "pointer",
                 }}>
-                <X size={16} color="#555" />
+                <X size={16} color="var(--fg-soft)" />
               </button>
             </div>
 
@@ -275,7 +274,7 @@ export function AuthDrawer({
             <div
               style={{
                 display: "flex",
-                borderBottom: "1px solid #f0f0f0",
+                borderBottom: "1px solid var(--line)",
                 flexShrink: 0,
               }}>
               {(["login", "register"] as const).map((tab) => (
@@ -290,10 +289,10 @@ export function AuthDrawer({
                     background: "none",
                     border: "none",
                     cursor: "pointer",
-                    color: activeTab === tab ? "#111" : "#999",
+                    color: activeTab === tab ? "var(--fg)" : "var(--fg-muted)",
                     borderBottom:
                       activeTab === tab
-                        ? "2px solid #111"
+                        ? "2px solid var(--fg)"
                         : "2px solid transparent",
                     transition: "all 0.15s ease",
                   }}>
@@ -311,11 +310,11 @@ export function AuthDrawer({
                   <div
                     style={{
                       borderRadius: 12,
-                      border: "1px solid #fecaca",
-                      background: "#fff5f5",
+                      border: "1px solid var(--color-red-200)",
+                      background: "var(--color-red-50)",
                       padding: "12px 16px",
                       fontSize: 13,
-                      color: "#dc2626",
+                      color: "var(--color-red-600)",
                     }}>
                     {activeTab === "login" ? loginError : registerError}
                   </div>
@@ -370,18 +369,18 @@ export function AuthDrawer({
                 </div>
 
                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                  <div style={{ flex: 1, height: 1, background: "#f0f0f0" }} />
+                  <div style={{ flex: 1, height: 1, background: "var(--line)" }} />
                   <span
                     style={{
                       fontSize: 11,
                       fontWeight: 600,
                       letterSpacing: "0.1em",
                       textTransform: "uppercase",
-                      color: "#bbb",
+                      color: "var(--fg-muted)",
                     }}>
                     or
                   </span>
-                  <div style={{ flex: 1, height: 1, background: "#f0f0f0" }} />
+                  <div style={{ flex: 1, height: 1, background: "var(--line)" }} />
                 </div>
 
                 {activeTab === "login" ? (
@@ -435,7 +434,7 @@ export function AuthDrawer({
                             background: "none",
                             border: "none",
                             cursor: "pointer",
-                            color: "#aaa",
+                            color: "var(--fg-muted)",
                             display: "flex",
                           }}>
                           {showPassword ? (
@@ -481,7 +480,7 @@ export function AuthDrawer({
                         Phone{" "}
                         <span
                           style={{
-                            color: "#bbb",
+                            color: "var(--fg-muted)",
                             fontWeight: 400,
                             textTransform: "none",
                             letterSpacing: 0,
@@ -542,7 +541,7 @@ export function AuthDrawer({
                             background: "none",
                             border: "none",
                             cursor: "pointer",
-                            color: "#aaa",
+                            color: "var(--fg-muted)",
                             display: "flex",
                           }}>
                           {showPassword ? (
@@ -568,11 +567,11 @@ export function AuthDrawer({
             <div
               style={{
                 padding: "16px 24px",
-                borderTop: "1px solid #f0f0f0",
+                borderTop: "1px solid var(--line)",
                 flexShrink: 0,
                 textAlign: "center",
               }}>
-              <p style={{ margin: 0, fontSize: 12, color: "#bbb" }}>
+              <p style={{ margin: 0, fontSize: 12, color: "var(--fg-muted)" }}>
                 {activeTab === "login"
                   ? "Don't have an account? "
                   : "Already have an account? "}

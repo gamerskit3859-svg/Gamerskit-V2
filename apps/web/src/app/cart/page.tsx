@@ -2,8 +2,10 @@
 import Link from "next/link";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
+import { AnimatedPrice } from "@/components/AnimatedPrice";
 import { useCart } from "@/lib/cart";
-import { formatBDT } from "@/lib/format";
+import { DELIVERY_FEE_RANGE } from "@/lib/delivery";
+import { CartAddOns } from "@/components/AddOns";
 import { LinkButton, Card, Section } from "@/components/ui";
 
 export default function CartPage() {
@@ -11,13 +13,15 @@ export default function CartPage() {
   const setQty = useCart((s) => s.setQty);
   const remove = useCart((s) => s.remove);
   const subtotal = useCart((s) => s.subtotal());
+  // One free-delivery item covers the whole order.
+  const freeDelivery = lines.some((l) => l.freeDelivery);
 
   return (
     <Section width="narrow" spacing="md" className="!max-w-[1100px]">
       <span className="block text-xs font-medium uppercase tracking-[0.18em] text-fg-soft">
         Bag
       </span>
-      <h1 className="mt-2 mb-10 text-[clamp(36px,5vw,64px)] leading-[1.06] tracking-[-0.035em] font-semibold">
+      <h1 className="heading mt-2 mb-10 text-[clamp(36px,5vw,64px)] leading-[1.06]">
         Your bag.
       </h1>
 
@@ -27,7 +31,7 @@ export default function CartPage() {
           <LinkButton href="/shop">Start shopping</LinkButton>
         </Card>
       ) : (
-        <div className="grid gap-10 lg:grid-cols-[1fr_360px]">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="flex flex-col gap-3">
             <AnimatePresence initial={false}>
               {lines.map((l) => (
@@ -53,13 +57,10 @@ export default function CartPage() {
                     <div className="min-w-0 flex-1">
                       <Link
                         href={`/product/${l.slug}`}
-                        className="line-clamp-2 font-medium leading-tight hover:underline"
+                        className="heading line-clamp-4 text-[13px] leading-tight md:text-base md:leading-tight hover:underline"
                       >
                         {l.title}
                       </Link>
-                      <div className="text-sm capitalize text-fg-muted">
-                        {l.category.replace(/-/g, " ")}
-                      </div>
                       {l.selectedVariants &&
                         Object.keys(l.selectedVariants).length > 0 && (
                           <div className="mt-1 text-xs text-fg-muted">
@@ -78,7 +79,13 @@ export default function CartPage() {
                           >
                             −
                           </button>
-                          <span className="w-8 text-center text-sm">{l.quantity}</span>
+                          <span className="w-8 text-center text-sm">
+                            <span
+                              key={l.quantity}
+                              className="inline-block animate-pop motion-reduce:animate-none">
+                              {l.quantity}
+                            </span>
+                          </span>
                           <button
                             type="button"
                             onClick={() => setQty(l.id ?? l.productId, l.quantity + 1)}
@@ -98,35 +105,43 @@ export default function CartPage() {
                       </div>
                     </div>
                     <div className="whitespace-nowrap text-right font-semibold">
-                      {formatBDT(l.unitPrice * l.quantity)}
+                      <AnimatedPrice value={l.unitPrice * l.quantity} />
                     </div>
                   </Card>
                 </motion.div>
               ))}
             </AnimatePresence>
+            <CartAddOns />
           </div>
 
           <aside className="glass-strong sticky top-24 h-fit rounded-[var(--radius-lg)] p-6">
-            <h2 className="text-lg font-semibold">Summary</h2>
+            <h2 className="heading text-lg">Summary</h2>
             <dl className="mt-4 space-y-2 text-sm">
               <div className="flex justify-between">
                 <dt className="text-fg-soft">Subtotal</dt>
-                <dd>{formatBDT(subtotal)}</dd>
+                <dd><AnimatedPrice value={subtotal} /></dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-fg-soft">Shipping</dt>
-                <dd>Free</dd>
+                <dt className="text-fg-soft">Delivery</dt>
+                <dd>
+                  {freeDelivery
+                    ? "Free"
+                    : `৳${DELIVERY_FEE_RANGE.min}–${DELIVERY_FEE_RANGE.max}, by district`}
+                </dd>
               </div>
               <div className="mt-2 flex justify-between border-t border-line pt-3 text-base font-semibold">
-                <dt>Total</dt>
-                <dd>{formatBDT(subtotal)}</dd>
+                <dt>{freeDelivery ? "Total" : "Total before delivery"}</dt>
+                <dd><AnimatedPrice value={subtotal} /></dd>
               </div>
             </dl>
             <LinkButton href="/checkout" className="mt-6 w-full">
               Continue to checkout
             </LinkButton>
             <p className="mt-3 text-center text-xs text-fg-muted">
-              Cash on delivery available across Bangladesh.
+              Cash on delivery across Bangladesh.{" "}
+              <Link href="/returns" className="underline underline-offset-4">
+                7-day exchange
+              </Link>
             </p>
           </aside>
         </div>

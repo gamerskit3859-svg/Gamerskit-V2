@@ -75,6 +75,7 @@ interface Reports {
   orderCount: number;
   repeatBuyers: number;
   grossRevenue: number;
+  discounts: number;
   grossCost: number;
   grossProfit: number;
   grossMargin: number;
@@ -446,18 +447,21 @@ export default function AccountingPage() {
   const grossProfit = reports?.grossProfit ?? 0;
   const grossCost = reports?.grossCost ?? 0;
   const grossRevenue = reports?.grossRevenue ?? 0;
+  const discounts = reports?.discounts ?? 0;
+  /** What the goods were actually sold for. */
+  const netSales = grossRevenue - discounts;
   const damagedCost = reports?.damagedCost ?? 0;
   const damagedQuantity = reports?.damagedQuantity ?? 0;
 
-  // Money In = top-line gross sales + shipping charged − refunds.
+  // Money In = gross sales − discounts + shipping charged − refunds.
   // (Standard income-statement view: COGS is deducted on the Money Out side.)
   const moneyInTotal =
-    grossRevenue + overrides.shippingCharged - overrides.refunds;
+    netSales + overrides.shippingCharged - overrides.refunds;
 
   // Money Out = COGS + shipping out + ads + salaries + other + (custom expenses)
   const expenseBreakdown = useMemo(
     () => [
-      { key: "cogs", label: "Cost of goods sold", value: grossCost, color: "#0f172a" },
+      { key: "cogs", label: "Cost of goods sold", value: grossCost, color: "var(--fg)" },
       {
         key: "damaged",
         label: "Damaged goods",
@@ -468,7 +472,7 @@ export default function AccountingPage() {
         key: "shipping",
         label: "Shipping",
         value: overrides.shippingExpense,
-        color: "#475569",
+        color: "#64748b",
       },
       { key: "ads", label: "Ads", value: overrides.ads, color: "#0ea5e9" },
       {
@@ -495,12 +499,12 @@ export default function AccountingPage() {
   const margin = pct(netProfit, revenue);
 
   // KPI metrics
-  const grossMarginRate = pct(grossProfit, grossRevenue);
-  const refundRate = pct(overrides.refunds, grossRevenue);
-  const adRoas = overrides.ads > 0 ? grossRevenue / overrides.ads : 0;
+  const grossMarginRate = pct(grossProfit, netSales);
+  const refundRate = pct(overrides.refunds, netSales);
+  const adRoas = overrides.ads > 0 ? netSales / overrides.ads : 0;
 
-  const grossMarginStatus = statusFor("margin", grossMarginRate, grossRevenue > 0);
-  const refundStatus = statusFor("refund", refundRate, grossRevenue > 0);
+  const grossMarginStatus = statusFor("margin", grossMarginRate, netSales > 0);
+  const refundStatus = statusFor("refund", refundRate, netSales > 0);
   const roasStatus = statusFor("roas", adRoas, overrides.ads > 0);
 
   // Profit summary bar segments
@@ -654,7 +658,15 @@ export default function AccountingPage() {
             label="Gross sales"
             value={grossRevenue}
             auto
-            hint="Top-line revenue from orders (auto)"
+            hint="Item prices × quantity, before discounts"
+          />
+          <MoneyRow
+            key={`mi-dc-${from}-${to}-${discounts}`}
+            label="Discounts"
+            value={discounts}
+            sign={discounts > 0 ? -1 : 1}
+            auto
+            hint="Coupons and order discounts, subtracted from money in"
           />
           <MoneyRow
             key={`mi-sc-${from}-${to}-${loadVersion}`}
@@ -744,7 +756,7 @@ export default function AccountingPage() {
           <span className="text-xs text-fg-muted">Revenue − Expenses = Net profit</span>
         </div>
         <div className="mb-4 grid gap-3 sm:grid-cols-3 sm:gap-4">
-          <SummaryStat label="Revenue" value={formatBDT(revenue)} dotColor="#0f172a" />
+          <SummaryStat label="Revenue" value={formatBDT(revenue)} dotColor="var(--fg)" />
           <SummaryStat label="Expenses" value={formatBDT(expenses)} dotColor="#dc2626" />
           <SummaryStat
             label="Net profit"
@@ -758,7 +770,7 @@ export default function AccountingPage() {
             label="Revenue"
             value={revenue}
             max={summaryBarMax}
-            color="#0f172a"
+            color="var(--fg)"
           />
           <BarRow
             label="Expenses"
@@ -870,21 +882,21 @@ export default function AccountingPage() {
       <div className="grid gap-3 sm:gap-4 md:grid-cols-3">
         <KpiPill
           label="Gross margin"
-          value={grossRevenue > 0 ? `${(grossMarginRate * 100).toFixed(1)}%` : "—"}
+          value={netSales > 0 ? `${(grossMarginRate * 100).toFixed(1)}%` : "—"}
           status={grossMarginStatus}
-          hint="Gross profit ÷ gross revenue"
+          hint="Gross profit ÷ sales after discounts"
         />
         <KpiPill
           label="Refund rate"
-          value={grossRevenue > 0 ? `${(refundRate * 100).toFixed(1)}%` : "—"}
+          value={netSales > 0 ? `${(refundRate * 100).toFixed(1)}%` : "—"}
           status={refundStatus}
-          hint="Refunds ÷ gross revenue"
+          hint="Refunds ÷ sales after discounts"
         />
         <KpiPill
           label="Ad ROAS"
           value={overrides.ads > 0 ? `${adRoas.toFixed(2)}×` : "—"}
           status={roasStatus}
-          hint="Gross revenue ÷ ad spend"
+          hint="Sales after discounts ÷ ad spend"
         />
       </div>
     </motion.div>

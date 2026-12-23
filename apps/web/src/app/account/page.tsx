@@ -6,13 +6,13 @@ import { motion } from "framer-motion";
 import { api } from "@/lib/api";
 import { COOKIE_SESSION, useAuth } from "@/lib/auth";
 import { formatBDT, formatDateTime } from "@/lib/format";
-import type { Order } from "@/types/shared";
+import type { PublicOrder } from "@/types/shared";
 import { Button, LinkButton, Card, Section } from "@/components/ui";
 
 export default function AccountPage() {
   const router = useRouter();
   const { token, user, clear, setSession } = useAuth();
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [orders, setOrders] = useState<PublicOrder[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -55,7 +55,7 @@ export default function AccountPage() {
             <span className="block text-xs font-medium uppercase tracking-[0.18em] text-fg-soft">
               Account
             </span>
-            <h1 className="mt-2 text-4xl font-semibold tracking-tight">
+            <h1 className="heading mt-2 text-4xl">
               Hi {user.name || user.email}.
             </h1>
             <p className="mt-1 text-sm text-fg-soft">{user.email}</p>
@@ -73,7 +73,7 @@ export default function AccountPage() {
         </div>
 
         <section className="mt-10">
-          <h2 className="mb-4 text-xl font-semibold tracking-tight">Your orders</h2>
+          <h2 className="heading mb-4 text-xl">Your orders</h2>
           {loading ? (
             <Card tone="soft" padding="lg" className="text-sm text-fg-muted">
               Loading…

@@ -16,6 +16,9 @@ import {
   Textarea,
 } from "@/components/ui";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { AddOnPicker } from "@/components/admin/AddOnPicker";
+import { canUpload, IconPicker } from "@/components/admin/IconPicker";
+import { CategoryIcon } from "@/components/CategoryIcon";
 import { cn } from "@/lib/cn";
 
 interface Category {
@@ -30,6 +33,7 @@ interface Category {
   active: boolean;
   featured?: boolean;
   productCount: number;
+  addOns?: string[];
   subcategories?: Category[];
   createdAt: string;
   updatedAt: string;
@@ -45,6 +49,7 @@ const blankForm = {
   order: 0,
   active: true,
   featured: false,
+  addOns: [] as string[],
 };
 
 function flattenCategories(
@@ -116,6 +121,7 @@ export default function AdminCategories() {
       order: category.order,
       active: category.active,
       featured: category.featured || false,
+      addOns: category.addOns ?? [],
     });
     setEditingId(category._id);
     setShowForm(true);
@@ -176,6 +182,7 @@ export default function AdminCategories() {
             </span>
             <div>
               <div className="flex flex-wrap items-center gap-2 font-medium">
+                <CategoryIcon category={cat} className="h-9 w-9" />
                 {cat.name}
                 {cat.featured && (
                   <span className="rounded bg-yellow-100 px-2 py-0.5 text-xs text-yellow-800">
@@ -318,7 +325,7 @@ export default function AdminCategories() {
                 <span>🌟 Mark as Featured Category</span>
               </label>
 
-              {formData.featured && (
+              {formData.featured && canUpload && (
                 <motion.div
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -353,7 +360,7 @@ export default function AdminCategories() {
                         <button
                           type="button"
                           onClick={() => open()}
-                          className="w-full rounded-lg bg-blue-500 px-4 py-3 text-sm font-medium text-white transition hover:bg-blue-600"
+                          className="w-full rounded-lg bg-blue-500 px-4 py-3 text-sm font-medium text-on-color transition hover:bg-blue-600 dark:hover:bg-blue-500/85"
                         >
                           📸 Click to Upload Image
                         </button>
@@ -377,32 +384,35 @@ export default function AdminCategories() {
                 </motion.div>
               )}
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <FieldLabel label="Icon">
-                  <Input
-                    value={formData.icon}
-                    onChange={(e) =>
-                      setFormData({ ...formData, icon: e.target.value })
-                    }
-                    placeholder="Icon name or URL"
-                  />
-                </FieldLabel>
-                <FieldLabel label="Manual Image URL">
-                  <Input
-                    value={formData.image}
-                    onChange={(e) =>
-                      setFormData({ ...formData, image: e.target.value })
-                    }
-                    placeholder="https://..."
-                    disabled={formData.featured}
-                  />
-                  {formData.featured && (
-                    <p className="mt-1 text-xs text-fg-muted">
-                      Use Cloudinary upload above or enter URL manually
-                    </p>
-                  )}
-                </FieldLabel>
-              </div>
+              <IconPicker
+                name={formData.name}
+                image={formData.image}
+                value={formData.icon}
+                onChange={(icon) => setFormData((form) => ({ ...form, icon }))}
+              />
+
+              <AddOnPicker
+                key={editingId ?? "new"}
+                value={formData.addOns}
+                onChange={(addOns) => setFormData((form) => ({ ...form, addOns }))}
+                hint="Offered with every product in this category and its subcategories, unless the product has its own add-ons."
+              />
+
+              <FieldLabel label="Manual Image URL">
+                <Input
+                  value={formData.image}
+                  onChange={(e) =>
+                    setFormData({ ...formData, image: e.target.value })
+                  }
+                  placeholder="https://..."
+                  disabled={formData.featured && canUpload}
+                />
+                {formData.featured && canUpload && (
+                  <p className="mt-1 text-xs text-fg-muted">
+                    Use Cloudinary upload above or enter URL manually
+                  </p>
+                )}
+              </FieldLabel>
 
               <div className="grid gap-4 sm:grid-cols-3">
                 <FieldLabel label="Parent Category">

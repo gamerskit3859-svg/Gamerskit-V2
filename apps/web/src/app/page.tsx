@@ -1,9 +1,11 @@
 import { api } from "@/lib/api";
 import { Hero } from "@/components/Hero";
+import { HomeCategories } from "@/components/HomeCategories";
 import { CategoryTiles } from "@/components/CategoryTiles";
 import { Marquee } from "@/components/Marquee";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ProductGrid } from "@/components/ProductGrid";
+import { ProductTicker } from "@/components/ProductTicker";
 import { StorySection } from "@/components/StorySection";
 import { CustomerReviews } from "@/components/CustomerReviews";
 import { Section, Card } from "@/components/ui";
@@ -18,7 +20,7 @@ export const revalidate = 0;
 export const metadata = createMetadata({
   title: "GK Shop | RC car and gadget store in Bangladesh",
   description:
-    "Shop RC drift cars, F1 jerseys, e-sports apparel, gaming gear, and accessories in Bangladesh with free delivery and cash on delivery.",
+    "Shop RC drift cars, F1 jerseys, e-sports apparel, gaming gear, and accessories in Bangladesh with cash on delivery and 7-day exchange.",
   path: "/",
   keywords: ["RC drift car", "F1 jersey", "gaming gear Bangladesh"],
 });
@@ -59,6 +61,7 @@ export default async function Home() {
   return (
     <main>
       <Hero initialImages={heroImages} />
+      <HomeCategories categories={categories} />
       <Marquee />
 
       <Section spacing="md">
@@ -69,7 +72,7 @@ export default async function Home() {
           linkLabel="All products"
         />
         {featured.length > 0 ? (
-          <ProductGrid products={featured} />
+          <ProductTicker products={featured} />
         ) : (
           <EmptyState />
         )}

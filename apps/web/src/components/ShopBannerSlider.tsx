@@ -42,7 +42,7 @@ export function ShopBannerSlider({ banners }: { banners: ShopBannerItem[] }) {
   }
 
   return (
-    <div className="group relative aspect-[16/8] w-full overflow-hidden rounded-lg bg-black sm:aspect-[16/6] md:aspect-[16/5] lg:aspect-[16/4]">
+    <div className="fixed-colors group relative aspect-[16/8] w-full overflow-hidden rounded-lg bg-black sm:aspect-[16/6] md:aspect-[16/5] lg:aspect-[16/4]">
       <motion.div
         className="flex h-full w-full cursor-grab active:cursor-grabbing"
         style={{ x: dragX }}

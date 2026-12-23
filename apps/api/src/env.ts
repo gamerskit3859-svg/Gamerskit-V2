@@ -39,6 +39,9 @@ export const env = {
   STEADFAST_SECRET_KEY: process.env.STEADFAST_SECRET_KEY ?? "",
   STEADFAST_BASE_URL:
     process.env.STEADFAST_BASE_URL ?? "https://portal.packzy.com/api/v1",
+  // Optional. Left empty, the token Steadfast must show us is worked out from
+  // JWT_SECRET; either way the admin's Courier page displays it.
+  STEADFAST_WEBHOOK_TOKEN: process.env.STEADFAST_WEBHOOK_TOKEN ?? "",
   // Cloudflare R2 (S3-compatible object storage).
   R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID ?? "",
   R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID ?? "",

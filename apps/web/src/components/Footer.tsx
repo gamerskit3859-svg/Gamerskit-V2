@@ -29,6 +29,7 @@ const SHOP_LINKS = [
 
 const HELP_LINKS = [
   { href: "/track", label: "Track order" },
+  { href: "/returns", label: "Exchange policy" },
   { href: "/shop", label: "Browse products" },
   { href: "/cart", label: "Cart" },
   {
@@ -67,7 +68,7 @@ interface FooterColumnProps {
 function FooterColumn({ title, children, className }: FooterColumnProps) {
   return (
     <div className={className}>
-      <h3 className="mb-3 text-sm font-semibold text-foreground">{title}</h3>
+      <h3 className="heading mb-3 text-sm text-foreground">{title}</h3>
       <ul className="space-y-2.5">{children}</ul>
     </div>
   );
@@ -78,7 +79,7 @@ export function Footer() {
   if (pathname?.startsWith("/admin")) return null;
 
   return (
-    <footer className="mt-12 border-t border-line bg-bg-soft md:mt-16">
+    <footer className="site-footer mt-12 border-t border-line bg-bg-soft md:mt-16">
       <div className="mx-auto grid max-w-[1280px] grid-cols-2 gap-x-6 gap-y-8 px-5 py-10 text-[13px] text-fg-soft sm:gap-8 lg:grid-cols-[1.35fr_0.8fr_0.8fr_1fr] lg:px-8 lg:py-12">
         {/* Brand Segment */}
         <div className="col-span-2 max-w-sm lg:col-span-1">
@@ -88,7 +89,7 @@ export function Footer() {
               alt=""
               width={24}
               height={24}
-              className="h-6 w-6 object-contain"
+              className="h-6 w-6 object-contain dark:invert"
             />
             GK Shop
           </div>

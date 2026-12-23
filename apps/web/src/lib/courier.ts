@@ -1,4 +1,4 @@
-import type { Order } from "@/types/shared";
+import { TERMINAL_ORDER_STATUSES, type Order } from "@/types/shared";
 
 export function getCourierStatusText(courier: Order["courier"]): string {
   if (!courier) return "Not sent";
@@ -40,6 +40,38 @@ export function formatCourierStatus(value: string): string {
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : value;
 }
 
+const PROBLEM_STATUSES = new Set([
+  "cancelled",
+  "cancelled_approval_pending",
+  "partial_delivered",
+  "partial_delivered_approval_pending",
+]);
+
+/** The courier brought the parcel (or part of it) back and the order is still open. */
+export function needsSettling(order: Pick<Order, "courier" | "status">): boolean {
+  return (
+    PROBLEM_STATUSES.has(order.courier?.status ?? "") &&
+    !TERMINAL_ORDER_STATUSES.includes(order.status)
+  );
+}
+
+/** A courier score in a few words, or null when there is none for this number. */
+export function describeScore(
+  order: Pick<Order, "courierScore" | "customer">,
+): { label: string; tone: "neutral" | "success" | "warning" | "danger" } | null {
+  const score = order.courierScore;
+  if (!score) return null;
+  // Looked up before the order's phone number was corrected.
+  const digits = (value?: string) => (value ?? "").replace(/\D/g, "").slice(-10);
+  if (score.phone && digits(score.phone) !== digits(order.customer?.phone)) return null;
+  if (score.parcels === "0" || score.deliveryRatio === undefined) {
+    return { label: "New to Steadfast", tone: "neutral" };
+  }
+  const label = `${score.deliveryRatio}% delivered`;
+  if (score.deliveryRatio < 60 || (score.reports ?? 0) > 0) return { label, tone: "danger" };
+  return { label, tone: score.deliveryRatio < 80 ? "warning" : "success" };
+}
+
 export function getStatusFromResponse(value: unknown): string | null {
   const record = asRecord(value);
   if (!record) return null;
@@ -65,10 +97,21 @@ export function getBalanceAmount(value: unknown): number | null {
   return Number.isFinite(amount) ? amount : null;
 }
 
+/**
+ * Steadfast's public tracking page for a parcel, or null when it has none.
+ *
+ * Its links hold a private code of 20 to 64 characters, which Steadfast texts to
+ * the customer. The short code its API gives us (like "15BAEB8A") only opens
+ * "This link is not available", so there is no link to offer for it.
+ */
 export function getCourierTrackUrl(trackingCode?: string): string | null {
-  if (!trackingCode) return null;
-  return `https://steadfast.com.bd/t/${encodeURIComponent(trackingCode)}`;
+  if (!trackingCode || !/^[\w-]{20,64}$/.test(trackingCode)) return null;
+  return `https://steadfast.com.bd/tl/${trackingCode}`;
 }
+
+/** Shown to customers in place of that link. */
+export const COURIER_SMS_HINT =
+  "For live tracking, open the link in the SMS from Steadfast.";
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null

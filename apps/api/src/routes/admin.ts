@@ -13,6 +13,7 @@ import { AccountingOverrideModel } from "../models/AccountingOverride.js";
 import { DamagedItemModel } from "../models/DamagedItem.js";
 import { adminOnlyRequired, adminRequired, hashPassword } from "../lib/auth.js";
 import { setPrivateNoStore } from "../lib/http.js";
+import { getGrossProfit } from "../services/sales.service.js";
 import {
   TIMEZONE,
   addUtcDays,
@@ -64,7 +65,7 @@ router.get("/stats", adminOnlyRequired, async (req, res) => {
     productsSoldAgg,
     lowStockCount,
     newCustomers,
-    grossAgg,
+    gross,
     damagedAgg,
   ] = await Promise.all([
     OrderModel.countDocuments(orderMatch),
@@ -110,30 +111,7 @@ router.get("/stats", adminOnlyRequired, async (req, res) => {
       role: "customer",
       ...(dateFilter ? { createdAt: dateFilter } : {}),
     }),
-    OrderModel.aggregate([
-      { $match: { ...orderMatch, status: { $nin: NON_REVENUE_ORDER_STATUSES } } },
-      { $unwind: "$items" },
-      {
-        $lookup: {
-          from: "products",
-          localField: "items.productId",
-          foreignField: "_id",
-          as: "product",
-        },
-      },
-      {
-        $addFields: {
-          buyingPrice: { $ifNull: [{ $arrayElemAt: ["$product.buyingPrice", 0] }, 0] },
-        },
-      },
-      {
-        $group: {
-          _id: null,
-          revenue: { $sum: { $multiply: ["$items.unitPrice", "$items.quantity"] } },
-          cost: { $sum: { $multiply: ["$buyingPrice", "$items.quantity"] } },
-        },
-      },
-    ]),
+    getGrossProfit(dateFilter),
     DamagedItemModel.aggregate([
       ...(dateFilter ? [{ $match: { createdAt: dateFilter } }] : []),
       {
@@ -147,9 +125,6 @@ router.get("/stats", adminOnlyRequired, async (req, res) => {
     ]),
   ]);
 
-  const grossRevenue = grossAgg[0]?.revenue ?? 0;
-  const grossCost = grossAgg[0]?.cost ?? 0;
-  const grossProfit = grossRevenue - grossCost;
   const damagedQuantity = damagedAgg[0]?.quantity ?? 0;
   const damagedCost = damagedAgg[0]?.cost ?? 0;
   const damagedEntries = damagedAgg[0]?.entries ?? 0;
@@ -168,9 +143,7 @@ router.get("/stats", adminOnlyRequired, async (req, res) => {
     productsSold: productsSoldAgg[0]?.qty ?? 0,
     lowStockCount,
     newCustomers,
-    grossRevenue,
-    grossCost,
-    grossProfit,
+    ...gross,
     damagedQuantity,
     damagedCost,
     damagedEntries,
@@ -272,7 +245,7 @@ router.get("/reports", adminRequired, async (req, res) => {
     bySource,
     aovAgg,
     repeatBuyers,
-    grossAgg,
+    gross,
     transactions,
     damagedAgg,
   ] = await Promise.all([
@@ -315,35 +288,7 @@ router.get("/reports", adminRequired, async (req, res) => {
       { $match: { orders: { $gte: 2 } } },
       { $count: "buyers" },
     ]),
-    // Gross profit = sum over each line item of (unitPrice − product.buyingPrice) × quantity.
-    // Custom / ad-hoc lines (no productId or no matched product) contribute their full
-    // revenue as profit (no recorded cost).
-    OrderModel.aggregate([
-      { $match: match },
-      { $unwind: "$items" },
-      {
-        $lookup: {
-          from: "products",
-          localField: "items.productId",
-          foreignField: "_id",
-          as: "product",
-        },
-      },
-      {
-        $addFields: {
-          buyingPrice: {
-            $ifNull: [{ $arrayElemAt: ["$product.buyingPrice", 0] }, 0],
-          },
-        },
-      },
-      {
-        $group: {
-          _id: null,
-          revenue: { $sum: { $multiply: ["$items.unitPrice", "$items.quantity"] } },
-          cost: { $sum: { $multiply: ["$buyingPrice", "$items.quantity"] } },
-        },
-      },
-    ]),
+    getGrossProfit(dateFilter),
     OrderModel.find(transactionsMatch)
       .sort({ createdAt: -1 })
       .limit(15)
@@ -361,10 +306,6 @@ router.get("/reports", adminRequired, async (req, res) => {
     ]),
   ]);
 
-  const grossRevenue = grossAgg[0]?.revenue ?? 0;
-  const grossCost = grossAgg[0]?.cost ?? 0;
-  const grossProfit = grossRevenue - grossCost;
-  const grossMargin = grossRevenue > 0 ? grossProfit / grossRevenue : 0;
   const damagedQuantity = damagedAgg[0]?.quantity ?? 0;
   const damagedCost = damagedAgg[0]?.cost ?? 0;
 
@@ -375,10 +316,7 @@ router.get("/reports", adminRequired, async (req, res) => {
     aov: aovAgg[0]?.avg ?? 0,
     orderCount: aovAgg[0]?.count ?? 0,
     repeatBuyers: repeatBuyers[0]?.buyers ?? 0,
-    grossRevenue,
-    grossCost,
-    grossProfit,
-    grossMargin,
+    ...gross,
     damagedQuantity,
     damagedCost,
     transactions,

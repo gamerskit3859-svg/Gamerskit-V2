@@ -20,11 +20,18 @@ import {
   Truck,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, apiErrorMessage } from "@/lib/api";
+import { CustomerCheck } from "@/components/admin/CustomerCheck";
 import { OrderEditForm } from "@/components/admin/OrderEditForm";
+import { ParcelReturn } from "@/components/admin/ParcelReturn";
 import { getAdminToken } from "@/lib/admin-token";
 import { markScrollRestore } from "@/lib/hooks";
-import { getCourierStatusText, getCourierTrackUrl } from "@/lib/courier";
+import {
+  formatCourierStatus,
+  getCourierStatusText,
+  getCourierTrackUrl,
+  needsSettling,
+} from "@/lib/courier";
 import {
   formatBDT,
   formatDateTime,
@@ -242,7 +249,7 @@ export default function AdminOrderDetailsPage({
       setOrder(result.order);
       setNotice("Order sent to Steadfast successfully.");
     } catch (err) {
-      setNotice(`Could not send order to Steadfast: ${(err as Error).message}`);
+      setNotice(`Could not send order to Steadfast: ${apiErrorMessage(err)}`);
     } finally {
       setCourierLoading(null);
     }
@@ -265,7 +272,7 @@ export default function AdminOrderDetailsPage({
           : `Courier status synced${result.deliveryStatus ? `: ${result.deliveryStatus}` : ""}.`,
       );
     } catch (err) {
-      setNotice(`Could not sync courier status: ${(err as Error).message}`);
+      setNotice(`Could not sync courier status: ${apiErrorMessage(err)}`);
     } finally {
       setCourierLoading(null);
     }
@@ -482,6 +489,32 @@ export default function AdminOrderDetailsPage({
         </div>
       </Card>
 
+      {needsSettling(order) && (
+        <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
+          <p>
+            {order.courier?.status?.startsWith("partial")
+              ? "The customer took only part of this parcel."
+              : "The courier could not deliver this parcel."}{" "}
+            It still counts as a sale until you change the order status.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {(order.courier?.status?.startsWith("partial")
+              ? (["delivered", "returned"] as const)
+              : (["returned", "cancelled"] as const)
+            ).map((next) => (
+              <Button
+                key={next}
+                size="sm"
+                variant="secondary"
+                onClick={() => updateStatus(next)}
+              >
+                Mark as {ORDER_STATUS_LABELS[next].toLowerCase()}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {!editing && editBlockedReason && (
         <div className="mb-3 rounded-lg border border-line bg-bg-soft px-3 py-2 text-xs text-fg-muted">
           {editBlockedReason}
@@ -664,6 +697,12 @@ export default function AdminOrderDetailsPage({
                   )}
                 </span>
               </div>
+              <CustomerCheck
+                order={order}
+                onChecked={(courierScore) =>
+                  setOrder((prev) => (prev ? { ...prev, courierScore } : prev))
+                }
+              />
             </Panel>
 
             {/* Collection amount and shipment details were two separate cards
@@ -702,8 +741,24 @@ export default function AdminOrderDetailsPage({
                     />
                     <InfoRow
                       label="Delivery"
-                      value={getCourierStatusText(order.courier)}
+                      value={formatCourierStatus(getCourierStatusText(order.courier))}
                     />
+                    {order.courier.deliveryCharge !== undefined && (
+                      <InfoRow
+                        label="Courier fee"
+                        value={formatBDT(order.courier.deliveryCharge)}
+                      />
+                    )}
+                    {order.courier.payoutId && (
+                      <InfoRow
+                        label="Paid to you"
+                        value={`${
+                          order.courier.payoutAmount === undefined
+                            ? "Yes"
+                            : formatBDT(order.courier.payoutAmount)
+                        } · payout #${order.courier.payoutId}`}
+                      />
+                    )}
                     <InfoRow
                       label="Last synced"
                       value={
@@ -722,6 +777,29 @@ export default function AdminOrderDetailsPage({
                     Already sent — the consignment carries the amount it was
                     created with, so changing it here would have no effect.
                   </p>
+                  {(order.courier.events?.length ?? 0) > 0 && (
+                    <details className="group mt-3 border-t border-line pt-2">
+                      <summary className="flex cursor-pointer list-none items-center justify-between py-1 text-sm font-medium">
+                        Courier updates ({order.courier.events?.length})
+                        <span className="text-fg-muted transition-transform group-open:rotate-180">
+                          ⌄
+                        </span>
+                      </summary>
+                      <ol className="mt-1 space-y-2 text-xs">
+                        {[...(order.courier.events ?? [])].reverse().map((event, index) => (
+                          <li key={index}>
+                            <p className="break-words">
+                              {event.message || formatCourierStatus(event.status ?? "")}
+                            </p>
+                            <p className="text-[11px] text-fg-muted">
+                              {formatSmartDateTime(event.at)}
+                            </p>
+                          </li>
+                        ))}
+                      </ol>
+                    </details>
+                  )}
+                  <ParcelReturn order={order} onChange={setOrder} />
                 </>
               ) : (
                 <div className="mt-3 border-t border-line pt-3">

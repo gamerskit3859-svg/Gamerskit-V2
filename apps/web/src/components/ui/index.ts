@@ -8,5 +8,7 @@ export { Section } from "./Section";
 export type { SectionProps } from "./Section";
 export { StatCard } from "./StatCard";
 export type { StatCardProps } from "./StatCard";
+export { IconCircle } from "./IconCircle";
+export type { IconTone } from "./IconCircle";
 export { Pill } from "./Pill";
 export type { PillProps } from "./Pill";

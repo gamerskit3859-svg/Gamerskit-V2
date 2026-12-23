@@ -1,23 +1,32 @@
 import { Router } from "express";
 import type { Response } from "express";
 import { z } from "zod";
-import { adminRequired } from "../lib/auth.js";
+import { adminOnlyRequired, adminRequired } from "../lib/auth.js";
 import { setPrivateNoStore } from "../lib/http.js";
 import { OrderModel } from "../models/Order.js";
+import { SiteSettingsModel } from "../models/SiteSettings.js";
+import {
+  checkNewPayouts,
+  checkPayout,
+  listPayouts,
+  unpaidParcels,
+} from "../lib/courier-payouts.js";
+import { sendOrderToCourier } from "../lib/courier-send.js";
 import {
   fetchCourierStatus,
   getRecord,
   nestedRecord,
+  normalizeCourierStatus,
   persistCourierStatus,
   pickString,
 } from "../lib/courier-sync.js";
+import { fetchCourierScore, shopHistory } from "../lib/customer-check.js";
+import { steadfastWebhookToken } from "../lib/steadfast-token.js";
 import {
-  mapGamersKitOrderToSteadfast,
   steadfastService,
   SteadfastApiError,
   type SteadfastCreateOrderPayload,
   type SteadfastJson,
-  type SteadfastOrderLike,
 } from "../services/steadfast.service.js";
 
 const router = Router();
@@ -51,36 +60,6 @@ const bulkGamersKitOrderSchema = z.object({
   orderIds: z.array(z.string().min(1)).min(1).max(500),
 });
 
-function extractCourierFields(response: SteadfastJson): {
-  consignmentId?: string;
-  trackingCode?: string;
-  status?: string;
-} {
-  const root = getRecord(response);
-  const candidate =
-    nestedRecord(response, "consignment") ??
-    nestedRecord(response, "data") ??
-    nestedRecord(response, "result") ??
-    root;
-
-  return {
-    consignmentId: pickString(candidate, [
-      "consignment_id",
-      "consignmentId",
-      "consignmentID",
-      "cid",
-      "id",
-    ]),
-    trackingCode: pickString(candidate, [
-      "tracking_code",
-      "trackingCode",
-      "tracking_number",
-      "trackingNumber",
-    ]),
-    status: pickString(candidate, ["status", "delivery_status"]),
-  };
-}
-
 function sendSteadfastError(res: Response, err: unknown) {
   if (err instanceof SteadfastApiError) {
     res.status(err.status).json({ error: err.message, details: err.details });
@@ -91,35 +70,7 @@ function sendSteadfastError(res: Response, err: unknown) {
 
 router.post("/orders/:id/create", async (req, res) => {
   try {
-    const order = await OrderModel.findById(req.params.id).lean();
-    if (!order) {
-      res.status(404).json({ error: "order not found" });
-      return;
-    }
-
-    const payload = mapGamersKitOrderToSteadfast(order as SteadfastOrderLike);
-    const result = await steadfastService.createOrder(payload);
-    const courierFields = extractCourierFields(result);
-    const now = new Date();
-
-    const updated = await OrderModel.findByIdAndUpdate(
-      req.params.id,
-      {
-        courier: {
-          provider: "steadfast",
-          invoice: payload.invoice,
-          consignmentId: courierFields.consignmentId,
-          trackingCode: courierFields.trackingCode,
-          status: courierFields.status,
-          response: result,
-          createdAt: now,
-          updatedAt: now,
-        },
-      },
-      { new: true },
-    ).lean();
-
-    res.status(201).json({ item: result, order: updated });
+    res.status(201).json(await sendOrderToCourier(req.params.id));
   } catch (err) {
     sendSteadfastError(res, err);
   }
@@ -196,24 +147,169 @@ router.post("/orders/bulk-sync", async (req, res) => {
   });
 });
 
+// One parcel at a time through the same guarded path as a single send, so every
+// parcel is recorded on its order and none can be created twice.
 router.post("/orders/bulk-create", async (req, res) => {
   const parsed = bulkGamersKitOrderSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.flatten() });
     return;
   }
+  const orders: unknown[] = [];
+  const failures: Array<{ orderId: string; error: string }> = [];
+  for (const orderId of parsed.data.orderIds) {
+    try {
+      orders.push((await sendOrderToCourier(orderId)).order);
+    } catch (err) {
+      failures.push({ orderId, error: (err as Error).message });
+    }
+  }
+  res.status(201).json({ orders, count: orders.length, failures });
+});
 
+// How the customer's earlier parcels ended: with this shop, and, once looked
+// up, with every Steadfast seller. Looking up is a separate step because it is
+// a call to Steadfast.
+router.get("/orders/:id/customer-check", async (req, res) => {
+  const order = await OrderModel.findById(req.params.id)
+    .select("customer.phone courierScore")
+    .lean();
+  if (!order) {
+    res.status(404).json({ error: "order not found" });
+    return;
+  }
+  res.json({ history: await shopHistory(order), score: order.courierScore ?? null });
+});
+
+router.post("/orders/:id/customer-check", async (req, res) => {
   try {
-    const orders = await OrderModel.find({ _id: { $in: parsed.data.orderIds } }).lean();
-    if (orders.length === 0) {
-      res.status(404).json({ error: "orders not found" });
+    const order = await OrderModel.findById(req.params.id).select("customer.phone").lean();
+    if (!order) {
+      res.status(404).json({ error: "order not found" });
       return;
     }
-    const payloads = orders.map((order) =>
-      mapGamersKitOrderToSteadfast(order as SteadfastOrderLike),
-    );
-    const result = await steadfastService.bulkCreateOrder(payloads);
-    res.status(201).json({ item: result, count: payloads.length });
+    const score = await fetchCourierScore(order.customer?.phone);
+    await OrderModel.updateOne({ _id: order._id }, { $set: { courierScore: score } });
+    res.json({ history: await shopHistory(order), score });
+  } catch (err) {
+    sendSteadfastError(res, err);
+  }
+});
+
+const returnRequestSchema = z.object({ reason: z.string().trim().max(300).optional() });
+
+/** A request that ended this way no longer brings the parcel back. */
+const CLOSED_RETURN_STATUSES = ["cancelled"];
+/** A request stuck at "sending" this long was cut off and may be made again. */
+const RETURN_CLAIM_MS = 2 * 60_000;
+
+function readReturnRequest(response: SteadfastJson) {
+  const data = nestedRecord(response, "data") ?? getRecord(response);
+  return {
+    id: pickString(data, ["id"]),
+    status: normalizeCourierStatus(data.status) ?? "pending",
+  };
+}
+
+// Ask Steadfast to bring a parcel back.
+router.post("/orders/:id/return", async (req, res) => {
+  const parsed = returnRequestSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(400).json({ error: "The reason can be up to 300 characters." });
+    return;
+  }
+  const reason = parsed.data.reason || undefined;
+  try {
+    const now = new Date();
+    // Claimed first, like a send, so a double click asks only once.
+    const order = await OrderModel.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        courier: { $ne: null },
+        $or: [
+          { "courier.returnRequest": null },
+          { "courier.returnRequest.status": { $in: CLOSED_RETURN_STATUSES } },
+          {
+            "courier.returnRequest.status": "sending",
+            "courier.returnRequest.createdAt": {
+              $lt: new Date(now.getTime() - RETURN_CLAIM_MS),
+            },
+          },
+        ],
+      },
+      { $set: { "courier.returnRequest": { status: "sending", reason, createdAt: now } } },
+      { new: false },
+    ).lean();
+    if (!order) {
+      const existing = await OrderModel.findById(req.params.id).select("courier").lean();
+      if (!existing) res.status(404).json({ error: "order not found" });
+      else if (!existing.courier)
+        res.status(400).json({ error: "This order has not been sent to the courier yet." });
+      else res.status(409).json({ error: "A return has already been requested for this parcel." });
+      return;
+    }
+
+    try {
+      const { consignmentId, trackingCode, invoice } = order.courier ?? {};
+      const result = await steadfastService.createReturnRequest({
+        ...(consignmentId
+          ? { consignment_id: consignmentId }
+          : trackingCode
+            ? { tracking_code: trackingCode }
+            : { invoice: invoice || order.orderNumber }),
+        ...(reason ? { reason } : {}),
+      });
+      const updated = await OrderModel.findByIdAndUpdate(
+        order._id,
+        {
+          $set: {
+            "courier.returnRequest": {
+              ...readReturnRequest(result),
+              reason,
+              createdAt: now,
+              updatedAt: new Date(),
+            },
+          },
+        },
+        { new: true },
+      ).lean();
+      res.status(201).json({ order: updated });
+    } catch (err) {
+      // Put back whatever was there, so the button works again.
+      const before = order.courier?.returnRequest;
+      await OrderModel.updateOne(
+        { _id: order._id },
+        before && before.status !== "sending"
+          ? { $set: { "courier.returnRequest": before } }
+          : { $unset: { "courier.returnRequest": 1 } },
+      );
+      throw err;
+    }
+  } catch (err) {
+    sendSteadfastError(res, err);
+  }
+});
+
+router.post("/orders/:id/return/refresh", async (req, res) => {
+  try {
+    const order = await OrderModel.findById(req.params.id).select("courier").lean();
+    const id = order?.courier?.returnRequest?.id;
+    if (!order || !id) {
+      res.status(404).json({ error: "No return has been requested for this parcel." });
+      return;
+    }
+    const { status } = readReturnRequest(await steadfastService.getReturnRequest(id));
+    const updated = await OrderModel.findByIdAndUpdate(
+      order._id,
+      {
+        $set: {
+          "courier.returnRequest.status": status,
+          "courier.returnRequest.updatedAt": new Date(),
+        },
+      },
+      { new: true },
+    ).lean();
+    res.json({ order: updated });
   } catch (err) {
     sendSteadfastError(res, err);
   }
@@ -308,20 +404,45 @@ router.get("/return-requests/:id", async (req, res) => {
   }
 });
 
-router.get("/payments", async (req, res) => {
+// Money and the shop's secret token are for admins, not staff.
+router.get("/payouts", adminOnlyRequired, async (req, res) => {
   try {
-    res.json({ item: await steadfastService.getPayments(req.query) });
+    res.json(await listPayouts(Math.max(1, Number(req.query.page) || 1)));
   } catch (err) {
     sendSteadfastError(res, err);
   }
 });
 
-router.get("/payments/:id", async (req, res) => {
+router.get("/payouts/unpaid", adminOnlyRequired, async (_req, res) => {
+  res.json(await unpaidParcels());
+});
+
+router.post("/payouts/check-new", adminOnlyRequired, async (_req, res) => {
   try {
-    res.json({ item: await steadfastService.getPaymentById(req.params.id) });
+    res.json(await checkNewPayouts());
   } catch (err) {
     sendSteadfastError(res, err);
   }
+});
+
+router.post("/payouts/:id/check", adminOnlyRequired, async (req, res) => {
+  try {
+    const status = typeof req.body?.status === "string" ? req.body.status : undefined;
+    res.json(await checkPayout(String(req.params.id), status));
+  } catch (err) {
+    sendSteadfastError(res, err);
+  }
+});
+
+// What to type into Steadfast's panel to switch automatic updates on.
+router.get("/webhook", adminOnlyRequired, async (_req, res) => {
+  const settings = await SiteSettingsModel.findOne({ key: "global" })
+    .select("steadfastMessageAt")
+    .lean();
+  res.json({
+    token: steadfastWebhookToken(),
+    lastMessageAt: settings?.steadfastMessageAt ?? null,
+  });
 });
 
 router.get("/police-stations", async (req, res) => {

@@ -174,3 +174,15 @@ running Certbot.
 4. **Image rebuilds** — code changes reach the VPS only through a new image: build + push locally, then `pull` + `up -d` on the server.
 5. **CORS** — `CORS_ORIGIN` covers GamersKit's site; ChotoPaa's routes use `CHOTOPAA_CORS_ORIGINS` instead.
 6. **Proxy timeouts** — the admin AI assistant can take up to ~50s per answer. Whatever proxy sits in front of `:4202` must allow at least 60s for `/api/admin/ai` (see `nginx/gamerskit.conf`).
+
+## Steadfast automatic updates
+
+Steadfast can tell the shop when a parcel moves. To switch it on after a deploy:
+
+1. Sign in to the live admin and open **Courier**.
+2. Copy the callback URL and the auth token into the webhook settings of the
+   Steadfast panel (or send them to Steadfast support).
+3. The page shows "Working" after the first message arrives.
+
+The token is worked out from `JWT_SECRET`, so changing that secret means pasting
+the new token into Steadfast. Set `STEADFAST_WEBHOOK_TOKEN` to choose your own.

@@ -6,6 +6,7 @@ import { ProductModel } from "../../src/models/Product.js";
 import { OrderModel } from "../../src/models/Order.js";
 import { resolvePeriod } from "../../src/ai/period.js";
 import {
+  getGrossProfit,
   getSalesSummary,
   getTopCategoriesBySales,
   getTopSellingProducts,
@@ -68,6 +69,57 @@ beforeEach(async () => {
     // Dhaka 23:59:59 on the 27th — just outside the day.
     order("confirmed", "2026-09-27T17:59:59Z", [{ productId: k120, title: "Logitech K120", unitPrice: 1500, quantity: 9 }]),
   ]);
+});
+
+describe("getGrossProfit", () => {
+  beforeEach(async () => {
+    await ProductModel.updateOne({ _id: g102 }, { buyingPrice: 1800 });
+    await ProductModel.updateOne({ _id: k120 }, { buyingPrice: 1000 });
+  });
+
+  it("takes discounts and buying cost off the item prices, and ignores shipping", async () => {
+    // Items 4600 + 3800 + 300 + 500; cost 3 × 1800 + 1 × 1000.
+    expect(await getGrossProfit(DAY)).toEqual({
+      grossRevenue: 9200,
+      discounts: 100,
+      grossCost: 6400,
+      grossProfit: 2700,
+      grossMargin: 2700 / 9100,
+    });
+  });
+
+  it("counts an order's discount once, however many items it has", async () => {
+    await OrderModel.collection.deleteMany({});
+    await OrderModel.collection.insertOne(
+      order("confirmed", "2026-09-28T10:00:00Z", [
+        { productId: g102, title: "Logitech G102", unitPrice: 2300, quantity: 1 },
+        { productId: k120, title: "Logitech K120", unitPrice: 1500, quantity: 1 },
+      ], { discount: 300 }),
+    );
+    expect(await getGrossProfit(DAY)).toMatchObject({ discounts: 300, grossProfit: 700 });
+  });
+
+  it("never counts more discount than the order came to, nor any on cancelled orders", async () => {
+    await OrderModel.collection.deleteMany({});
+    const items = [{ productId: k120, title: "Logitech K120", unitPrice: 1500, quantity: 1 }];
+    await OrderModel.collection.insertMany([
+      order("confirmed", "2026-09-28T10:00:00Z", items, { shippingFee: 60, discount: 5000 }),
+      order("cancelled", "2026-09-28T10:00:00Z", items, { discount: 200 }),
+    ]);
+    expect(await getGrossProfit(DAY)).toMatchObject({ grossRevenue: 1500, discounts: 1560 });
+  });
+
+  it("covers every date without a range, and is all zero with no orders", async () => {
+    expect((await getGrossProfit()).grossRevenue).toBe(9200 + 9 * 1500);
+    await OrderModel.collection.deleteMany({});
+    expect(await getGrossProfit(DAY)).toEqual({
+      grossRevenue: 0,
+      discounts: 0,
+      grossCost: 0,
+      grossProfit: 0,
+      grossMargin: 0,
+    });
+  });
 });
 
 describe("getSalesSummary", () => {

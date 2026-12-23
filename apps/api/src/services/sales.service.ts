@@ -4,8 +4,8 @@ import { CategoryModel } from "../models/Category.js";
 import type { DateRangeFilter } from "../lib/timezone.js";
 
 /**
- * Sales figures shared by the admin AI assistant. The definitions match the
- * admin dashboard (routes/admin.ts) so both report the same numbers:
+ * Sales figures shared by the admin pages and the AI assistant, so both report
+ * the same numbers:
  *
  *   - An order counts as a sale unless its status is in
  *     NON_REVENUE_ORDER_STATUSES (cancelled, refunded, returned).
@@ -15,6 +15,8 @@ import type { DateRangeFilter } from "../lib/timezone.js";
  *   - "itemRevenue" is Σ unitPrice × quantity over line items (before order
  *     discount, excl. shipping), the dashboard's gross revenue and the basis
  *     for per-product and per-category figures.
+ *   - "grossProfit" is item revenue − order discounts − buying cost. Shipping
+ *     is left out: it is charged for the courier, not earned on the goods.
  */
 
 export type SalesRange = Required<DateRangeFilter>;
@@ -24,6 +26,81 @@ function saleMatch(range: SalesRange) {
 }
 
 const lineRevenue = { $multiply: ["$items.unitPrice", "$items.quantity"] };
+
+export type GrossProfit = {
+  /** Item prices × quantity, before discounts. */
+  grossRevenue: number;
+  discounts: number;
+  /** Buying price × quantity; a line with no known buying price costs ৳0. */
+  grossCost: number;
+  grossProfit: number;
+  /** Profit as a share of what the goods were actually sold for. */
+  grossMargin: number;
+};
+
+export async function getGrossProfit(range?: DateRangeFilter): Promise<GrossProfit> {
+  const match = {
+    ...(range ? { createdAt: range } : {}),
+    status: { $nin: NON_REVENUE_ORDER_STATUSES },
+  };
+  const [itemsAgg, discountAgg] = await Promise.all([
+    OrderModel.aggregate([
+      { $match: match },
+      { $unwind: "$items" },
+      {
+        $lookup: {
+          from: "products",
+          localField: "items.productId",
+          foreignField: "_id",
+          as: "product",
+        },
+      },
+      {
+        $addFields: {
+          buyingPrice: { $ifNull: [{ $arrayElemAt: ["$product.buyingPrice", 0] }, 0] },
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          revenue: { $sum: lineRevenue },
+          cost: { $sum: { $multiply: ["$buyingPrice", "$items.quantity"] } },
+        },
+      },
+    ]),
+    // Per order, not per line: an order has one discount however many items.
+    OrderModel.aggregate([
+      { $match: match },
+      {
+        $group: {
+          _id: null,
+          // An order's total stops at ৳0, so no more than that was given away.
+          discounts: {
+            $sum: {
+              $min: [
+                { $ifNull: ["$discount", 0] },
+                { $add: ["$subtotal", { $ifNull: ["$shippingFee", 0] }] },
+              ],
+            },
+          },
+        },
+      },
+    ]),
+  ]);
+
+  const grossRevenue = itemsAgg[0]?.revenue ?? 0;
+  const grossCost = itemsAgg[0]?.cost ?? 0;
+  const discounts = discountAgg[0]?.discounts ?? 0;
+  const netSales = grossRevenue - discounts;
+  const grossProfit = netSales - grossCost;
+  return {
+    grossRevenue,
+    discounts,
+    grossCost,
+    grossProfit,
+    grossMargin: netSales > 0 ? grossProfit / netSales : 0,
+  };
+}
 
 export type SalesSummary = {
   orders: number;

@@ -43,6 +43,8 @@ const SiteSettingsSchema = new Schema(
     key: { type: String, required: true, unique: true, index: true },
     shopBanners: { type: [BannerSchema], default: [] },
     contactChannels: { type: [ContactChannelSchema], default: [] },
+    // When Steadfast last pushed a parcel update to us.
+    steadfastMessageAt: { type: Date },
   },
   { timestamps: true },
 );

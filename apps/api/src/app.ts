@@ -20,6 +20,7 @@ import heroImagesRouter from "./routes/hero-images.js";
 import settingsRouter from "./routes/settings.js";
 import fbRouter from "./routes/fb.js";
 import steadfastRouter from "./routes/steadfast.js";
+import steadfastWebhookRouter from "./routes/steadfast-webhook.js";
 import feedRouter from "./routes/feed.js";
 import goobliqueRouter from "./routes/gooblique/index.js";
 import aiRouter from "./routes/ai.js";
@@ -213,6 +214,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use("/api/orders", ordersRouter);
   app.use("/api/coupons", couponsRouter);
   app.use("/api/admin/steadfast", steadfastRouter);
+  app.use("/api/webhooks/steadfast", steadfastWebhookRouter);
   app.use("/api/admin/ai", aiRouter);
   app.use("/api/admin", adminRouter);
   app.use("/api/admin/users", adminUsersRouter);

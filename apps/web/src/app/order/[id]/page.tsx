@@ -8,17 +8,14 @@ import {
   CheckCircle,
   Clock,
   MapPin,
-  Phone,
-  Mail,
-  CreditCard,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import {
-  formatCourierStatus, getCourierStatusText, getCourierTrackUrl } from "@/lib/courier";
+  COURIER_SMS_HINT, formatCourierStatus, getCourierStatusText, getCourierTrackUrl } from "@/lib/courier";
 import { formatBDT, formatDateTime } from "@/lib/format";
 import { LinkButton, Card, Section, Pill } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import type { Order } from "@/types/shared";
+import { TERMINAL_ORDER_STATUSES } from "@/types/shared";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -42,46 +39,6 @@ const STATUS_CONFIG = {
   refunded: { tone: "danger" as const, icon: Clock },
 };
 
-const PAYMENT_METHOD_LABELS = {
-  cod: "Cash on Delivery",
-  bkash: "bKash",
-  nagad: "Nagad",
-  card: "Card",
-  manual: "Manual / Other",
-};
-
-function getDeliveryInfo(order: Order) {
-  const customer = order.customer;
-  const address =
-    customer.address ||
-    customer.shippingAddress ||
-    customer.deliveryAddress ||
-    customer.customerAddress ||
-    customer.location ||
-    order.shippingAddress ||
-    order.deliveryAddress ||
-    order.customerAddress ||
-    order.location ||
-    "";
-  const area = customer.thana || customer.area || "";
-  const district = customer.district || customer.city || "";
-  const location = [area, district].filter(Boolean).join(", ");
-
-  return {
-    address,
-    area,
-    district,
-    location,
-    hasLocation: Boolean(address || location),
-  };
-}
-
-function paymentTypeLabel(type?: Order["paymentType"]) {
-  if (type === "full") return "Full Payment";
-  if (type === "partial") return "Partial Payment";
-  return null;
-}
-
 export default async function OrderPage({
   params,
 }: {
@@ -99,13 +56,7 @@ export default async function OrderPage({
     STATUS_CONFIG[order!.status as keyof typeof STATUS_CONFIG] ||
     STATUS_CONFIG.confirmed;
   const StatusIcon = statusConfig.icon;
-  const delivery = getDeliveryInfo(order!);
-  const paidAmount = order!.paidAmount ?? order!.advance ?? 0;
-  const dueAmount = order!.dueAmount ?? order!.remaining ?? 0;
-  const paymentType = paymentTypeLabel(order!.paymentType);
-  const showSender =
-    (order!.paymentMethod === "bkash" || order!.paymentMethod === "nagad") &&
-    order!.senderNumber;
+  const dueAmount = order!.dueAmount ?? 0;
 
   return (
     <Section
@@ -124,7 +75,7 @@ export default async function OrderPage({
             Back to Orders
           </LinkButton>
           <div className="min-w-0">
-            <h1 className="break-words text-xl font-semibold sm:text-2xl">
+            <h1 className="heading break-words text-xl sm:text-2xl">
               Order {order!.orderNumber}
             </h1>
             <p className="text-sm text-fg-muted">
@@ -143,7 +94,7 @@ export default async function OrderPage({
         <div className="lg:col-span-2 space-y-6">
           {/* Order Status Timeline */}
           <Card tone="soft" padding="md" className="sm:p-6">
-            <h2 className="mb-6 font-semibold">Order Status</h2>
+            <h2 className="heading mb-6">Order Status</h2>
             <ol className="grid gap-4">
               {STATUSES.map((s, i) => {
                 const reached =
@@ -166,7 +117,7 @@ export default async function OrderPage({
                       className={cn(
                         "flex h-6 w-6 items-center justify-center rounded-full border border-line-strong text-[10px]",
                         reached ? "bg-black text-white" : "bg-background",
-                        isCurrent && "ring-2 ring-blue-500 ring-offset-2",
+                        isCurrent && "ring-2 ring-blue-500 ring-offset-2 ring-offset-background",
                       )}>
                       {reached ? "✓" : i + 1}
                     </span>
@@ -181,7 +132,7 @@ export default async function OrderPage({
 
           {/* Order Items */}
           <Card padding="md" className="sm:p-6">
-            <h2 className="text-lg font-semibold mb-4">Order Items</h2>
+            <h2 className="heading text-lg mb-4">Order Items</h2>
             <div className="space-y-4">
               {order!.items.map((item, index) => (
                 <div
@@ -203,12 +154,9 @@ export default async function OrderPage({
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h3 className="break-words text-sm font-medium">
+                    <h3 className="heading break-words text-sm">
                       {item.title}
                     </h3>
-                    {item.note && (
-                      <p className="text-xs text-fg-muted mt-1">{item.note}</p>
-                    )}
                     {item.selectedVariants &&
                       Object.keys(item.selectedVariants).length > 0 && (
                         <p className="mt-1 text-xs text-fg-muted">
@@ -252,130 +200,45 @@ export default async function OrderPage({
                     <span>-{formatBDT(order!.discount)}</span>
                   </div>
                 )}
-                {order!.advance > 0 && (
-                  <div className="flex justify-between">
-                    <span>Advance Paid</span>
-                    <span className="text-green-600">
-                      -{formatBDT(order!.advance)}
-                    </span>
-                  </div>
-                )}
                 <div className="flex justify-between font-semibold text-lg border-t border-line pt-2">
                   <span>Total</span>
                   <span>{formatBDT(order!.total)}</span>
                 </div>
-                {order!.remaining > 0 && (
+                {dueAmount > 0 && (
                   <div className="flex justify-between text-orange-600">
-                    <span>Remaining</span>
-                    <span>{formatBDT(order!.remaining)}</span>
+                    <span>Left to pay</span>
+                    <span>{formatBDT(dueAmount)}</span>
                   </div>
                 )}
               </div>
             </div>
           </Card>
 
-          {/* Order Notes */}
-          {order!.notes && (
-            <Card padding="lg">
-              <h2 className="text-lg font-semibold mb-3">Order Notes</h2>
-              <p className="text-sm text-fg-muted whitespace-pre-wrap">
-                {order!.notes}
-              </p>
-            </Card>
-          )}
         </div>
 
         {/* Sidebar */}
         <div className="space-y-5 lg:space-y-6">
-          {/* Customer Information */}
+          {/* Anyone with the order number can open this page, so the server
+              only sends a masked name and the district. */}
           <Card padding="md" className="sm:p-6">
-            <h2 className="text-lg font-semibold mb-4">Delivery Information</h2>
+            <h2 className="heading text-lg mb-4">Delivery Information</h2>
             <div className="space-y-3">
-              <div>
-                <h3 className="font-medium">{order!.customer.name}</h3>
-              </div>
-              <div className="flex items-center gap-2 text-sm text-fg-muted">
-                <Phone size={14} />
-                <span>{order!.customer.phone}</span>
-              </div>
-              {order!.customer.email && (
+              <h3 className="font-medium">{order!.customer.name}</h3>
+              {order!.customer.district && (
                 <div className="flex items-center gap-2 text-sm text-fg-muted">
-                  <Mail size={14} />
-                  <span>{order!.customer.email}</span>
+                  <MapPin size={14} className="shrink-0" />
+                  <span className="min-w-0 break-words">{order!.customer.district}</span>
                 </div>
               )}
-              <div className="flex items-start gap-2 text-sm text-fg-muted">
-                <MapPin size={14} className="mt-0.5 flex-shrink-0" />
-                <div className="min-w-0">
-                  {delivery.hasLocation ? (
-                    <>
-                      {delivery.address && (
-                        <div className="break-words">{delivery.address}</div>
-                      )}
-                      {delivery.location && (
-                        <div className="break-words">{delivery.location}</div>
-                      )}
-                    </>
-                  ) : (
-                    <div>Location not provided</div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </Card>
-
-          {/* Payment Information */}
-          <Card padding="md" className="sm:p-6">
-            <h2 className="text-lg font-semibold mb-4">Payment Information</h2>
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <CreditCard size={16} />
-                <span className="text-sm font-medium">
-                  {PAYMENT_METHOD_LABELS[order!.paymentMethod]}
-                </span>
-              </div>
-              <div className="space-y-2 text-sm">
-                {paymentType && (
-                  <div className="flex justify-between gap-4">
-                    <span className="text-fg-muted">Payment Type</span>
-                    <span className="font-medium">{paymentType}</span>
-                  </div>
-                )}
-                <div className="flex justify-between gap-4">
-                  <span className="text-fg-muted">Total Amount</span>
-                  <span className="font-medium">{formatBDT(order!.total)}</span>
-                </div>
-                {paidAmount > 0 && (
-                  <div className="flex justify-between gap-4">
-                    <span className="text-fg-muted">Paid</span>
-                    <span className="font-medium text-green-600">
-                      {formatBDT(paidAmount)}
-                    </span>
-                  </div>
-                )}
-                {dueAmount > 0 && (
-                  <div className="flex justify-between gap-4">
-                    <span className="text-fg-muted">Due</span>
-                    <span className="font-medium text-orange-600">
-                      {formatBDT(dueAmount)}
-                    </span>
-                  </div>
-                )}
-                {showSender && (
-                  <div className="flex justify-between gap-4">
-                    <span className="text-fg-muted">Sender Number</span>
-                    <span className="break-all font-medium">
-                      {order!.senderNumber}
-                    </span>
-                  </div>
-                )}
-              </div>
+              <p className="text-xs text-fg-muted">
+                Some details are hidden to protect your privacy.
+              </p>
             </div>
           </Card>
 
           {/* Delivery Tracking */}
           <Card padding="md" className="sm:p-6">
-            <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold">
+            <h2 className="heading mb-4 flex items-center gap-2 text-lg">
               <Truck size={18} />
               Delivery Tracking
             </h2>
@@ -407,7 +270,7 @@ export default async function OrderPage({
                       : "Not synced yet"}
                   </span>
                 </div>
-                {getCourierTrackUrl(order!.courier.trackingCode) && (
+                {getCourierTrackUrl(order!.courier.trackingCode) ? (
                   <a
                     href={
                       getCourierTrackUrl(order!.courier.trackingCode) ?? "#"
@@ -417,6 +280,12 @@ export default async function OrderPage({
                     className="inline-flex h-10 w-full items-center justify-center rounded-lg border border-black/10 px-4 text-sm font-semibold hover:bg-neutral-100">
                     Track Delivery
                   </a>
+                ) : (
+                  !TERMINAL_ORDER_STATUSES.includes(order!.status) && (
+                    <p className="border-t border-line pt-3 text-xs text-fg-muted">
+                      {COURIER_SMS_HINT}
+                    </p>
+                  )
                 )}
               </div>
             ) : (
@@ -432,7 +301,7 @@ export default async function OrderPage({
 
           {/* Order Details */}
           <Card padding="md" className="sm:p-6">
-            <h2 className="text-lg font-semibold mb-4">Order Details</h2>
+            <h2 className="heading text-lg mb-4">Order Details</h2>
             <div className="space-y-3 text-sm">
               <div className="flex justify-between gap-4">
                 <span className="text-fg-muted">Order Number</span>

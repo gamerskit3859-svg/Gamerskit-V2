@@ -2,14 +2,15 @@
 import Link from "next/link";
 import Image from "next/image";
 import dynamic from "next/dynamic";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronDown, ShoppingBag, Search, User, Menu, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, ShoppingBag, User } from "lucide-react";
+import { BottomNav, hasBottomNav } from "@/components/BottomNav";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { api, type CategoryItem } from "@/lib/api";
 import { useCart } from "@/lib/cart";
 import { COOKIE_SESSION, useAuth } from "@/lib/auth";
-import { clearAdminToken } from "@/lib/admin-token";
 import { cn } from "@/lib/cn";
 
 const AuthDrawer = dynamic(
@@ -23,7 +24,6 @@ const NAV_LINKS = [
   { label: "Track order", href: "/track" },
 ];
 
-const MD_BREAKPOINT = 768;
 const NAVBAR_VISIBLE_EVENT = "GK Shop:navbar-visibility";
 const ANNOUNCEMENT_BAR_HEIGHT = 40;
 const NAVBAR_MOBILE_HEIGHT = 64;
@@ -50,29 +50,23 @@ function getAnnouncementTopOffset() {
 
 export function Header() {
   const pathname = usePathname();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const nextParam = searchParams.get("next");
   const authParam = searchParams.get("auth");
   const count = useCart((s) => s.lines.reduce((n, l) => n + l.quantity, 0));
   const user = useAuth((s) => s.user);
   const setSession = useAuth((s) => s.setSession);
-  const clear = useAuth((s) => s.clear);
   const isAdminUser = user?.role === "admin" || user?.role === "staff";
   const accountHref = isAdminUser ? "/admin" : "/account";
 
   const [scrolled, setScrolled] = useState(false);
   const [navVisible, setNavVisible] = useState(true);
-  const [isMobile, setIsMobile] = useState(false);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [pillStyle, setPillStyle] = useState({ left: 0, width: 0 });
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const [mobileCategoriesOpen, setMobileCategoriesOpen] = useState(false);
   const [authDrawerOpen, setAuthDrawerOpen] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [expandedCategories, setExpandedCategories] = useState<
-    Record<string, boolean>
-  >({});
-  const [expandedMobileCategories, setExpandedMobileCategories] = useState<
     Record<string, boolean>
   >({});
   const [categories, setCategories] = useState<NavCategory[]>([]);
@@ -87,7 +81,6 @@ export function Header() {
   const lastScrollYRef = useRef(0);
   const tickingRef = useRef(false);
   const navVisibleRef = useRef(true);
-  const mobileDrawerOpenRef = useRef(false);
 
   const publishNavState = useCallback((visible: boolean, topOffset: number) => {
     if (typeof window === "undefined") return;
@@ -139,13 +132,6 @@ export function Header() {
   }, [setSession, user]);
 
   useEffect(() => {
-    mobileDrawerOpenRef.current = mobileDrawerOpen;
-    if (mobileDrawerOpen) {
-      setNavbarVisible(true);
-    }
-  }, [mobileDrawerOpen, setNavbarVisible]);
-
-  useEffect(() => {
     const update = () => {
       const currentY = Math.max(0, window.scrollY);
       const previousY = lastScrollYRef.current;
@@ -153,7 +139,7 @@ export function Header() {
 
       setScrolled(currentY > 20);
 
-      if (mobileDrawerOpenRef.current || currentY <= 10) {
+      if (currentY <= 10) {
         setNavbarVisible(true, topOffset);
       } else if (currentY < previousY) {
         setNavbarVisible(true, topOffset);
@@ -182,19 +168,13 @@ export function Header() {
     };
   }, [publishCurrentNavState, setNavbarVisible]);
 
+  // Whether there is a page of ours to go back to, rather than, say, an ad.
+  const lastPathRef = useRef(pathname);
+  const movedRef = useRef(false);
   useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < MD_BREAKPOINT);
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
-  }, []);
-
-  useEffect(() => {
-    document.body.style.overflow = mobileDrawerOpen ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [mobileDrawerOpen]);
+    if (lastPathRef.current !== pathname) movedRef.current = true;
+    lastPathRef.current = pathname;
+  }, [pathname]);
 
   useEffect(() => {
     if (authParam === "login" && !user) {
@@ -245,8 +225,6 @@ export function Header() {
   }
 
   function openAuth(tab: "login" | "register") {
-    setMobileDrawerOpen(false);
-    setMobileCategoriesOpen(false);
     setAuthDrawerTab(tab);
     setAuthDrawerOpen(true);
   }
@@ -305,65 +283,13 @@ export function Header() {
     });
   }
 
-  function renderMobileCategoryTree(items: NavCategory[], depth = 0) {
-    return items.map((category) => {
-      const children = category.subcategories || [];
-      const hasChildren = children.length > 0;
-      const expanded = expandedMobileCategories[category._id] ?? depth === 0;
-
-      return (
-        <li key={category._id}>
-          <div
-            className="flex items-center gap-1"
-            style={{ paddingLeft: depth * 12 }}>
-            <Link
-              href={`/shop?category=${encodeURIComponent(category.slug)}`}
-              onClick={() => {
-                setMobileDrawerOpen(false);
-                setMobileCategoriesOpen(false);
-              }}
-              className={cn(
-                "flex min-h-11 min-w-0 flex-1 items-center rounded-xl px-3 py-2.5 text-[14px] no-underline hover:bg-bg-soft",
-                depth === 0
-                  ? "font-semibold text-foreground"
-                  : "font-medium text-fg-soft",
-              )}>
-              <span className="truncate">{category.name}</span>
-            </Link>
-            {hasChildren && (
-              <button
-                type="button"
-                onClick={() =>
-                  setExpandedMobileCategories((prev) => ({
-                    ...prev,
-                    [category._id]: !expanded,
-                  }))
-                }
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-fg-muted hover:bg-bg-soft"
-                aria-label={`${expanded ? "Collapse" : "Expand"} ${category.name}`}
-                aria-expanded={expanded}>
-                <ChevronDown
-                  size={16}
-                  strokeWidth={1.8}
-                  className={cn(
-                    "transition-transform",
-                    expanded && "rotate-180",
-                  )}
-                />
-              </button>
-            )}
-          </div>
-          {hasChildren && expanded && (
-            <ul className="m-0 flex flex-col gap-1 p-0">
-              {renderMobileCategoryTree(children, depth + 1)}
-            </ul>
-          )}
-        </li>
-      );
-    });
+  function goBack() {
+    if (movedRef.current) router.back();
+    else router.push("/shop");
   }
 
   if (pathname?.startsWith("/admin")) return null;
+  const bottomNav = hasBottomNav(pathname);
 
   return (
     <>
@@ -372,9 +298,18 @@ export function Header() {
           "lg-navbar",
           scrolled && "scrolled",
           !navVisible && "nav-hidden",
+          pathname === "/" && "on-dark",
         )}
         aria-label="Primary">
-        <div className="lg-inner pt-5 backdrop-blur-xl">
+        <div className="lg-inner pt-5 md:backdrop-blur-xl">
+          <div className="flex items-center gap-2">
+          {pathname.startsWith("/product/") && (
+            <span className="md:hidden">
+              <button type="button" onClick={goBack} className="lg-icon-btn" aria-label="Back">
+                <ArrowLeft size={18} strokeWidth={1.8} />
+              </button>
+            </span>
+          )}
           <Link href="/" className="lg-logo" aria-label="GK Shop home">
             <Image
               src="/brand/logo.png"
@@ -388,8 +323,9 @@ export function Header() {
               GK Shop
             </span>
           </Link>
+          </div>
 
-          {!isMobile && (
+          <div className="hidden md:block">
             <ul
               className="lg-links"
               ref={navRef}
@@ -462,15 +398,13 @@ export function Header() {
                 </AnimatePresence>
               </li>
             </ul>
-          )}
+          </div>
 
           <div className="lg-actions">
-            <Link href="/shop" className="lg-icon-btn" aria-label="Search">
-              <Search size={16} strokeWidth={1.8} />
-            </Link>
+            <ThemeToggle />
 
-            {!isMobile &&
-              (user ? (
+            <span className="hidden md:contents">
+              {user ? (
                 <Link
                   href={accountHref}
                   className="lg-icon-btn"
@@ -485,193 +419,22 @@ export function Header() {
                   aria-label="Sign in">
                   <User size={14} strokeWidth={2} />
                 </button>
-              ))}
+              )}
+            </span>
 
-            <Link href="/cart" className="lg-icon-btn" aria-label="Cart">
-              <ShoppingBag size={16} strokeWidth={1.8} />
-              {count > 0 && <span className="lg-cart-badge">{count}</span>}
-            </Link>
-
-            {isMobile && (
-              <button
-                type="button"
-                onClick={() => {
-                  setNavbarVisible(true);
-                  setMobileDrawerOpen(true);
-                }}
-                className="lg-icon-btn"
-                aria-label="Open menu">
-                <Menu size={18} strokeWidth={1.8} />
-              </button>
-            )}
+            <span className={bottomNav ? "hidden md:contents" : "contents"}>
+              <Link href="/cart" data-bag className="lg-icon-btn" aria-label="Bag">
+                <ShoppingBag size={16} strokeWidth={1.8} />
+                {count > 0 && <span className="lg-cart-badge">{count}</span>}
+              </Link>
+            </span>
           </div>
         </div>
       </nav>
 
-      <AnimatePresence>
-        {mobileDrawerOpen && (
-          <>
-            <motion.div
-              key="backdrop"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.22 }}
-              onClick={() => setMobileDrawerOpen(false)}
-              className="fixed inset-0 z-[90] bg-black/35 backdrop-blur-sm"
-              aria-hidden
-            />
-
-            <motion.aside
-              key="drawer"
-              initial={{ x: "-100%" }}
-              animate={{ x: 0 }}
-              exit={{ x: "-100%" }}
-              transition={{ type: "spring", stiffness: 320, damping: 32 }}
-              className="fixed bottom-0 left-0 top-0 z-[100] flex w-[min(320px,calc(100vw-24px))] flex-col bg-[linear-gradient(160deg,rgba(255,255,255,0.97),rgba(245,245,247,0.99))] shadow-[4px_0_40px_rgba(0,0,0,0.14)] backdrop-blur-[40px] backdrop-saturate-200"
-              aria-label="Mobile navigation">
-              <div className="flex h-[76px] items-center justify-between border-b border-line/60 px-5">
-                <Link
-                  href="/"
-                  onClick={() => setMobileDrawerOpen(false)}
-                  className="flex items-center gap-2 text-foreground no-underline">
-                  <Image
-                    src="/brand/logo.png"
-                    alt=""
-                    width={26}
-                    height={26}
-                    className="h-[26px] w-[26px] object-contain"
-                  />
-                  <span className="text-sm font-semibold tracking-[-0.02em]">
-                    GK Shop
-                  </span>
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => setMobileDrawerOpen(false)}
-                  className="lg-icon-btn"
-                  aria-label="Close menu">
-                  <X size={18} strokeWidth={1.8} />
-                </button>
-              </div>
-
-              <nav className="flex-1 overflow-y-auto px-3 py-5">
-                <ul className="m-0 flex flex-col gap-1 p-0">
-                  {NAV_LINKS.map((link) => (
-                    <li key={link.label}>
-                      <Link
-                        href={link.href}
-                        onClick={() => {
-                          setMobileDrawerOpen(false);
-                          setMobileCategoriesOpen(false);
-                        }}
-                        className={cn(
-                          "flex items-center rounded-xl px-4 py-3 text-[15px] font-medium",
-                          pathname === link.href
-                            ? "bg-black text-white"
-                            : "text-foreground hover:bg-bg-soft",
-                        )}>
-                        {link.label}
-                      </Link>
-                    </li>
-                  ))}
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() => setMobileCategoriesOpen((open) => !open)}
-                      className="mt-1 flex min-h-12 w-full items-center justify-between rounded-xl px-4 py-3 text-left text-[15px] font-medium text-foreground hover:bg-bg-soft"
-                      aria-expanded={mobileCategoriesOpen}>
-                      <span>Categories</span>
-                      <ChevronDown
-                        size={17}
-                        strokeWidth={1.8}
-                        className={cn(
-                          "transition-transform duration-200",
-                          mobileCategoriesOpen && "rotate-180",
-                        )}
-                      />
-                    </button>
-
-                    <AnimatePresence initial={false}>
-                      {mobileCategoriesOpen && (
-                        <motion.div
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: "auto", opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.22, ease: "easeOut" }}
-                          className="overflow-hidden">
-                          <div className="pb-1 pl-3 pt-1">
-                            {categoriesLoading ? (
-                              <div className="space-y-2 px-3 py-2">
-                                <div className="h-9 animate-pulse rounded-xl bg-bg-soft" />
-                                <div className="h-9 animate-pulse rounded-xl bg-bg-soft" />
-                              </div>
-                            ) : categories.length === 0 ? (
-                              <div className="rounded-xl px-3 py-3 text-sm text-fg-muted">
-                                {categoriesFailed
-                                  ? "Categories could not load."
-                                  : "No categories yet."}
-                              </div>
-                            ) : (
-                              <ul className="m-0 flex flex-col gap-1 p-0">
-                                {renderMobileCategoryTree(categories)}
-                              </ul>
-                            )}
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </li>
-                </ul>
-              </nav>
-
-              <div className="flex flex-col gap-2 border-t border-line/60 px-4 pb-8 pt-4">
-                {user ? (
-                  <>
-                    <p className="m-0 truncate px-3 py-1 text-[11px] uppercase tracking-[0.1em] text-fg-muted">
-                      {user.email}
-                    </p>
-                    <Link
-                      href={accountHref}
-                      onClick={() => setMobileDrawerOpen(false)}
-                      className="flex items-center gap-3 rounded-xl bg-black/[0.04] px-4 py-3 text-[15px] font-medium text-foreground no-underline">
-                      <User size={16} strokeWidth={1.8} />
-                      {isAdminUser ? "Admin Dashboard" : "My Account"}
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void api.logout().catch(() => null);
-                        clearAdminToken();
-                        clear();
-                        setMobileDrawerOpen(false);
-                      }}
-                      className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-[15px] font-medium text-red-500">
-                      Sign out
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => openAuth("login")}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-black px-4 py-3 text-[15px] font-medium text-white">
-                      <User size={15} strokeWidth={2} />
-                      Sign In
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openAuth("register")}
-                      className="flex w-full items-center justify-center rounded-xl border border-line-strong px-4 py-3 text-[15px] font-medium text-foreground">
-                      Create Account
-                    </button>
-                  </>
-                )}
-              </div>
-            </motion.aside>
-          </>
-        )}
-      </AnimatePresence>
+      {bottomNav && (
+        <BottomNav accountHref={user ? accountHref : null} onSignIn={() => openAuth("login")} />
+      )}
 
       {pathname !== "/" && <div className="h-[72px] md:h-[76px]" aria-hidden />}
 

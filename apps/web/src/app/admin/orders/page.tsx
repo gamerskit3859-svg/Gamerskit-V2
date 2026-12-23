@@ -1,12 +1,18 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Clock, Package } from "lucide-react";
+import { Clock, Package, Search, SlidersHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { api } from "@/lib/api";
+import { api, apiErrorMessage } from "@/lib/api";
 import { clearAdminToken, getAdminToken } from "@/lib/admin-token";
-import { getCourierStatusText, getCourierTrackUrl } from "@/lib/courier";
+import {
+  describeScore,
+  formatCourierStatus,
+  getCourierStatusText,
+  getCourierTrackUrl,
+  needsSettling,
+} from "@/lib/courier";
 import {
   formatBDT,
   formatDateTime,
@@ -19,20 +25,21 @@ import {
   useScrollRestoration,
 } from "@/lib/hooks";
 import {
-  ORDER_SORT_OPTIONS,
-  ORDER_STOCK_OPTIONS,
   ORDER_STATUSES,
   ORDER_STATUS_LABELS,
   ORDER_STATUS_TONES,
   TERMINAL_ORDER_STATUSES,
 } from "@/types/shared";
 import {
-  DateRangePicker,
+  DateRangeButton,
   isPresetKey,
   presetRange,
+  rangeText,
   type DateRange,
 } from "@/components/admin/DateRangePicker";
-import { FilterTabs } from "@/components/admin/FilterTabs";
+import { OrderFilterFields } from "@/components/admin/OrderFilterFields";
+import { OrderStatusTiles } from "@/components/admin/OrderStatusTiles";
+import { closePanel, PopPanel } from "@/components/admin/PopPanel";
 import type {
   Order,
   OrderListSort,
@@ -40,18 +47,8 @@ import type {
   OrderStockFilter,
   Product,
 } from "@/types/shared";
-import { Button, Card, Input, LinkButton, Select } from "@/components/ui";
+import { Button, Card, Input, LinkButton, Pill, Select } from "@/components/ui";
 import { cn } from "@/lib/cn";
-
-// Built from the shared status list so a new status shows up in the filter
-// automatically instead of needing a second edit here.
-const STATUS_OPTIONS = [
-  { value: "all", label: "All" },
-  ...ORDER_STATUSES.map((value) => ({
-    value,
-    label: ORDER_STATUS_LABELS[value],
-  })),
-];
 
 /**
  * When the order last moved status, shown under the status control so a row
@@ -89,11 +86,11 @@ function StatusChangedAt({ order }: { order: Order }) {
   );
 }
 
-const SOURCE_OPTIONS = [
-  { value: "all", label: "All sources" },
-  { value: "storefront", label: "Storefront" },
-  { value: "manual", label: "Manual / custom" },
-];
+/** The customer's Steadfast record, once someone has looked it up. */
+function ScorePill({ order }: { order: Order }) {
+  const verdict = describeScore(order);
+  return verdict && <Pill tone={verdict.tone}>{verdict.label}</Pill>;
+}
 
 // Colour the inline status control so the column can be scanned without
 // reading every label.
@@ -125,6 +122,7 @@ const DEFAULT_FILTERS = {
   source: "all",
   productId: "all",
   readyStock: "all" as OrderStockFilter,
+  courierProblem: false,
   sort: "newest" as OrderListSort,
 };
 
@@ -135,7 +133,7 @@ export default function AdminOrdersPage() {
     resetFilters,
     hydrated: filtersReady,
   } = usePersistentFilters(FILTERS_STORAGE_KEY, DEFAULT_FILTERS);
-  const { status, source, productId, readyStock, sort } = filters;
+  const { status, source, productId, readyStock, courierProblem, sort } = filters;
   const range = useMemo<DateRange>(() => {
     if (filters.rangeKey === "custom" && filters.rangeFrom && filters.rangeTo) {
       return {
@@ -156,6 +154,7 @@ export default function AdminOrdersPage() {
   const [items, setItems] = useState<Order[]>([]);
   const [total, setTotal] = useState(0);
   const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
+  const [courierProblems, setCourierProblems] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [products, setProducts] = useState<Product[]>([]);
   const [page, setPage] = useState(1);
@@ -197,6 +196,7 @@ export default function AdminOrdersPage() {
             source,
             productId,
             readyStock,
+            courierProblem: courierProblem ? "1" : undefined,
             sort,
             q: searchQuery,
             page,
@@ -209,6 +209,7 @@ export default function AdminOrdersPage() {
         setSelectedIds([]);
         setTotal(r.total);
         setStatusCounts(r.statusCounts ?? {});
+        setCourierProblems(r.courierProblems ?? 0);
         setTotalPages(Math.max(1, r.totalPages));
       } catch (err) {
         const status = (err as Error & { status?: number })?.status;
@@ -239,6 +240,7 @@ export default function AdminOrdersPage() {
     source,
     productId,
     readyStock,
+    courierProblem,
     sort,
     searchQuery,
     page,
@@ -276,7 +278,7 @@ export default function AdminOrdersPage() {
   // top. Keyed by the current query so an offset is never re-applied to a
   // different set of rows.
   useScrollRestoration(
-    `admin-orders:${range.from}:${range.to}:${status}:${source}:${productId}:${readyStock}:${sort}:${searchQuery}:${page}`,
+    `admin-orders:${range.from}:${range.to}:${status}:${source}:${productId}:${readyStock}:${courierProblem}:${sort}:${searchQuery}:${page}`,
     !loading && items.length > 0,
   );
 
@@ -286,6 +288,7 @@ export default function AdminOrdersPage() {
     source !== "all" ||
     productId !== "all" ||
     readyStock !== "all" ||
+    courierProblem ||
     sort !== "newest" ||
     q !== "";
 
@@ -295,17 +298,68 @@ export default function AdminOrdersPage() {
     setQ("");
   }
 
-  // The status strip, with the orders behind each chip. Counts come from the
-  // list response and ignore the status filter itself, so a chip says how many
-  // orders it would show rather than how many are on screen now.
-  const statusTabs = useMemo(
-    () =>
-      STATUS_OPTIONS.map((option) => ({
-        value: option.value,
-        label: option.label,
-        count: statusCounts[option.value],
-      })),
-    [statusCounts],
+  // Every filter change goes back to page one: page 4 of the old list means
+  // nothing in the new one.
+  const filterBy = (patch: Partial<typeof DEFAULT_FILTERS>) => {
+    setPage(1);
+    patchFilters(patch);
+  };
+  /** Behind the phone's filter button, so it says how many are on. */
+  const sheetFilters = [
+    source !== "all",
+    productId !== "all",
+    readyStock !== "all",
+    sort !== "newest",
+  ].filter(Boolean).length;
+
+  /**
+   * A click anywhere on an order opens it, except on something with a job of
+   * its own. `data-keep` marks the areas around those: a disabled button lets
+   * the click through to whatever is behind it, and a near miss on a checkbox
+   * should not leave the page.
+   */
+  const openOnClick = (order: Order) => {
+    const open = (e: MouseEvent<HTMLElement>) => {
+      if (e.button > 1) return;
+      const target = e.target as HTMLElement;
+      if (target.closest("a, button, input, select, label, [data-keep]")) return;
+      // Dragging over a name or number to copy it is not a click.
+      if (window.getSelection()?.toString()) return;
+      const href = `/admin/orders/${order._id}`;
+      if (e.ctrlKey || e.metaKey || e.button === 1) window.open(href, "_blank", "noopener");
+      else router.push(href);
+    };
+    return { onClick: open, onAuxClick: open };
+  };
+
+  const searchBox = (
+    <div className="relative min-w-0 flex-1 md:basis-full xl:min-w-52 xl:basis-0">
+      <Search
+        size={17}
+        strokeWidth={1.8}
+        className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-fg-muted"
+      />
+      <Input
+        type="search"
+        className="h-11 !pl-10"
+        placeholder="Order #, name or phone"
+        aria-label="Search orders"
+        value={q}
+        onChange={(e) => {
+          setPage(1);
+          setQ(e.target.value);
+        }}
+      />
+    </div>
+  );
+  const dateButton = (
+    <DateRangeButton
+      value={range}
+      onChange={(next) => {
+        setPage(1);
+        setRange(next);
+      }}
+    />
   );
 
   const selectableOrders = items.filter((order) => !order.courier);
@@ -343,6 +397,9 @@ export default function AdminOrdersPage() {
     try {
       const r = await api.updateOrder(order._id, { status: nextStatus }, token);
       setItems((prev) => prev.map((x) => (x._id === order._id ? r.order : x)));
+      if (needsSettling(order) && !needsSettling(r.order)) {
+        setCourierProblems((n) => Math.max(0, n - 1));
+      }
     } catch (err) {
       // Without this a failed save silently snapped the select back and there
       // was no way to tell it apart from a saved one.
@@ -371,7 +428,7 @@ export default function AdminOrdersPage() {
       setSelectedIds((prev) => prev.filter((id) => id !== order._id));
       setNotice(`Order ${order.orderNumber} sent to Steadfast.`);
     } catch (err) {
-      setNotice(`Could not send ${order.orderNumber}: ${(err as Error).message}`);
+      setNotice(`Could not send ${order.orderNumber}: ${apiErrorMessage(err)}`);
     } finally {
       setCourierLoading((prev) => {
         const next = { ...prev };
@@ -395,11 +452,11 @@ export default function AdminOrdersPage() {
       );
       setNotice(
         `Courier status synced for ${order.orderNumber}${
-          result.deliveryStatus ? `: ${result.deliveryStatus}` : ""
+          result.deliveryStatus ? `: ${formatCourierStatus(result.deliveryStatus)}` : ""
         }.`,
       );
     } catch (err) {
-      setNotice(`Could not sync ${order.orderNumber}: ${(err as Error).message}`);
+      setNotice(`Could not sync ${order.orderNumber}: ${apiErrorMessage(err)}`);
     } finally {
       setCourierLoading((prev) => {
         const next = { ...prev };
@@ -450,6 +507,7 @@ export default function AdminOrdersPage() {
     const sendable = selected.filter((order) => !order.courier);
     let successful = 0;
     let failed = 0;
+    let reason = "";
     const skipped = selected.length - sendable.length;
     setCourierLoading((prev) => ({
       ...prev,
@@ -464,14 +522,15 @@ export default function AdminOrdersPage() {
         setItems((prev) =>
           prev.map((item) => (item._id === order._id ? result.order : item)),
         );
-      } catch {
+      } catch (err) {
         failed += 1;
+        reason ||= ` ${order.orderNumber}: ${apiErrorMessage(err)}`;
       }
     }
     setSelectedIds([]);
     setCourierLoading({});
     setNotice(
-      `Steadfast bulk send: ${successful} successful, ${failed} failed, ${skipped} skipped.`,
+      `Steadfast bulk send: ${successful} successful, ${failed} failed, ${skipped} skipped.${reason}`,
     );
   }
 
@@ -488,8 +547,15 @@ export default function AdminOrdersPage() {
               Orders
             </h1>
             <p className="text-xs text-fg-soft sm:mt-1 sm:text-sm">
-              {total} orders in {range.label.toLowerCase()}
-              {filtersActive && " matching these filters"}
+              {total} order{total === 1 ? "" : "s"} · {rangeText(range)}
+              {filtersActive && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="ml-2 hidden underline underline-offset-4 hover:text-foreground md:inline">
+                  Clear filters
+                </button>
+              )}
             </p>
             {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
           </div>
@@ -552,178 +618,100 @@ export default function AdminOrdersPage() {
             </LinkButton>
           </div>
         </div>
-        <div className="mt-5">
-          <DateRangePicker
-            value={range}
-            onChange={(nextRange) => {
-              setPage(1);
-              setRange(nextRange);
-            }}
-          />
+        {/* Phones: search and everything else a tap away, then the tiles. */}
+        <div className="mt-4 flex gap-2 md:hidden">
+          {searchBox}
+          <PopPanel
+            title="Sort and filter"
+            buttonLabel={
+              sheetFilters ? `Sort and filter, ${sheetFilters} in use` : "Sort and filter"
+            }
+            buttonClassName="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line-strong bg-white"
+            button={
+              <>
+                <SlidersHorizontal size={18} strokeWidth={1.8} />
+                {sheetFilters > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground px-1 text-[11px] font-semibold text-background">
+                    {sheetFilters}
+                  </span>
+                )}
+              </>
+            }>
+            <div className="mt-1 grid gap-4">
+              <OrderFilterFields
+                labelled
+                filters={filters}
+                products={products}
+                onChange={filterBy}
+              />
+              <div className="flex gap-2">
+                {sheetFilters > 0 && (
+                  <Button
+                    variant="secondary"
+                    onClick={() =>
+                      filterBy({
+                        source: "all",
+                        productId: "all",
+                        readyStock: "all",
+                        sort: "newest",
+                      })
+                    }>
+                    Reset
+                  </Button>
+                )}
+                <Button className="flex-1" onClick={(e) => closePanel(e.currentTarget)}>
+                  Show {total} order{total === 1 ? "" : "s"}
+                </Button>
+              </div>
+            </div>
+          </PopPanel>
         </div>
-        {/* Status is a tab strip at every width, not just on a phone: it is the
-            filter used constantly, the chips carry their counts without being
-            opened, and moving between two statuses is one click. */}
-        <FilterTabs
-          className="mt-3"
-          label="Filter by status"
-          options={statusTabs}
+
+        {(courierProblems > 0 || courierProblem) && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700 md:mt-5">
+            <p>
+              {courierProblems === 0
+                ? "Every brought-back parcel is settled."
+                : `${courierProblems} parcel${courierProblems === 1 ? "" : "s"} came back from the courier. Set ${courierProblems === 1 ? "its" : "their"} order status.`}
+            </p>
+            <button
+              type="button"
+              className="min-h-9 font-semibold underline underline-offset-4"
+              onClick={() => {
+                setPage(1);
+                setQ("");
+                resetFilters();
+                if (!courierProblem) patchFilters({ courierProblem: true });
+              }}
+            >
+              {courierProblem ? "Show all orders" : "Show them"}
+            </button>
+          </div>
+        )}
+
+        <OrderStatusTiles
+          className="mt-3 md:mt-6"
+          counts={statusCounts}
           value={status}
-          onChange={(next) => {
-            setPage(1);
-            patchFilters({ status: next });
-          }}
+          onChange={(next) => filterBy({ status: next })}
         />
 
-        {/* The rest of the phone filters. Source / Product are dropped entirely —
-            they are desk work and each cost a full row on a 390px screen. */}
-        <div className="mt-2 md:hidden">
-          <Input
-            className="!w-full !py-2 !text-sm"
-            placeholder="Search order #, name, phone…"
-            aria-label="Search orders"
-            value={q}
-            onChange={(e) => {
-              setPage(1);
-              setQ(e.target.value);
-            }}
-          />
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            <Select
-              className="!w-full !py-2 !text-xs"
-              aria-label="Filter by ready stock"
-              value={readyStock}
-              onChange={(e) => {
-                setPage(1);
-                patchFilters({
-                  readyStock: e.target.value as OrderStockFilter,
-                });
-              }}
-            >
-              {ORDER_STOCK_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </Select>
-            <Select
-              className="!w-full !py-2 !text-xs"
-              aria-label="Sort orders"
-              value={sort}
-              onChange={(e) => {
-                setPage(1);
-                patchFilters({ sort: e.target.value as OrderListSort });
-              }}
-            >
-              {ORDER_SORT_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </Select>
-          </div>
-          {/* Only when there is something to reset: on a phone an always-on
-              disabled button costs a row for nothing. */}
+        <div className="mt-3 flex items-center justify-between gap-3 md:hidden">
+          {dateButton}
           {filtersActive && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="mt-2 !w-full"
+            <button
+              type="button"
               onClick={clearFilters}
-            >
-              Reset filters
-            </Button>
+              className="min-h-11 px-2 text-sm text-fg-soft underline underline-offset-4">
+              Clear filters
+            </button>
           )}
         </div>
 
-        {/* Desktop filters: everything except status, which has its own strip. */}
-        <div className="mt-2 hidden flex-wrap items-center gap-3 md:flex">
-          <Select
-            className="!w-auto"
-            aria-label="Filter by source"
-            value={source}
-            onChange={(e) => {
-              setPage(1);
-              patchFilters({ source: e.target.value });
-            }}
-          >
-            {SOURCE_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
-          {products.length > 0 && (
-            <Select
-              className="!w-56"
-              aria-label="Filter by product"
-              value={productId}
-              onChange={(e) => {
-                setPage(1);
-                patchFilters({ productId: e.target.value });
-              }}
-            >
-              <option value="all">All products</option>
-              {products.map((product) => (
-                <option key={product._id} value={product._id}>
-                  {product.title}
-                </option>
-              ))}
-            </Select>
-          )}
-          <Select
-            className="!w-auto"
-            aria-label="Filter by ready stock"
-            value={readyStock}
-            onChange={(e) => {
-              setPage(1);
-              patchFilters({ readyStock: e.target.value as OrderStockFilter });
-            }}
-          >
-            {ORDER_STOCK_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
-          <Select
-            className="!w-auto"
-            aria-label="Sort orders"
-            value={sort}
-            onChange={(e) => {
-              setPage(1);
-              patchFilters({ sort: e.target.value as OrderListSort });
-            }}
-          >
-            {ORDER_SORT_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
-          <Input
-            className="!w-64"
-            placeholder="Search order #, name, phone…"
-            aria-label="Search orders"
-            value={q}
-            onChange={(e) => {
-              setPage(1);
-              setQ(e.target.value);
-            }}
-          />
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={!filtersActive}
-            title={
-              filtersActive
-                ? "Clear every filter and go back to all time"
-                : "No filters applied"
-            }
-            onClick={clearFilters}
-          >
-            Reset filters
-          </Button>
+        <div className="mt-4 hidden flex-wrap items-center gap-2 md:flex">
+          {searchBox}
+          {dateButton}
+          <OrderFilterFields filters={filters} products={products} onChange={filterBy} />
         </div>
         {notice && (
           <div className="mt-3 rounded-lg border border-line bg-white px-4 py-3 text-sm text-fg-soft">
@@ -762,16 +750,21 @@ export default function AdminOrdersPage() {
                 const units = o.items.reduce((n, l) => n + l.quantity, 0);
                 const thumb = o.items.find((l) => l.image)?.image;
                 return (
-                  <li key={o._id} className="bg-white p-3">
+                  <li
+                    key={o._id}
+                    {...openOnClick(o)}
+                    className="cursor-pointer bg-white p-3 active:bg-bg-soft"
+                  >
                     <div className="flex gap-2.5">
-                      <input
-                        type="checkbox"
-                        className="mt-1 shrink-0"
-                        checked={selectedIds.includes(o._id)}
-                        disabled={Boolean(o.courier)}
-                        onChange={() => toggleSelected(o._id)}
-                        aria-label={`Select order ${o.orderNumber}`}
-                      />
+                      <label className="-my-3 -ml-3 shrink-0 self-stretch py-4 pl-3">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(o._id)}
+                          disabled={Boolean(o.courier)}
+                          onChange={() => toggleSelected(o._id)}
+                          aria-label={`Select order ${o.orderNumber}`}
+                        />
+                      </label>
                       <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-bg-soft">
                         {thumb ? (
                           <Image
@@ -789,9 +782,12 @@ export default function AdminOrdersPage() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
-                          <p className="min-w-0 truncate text-sm font-medium">
+                          <Link
+                            href={`/admin/orders/${o._id}`}
+                            className="min-w-0 truncate text-sm font-medium"
+                          >
                             {o.items[0]?.title ?? "—"}
-                          </p>
+                          </Link>
                           <p className="shrink-0 text-sm font-semibold">
                             {formatBDT(o.total)}
                           </p>
@@ -838,13 +834,18 @@ export default function AdminOrdersPage() {
                       <span
                         className={cn(
                           "inline-flex rounded-full px-2 py-0.5 text-[10px] uppercase tracking-widest",
-                          o.courier
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-bg-soft text-fg-muted",
+                          needsSettling(o)
+                            ? "bg-red-50 text-red-700"
+                            : o.courier
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-bg-soft text-fg-muted",
                         )}
                       >
-                        {o.courier ? getCourierStatusText(o.courier) : "Not sent"}
+                        {o.courier
+                          ? getCourierStatusText(o.courier).replaceAll("_", " ")
+                          : "Not sent"}
                       </span>
+                      <ScorePill order={o} />
                       {o.source === "manual" && (
                         <span className="rounded-full bg-black px-2 py-0.5 text-[10px] uppercase tracking-widest text-white">
                           manual
@@ -856,7 +857,7 @@ export default function AdminOrdersPage() {
                       <span className="shrink-0 text-[11px] text-fg-muted">
                         {formatDateTime(o.createdAt)}
                       </span>
-                      <div className="flex flex-wrap justify-end gap-1.5">
+                      <div data-keep className="flex flex-wrap justify-end gap-1.5">
                         <Button
                           size="sm"
                           variant="secondary"
@@ -891,12 +892,6 @@ export default function AdminOrdersPage() {
                             Track
                           </a>
                         )}
-                        <Link
-                          href={`/admin/orders/${o._id}`}
-                          className="inline-flex h-8 items-center rounded-lg border border-black/10 px-2.5 text-xs font-semibold text-blue-600"
-                        >
-                          View
-                        </Link>
                       </div>
                     </div>
                   </li>
@@ -943,9 +938,10 @@ export default function AdminOrdersPage() {
                   return (
                     <tr
                       key={o._id}
-                      className="border-t border-line bg-white hover:bg-bg-soft"
+                      {...openOnClick(o)}
+                      className="cursor-pointer border-t border-line bg-white hover:bg-bg-soft"
                     >
-                      <td className="px-4 py-3">
+                      <td data-keep className="cursor-default px-4 py-3">
                         <input
                           type="checkbox"
                           checked={selectedIds.includes(o._id)}
@@ -955,13 +951,14 @@ export default function AdminOrdersPage() {
                         />
                       </td>
                       <td className="px-4 py-3 font-mono text-xs">
-                        {o.orderNumber}
+                        <Link href={`/admin/orders/${o._id}`}>{o.orderNumber}</Link>
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-medium">{o.customer.name}</div>
                         <div className="text-xs text-fg-muted">
                           {o.customer.phone}
                         </div>
+                        <ScorePill order={o} />
                       </td>
                       {/* What was ordered, not just how many lines — the bare
                           count forced a click into every order. */}
@@ -1040,12 +1037,16 @@ export default function AdminOrdersPage() {
                           <span
                             className={cn(
                               "inline-flex rounded-full px-2 py-0.5 text-[10px] uppercase tracking-widest",
-                              o.courier
-                                ? "bg-emerald-50 text-emerald-700"
-                                : "bg-bg-soft text-fg-muted",
+                              needsSettling(o)
+                                ? "bg-red-50 text-red-700"
+                                : o.courier
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : "bg-bg-soft text-fg-muted",
                             )}
                           >
-                            {o.courier ? getCourierStatusText(o.courier) : "Not sent"}
+                            {o.courier
+                              ? getCourierStatusText(o.courier).replaceAll("_", " ")
+                              : "Not sent"}
                           </span>
                           {o.courier?.trackingCode && (
                             <div className="font-mono text-[11px] text-fg-muted">
@@ -1058,7 +1059,7 @@ export default function AdminOrdersPage() {
                         {formatDateTime(o.createdAt)}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <div className="flex flex-wrap justify-end gap-2">
+                        <div data-keep className="flex cursor-default flex-wrap justify-end gap-2">
                           <Button
                             size="sm"
                             variant="secondary"
@@ -1091,12 +1092,6 @@ export default function AdminOrdersPage() {
                               Track
                             </a>
                           )}
-                          <Link
-                            href={`/admin/orders/${o._id}`}
-                            className="inline-flex h-9 items-center rounded-lg border border-black/10 px-3 text-xs font-semibold text-blue-600 hover:bg-neutral-100"
-                          >
-                            View
-                          </Link>
                         </div>
                       </td>
                     </tr>

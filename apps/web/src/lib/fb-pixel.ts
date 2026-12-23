@@ -372,7 +372,9 @@ function buildFbqParams(p: TrackPayload): Record<string, unknown> {
     })),
     num_items: p.items?.reduce((n, i) => n + i.quantity, 0),
     order_id: p.orderId,
-    content_type: "product",
+    // Only with product ids: a search or a login is not a product event, and
+    // Meta counts one labelled as such as "missing content IDs".
+    content_type: p.contentIds?.length ? "product" : undefined,
   };
 }
 

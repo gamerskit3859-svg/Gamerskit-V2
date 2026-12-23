@@ -12,11 +12,10 @@ export interface FilterTabOption<T extends string = string> {
 /**
  * A horizontal strip of filter chips, one selected at a time.
  *
- * This started as the phone-only treatment of the order list's status filter
- * and is now what every breakpoint uses: the chips show the counts a <select>
- * could only reveal once opened, and switching between two statuses is one tap
- * instead of open-scan-pick. The strip scrolls sideways rather than wrapping,
- * so a long status list never pushes the table down the page.
+ * The chips show the counts a <select> could only reveal once opened, and
+ * switching between two is one tap instead of open-scan-pick. The strip scrolls
+ * sideways rather than wrapping, so a long list never pushes the table down the
+ * page.
  */
 export function FilterTabs<T extends string>({
   options,

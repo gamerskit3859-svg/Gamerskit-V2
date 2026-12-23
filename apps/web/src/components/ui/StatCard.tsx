@@ -1,14 +1,17 @@
+import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import { Card } from "./Card";
+import { IconCircle, type IconTone } from "./IconCircle";
 
 export interface StatCardProps {
   label: string;
   value: ReactNode;
   /** Sub-line under the value (e.g. percentage, comparison). */
   hint?: ReactNode;
-  /** Optional badge to the right of the label (e.g. KPI status pill). */
-  badge?: ReactNode;
+  /** Shown in a tinted circle to the right of the label. */
+  icon?: LucideIcon;
+  iconTone?: IconTone;
   className?: string;
   /** Tone for the value text. `negative` flips it to red for losses. */
   tone?: "default" | "negative" | "positive";
@@ -24,18 +27,19 @@ export function StatCard({
   label,
   value,
   hint,
-  badge,
+  icon,
+  iconTone = "neutral",
   className,
   tone = "default",
   loading,
 }: StatCardProps) {
   return (
     <Card padding="sm" className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-start justify-between gap-2">
         <p className="text-xs font-medium uppercase tracking-wide text-fg-soft">
           {label}
         </p>
-        {badge}
+        {icon && <IconCircle Icon={icon} tone={iconTone} className="-mr-1 -mt-1" />}
       </div>
       <p
         className={cn(

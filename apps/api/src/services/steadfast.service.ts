@@ -43,6 +43,7 @@ export type SteadfastOrderLike = {
     title?: string;
     name?: string;
     quantity?: number;
+    selectedVariants?: Record<string, string> | Map<string, string> | null;
   }>;
   customer?: {
     name?: string;
@@ -64,16 +65,54 @@ type RequestOptions = {
   query?: Record<string, unknown>;
 };
 
+/**
+ * "setup": our keys are missing or refused. "network": no answer, so the
+ * request may still have gone through. "rejected": Steadfast said no.
+ */
+export type SteadfastErrorKind = "setup" | "network" | "rejected";
+
 export class SteadfastApiError extends Error {
   status: number;
   details: unknown;
+  kind: SteadfastErrorKind;
 
-  constructor(message: string, status: number, details: unknown) {
+  constructor(
+    message: string,
+    status: number,
+    details: unknown,
+    kind: SteadfastErrorKind = "rejected",
+  ) {
     super(message);
     this.name = "SteadfastApiError";
     this.status = status;
     this.details = details;
+    this.kind = kind;
   }
+}
+
+/** Longest we wait for Steadfast to answer one request. */
+const REQUEST_TIMEOUT_MS = 20_000;
+
+/** Steadfast's own words for a refusal, including its per-field messages. */
+function refusalMessage(data: unknown): string | null {
+  if (typeof data !== "object" || data === null) return null;
+  const { message, errors } = data as { message?: unknown; errors?: unknown };
+  const fields =
+    typeof errors === "object" && errors !== null
+      ? Object.values(errors).flat().filter((part) => typeof part === "string")
+      : [];
+  const text = [typeof message === "string" ? message : "", ...fields]
+    .filter(Boolean)
+    .join(" ");
+  return text || null;
+}
+
+/** Steadfast wants 11 digits: +880 1711-222333 becomes 01711222333. */
+export function normalizeBdPhone(value: unknown): string {
+  const digits = String(value ?? "").replace(/\D/g, "").replace(/^00/, "");
+  if (digits.length === 13 && digits.startsWith("880")) return digits.slice(2);
+  if (digits.length === 10 && digits.startsWith("1")) return `0${digits}`;
+  return digits;
 }
 
 function trimSlash(value: string): string {
@@ -115,6 +154,30 @@ function compact(parts: Array<string | undefined | null>): string {
     .join(", ");
 }
 
+/**
+ * What is in the parcel, e.g. "2 x France Jersey (Size: M)". A size written as
+ * "M= Chest 38, Length 27" is cut to "M": the courier needs the label only.
+ */
+export function describeItems(items: SteadfastOrderLike["items"]): string {
+  return (items ?? [])
+    .map((item) => {
+      const title = String(item.title || item.name || "").trim();
+      if (!title) return "";
+      const chosen = item.selectedVariants;
+      const options = Object.entries(
+        chosen instanceof Map ? Object.fromEntries(chosen) : (chosen ?? {}),
+      )
+        .map(([name, value]) => {
+          const label = String(value).split("=")[0].trim() || String(value).trim();
+          return `${name.replace(/[:\s]+$/, "")}: ${label}`;
+        })
+        .join(", ");
+      return `${item.quantity ?? 1} x ${title}${options ? ` (${options})` : ""}`;
+    })
+    .filter(Boolean)
+    .join("; ");
+}
+
 export function mapGamersKitOrderToSteadfast(
   order: SteadfastOrderLike,
 ): SteadfastCreateOrderPayload {
@@ -136,18 +199,16 @@ export function mapGamersKitOrderToSteadfast(
   return {
     invoice,
     recipient_name: order.customerName || customer.name || "GamersKit Customer",
-    recipient_phone: order.phone || customer.phone || "",
+    recipient_phone: normalizeBdPhone(order.phone || customer.phone),
     alternative_phone:
-      order.alternativePhone || customer.alternativePhone || customer.altPhone || undefined,
+      normalizeBdPhone(
+        order.alternativePhone || customer.alternativePhone || customer.altPhone,
+      ) || undefined,
     recipient_email: order.email || customer.email || undefined,
     recipient_address: address || "Address not provided",
     cod_amount: resolveCodAmount(order),
     note: order.note || order.notes || undefined,
-    item_description:
-      order.items
-        ?.map((item) => item.title || item.name)
-        .filter(Boolean)
-        .join(", ") || undefined,
+    item_description: describeItems(order.items) || undefined,
     total_lot: Math.max(1, order.items?.length ?? 1),
     delivery_type: 0,
   };
@@ -162,8 +223,9 @@ class SteadfastService {
     if (!env.STEADFAST_API_KEY || !env.STEADFAST_SECRET_KEY) {
       throw new SteadfastApiError(
         "Steadfast API credentials are not configured.",
-        500,
+        503,
         null,
+        "setup",
       );
     }
   }
@@ -173,26 +235,54 @@ class SteadfastService {
     const url = new URL(`${this.baseUrl}${path.startsWith("/") ? path : `/${path}`}`);
     appendQuery(url, options.query);
 
-    const response = await fetch(url, {
-      method: options.method ?? "GET",
-      headers: {
-        "Api-Key": env.STEADFAST_API_KEY,
-        "Secret-Key": env.STEADFAST_SECRET_KEY,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    });
-
-    const text = await response.text();
+    let response: globalThis.Response;
+    let text: string;
+    try {
+      response = await fetch(url, {
+        method: options.method ?? "GET",
+        headers: {
+          "Api-Key": env.STEADFAST_API_KEY,
+          "Secret-Key": env.STEADFAST_SECRET_KEY,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      text = await response.text();
+    } catch {
+      throw new SteadfastApiError(
+        "Steadfast did not answer. Try again in a minute.",
+        504,
+        null,
+        "network",
+      );
+    }
     const data = text ? this.parseJson(text) : null;
 
-    if (!response.ok) {
-      const message =
-        typeof data === "object" && data && "message" in data
-          ? String((data as { message?: unknown }).message)
-          : `Steadfast request failed with status ${response.status}`;
-      throw new SteadfastApiError(message, response.status, data);
+    // Some refusals arrive as HTTP 200 with the real code in the body.
+    const bodyStatus = Number((data as { status?: unknown } | null)?.status);
+    const status =
+      response.ok && Number.isInteger(bodyStatus) && bodyStatus >= 400 && bodyStatus < 600
+        ? bodyStatus
+        : response.status;
+
+    if (status === 401 || status === 403) {
+      // Never passed on as 401: the admin would read it as "signed out".
+      throw new SteadfastApiError(
+        "Steadfast refused the shop's API keys. Check STEADFAST_API_KEY and STEADFAST_SECRET_KEY on the server.",
+        502,
+        data,
+        "setup",
+      );
+    }
+    if (status >= 400) {
+      throw new SteadfastApiError(
+        refusalMessage(data) ?? `Steadfast request failed with status ${status}`,
+        status,
+        data,
+        status >= 500 ? "network" : "rejected",
+      );
     }
 
     return data as T;
@@ -260,15 +350,22 @@ class SteadfastService {
   }
 
   getPayments(query?: Record<string, unknown>) {
-    return this.request<SteadfastJson>("/get_payments", { query });
+    return this.request<SteadfastJson>("/payments", { query });
   }
 
   getPaymentById(id: string) {
-    return this.request<SteadfastJson>(`/get_payment/${encodeURIComponent(id)}`);
+    return this.request<SteadfastJson>(`/payments/${encodeURIComponent(id)}`);
   }
 
   getPoliceStations(query?: Record<string, unknown>) {
-    return this.request<SteadfastJson>("/get_police_stations", { query });
+    return this.request<SteadfastJson>("/police_stations", { query });
+  }
+
+  /** Not in Steadfast's public document, so an account may not have it. */
+  getCustomerScore(phone: string) {
+    return this.request<SteadfastJson>(
+      `/fraud_check/score/${encodeURIComponent(phone)}`,
+    );
   }
 }
 

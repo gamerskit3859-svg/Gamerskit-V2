@@ -2,7 +2,20 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { api } from "@/lib/api";
+import {
+  ChartColumn,
+  CircleDollarSign,
+  ClipboardList,
+  PackageCheck,
+  PackageX,
+  Shapes,
+  ShoppingBag,
+  TrendingUp,
+  Trophy,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import { api, type CategoryItem } from "@/lib/api";
 import { getAdminToken } from "@/lib/admin-token";
 import { useAuth } from "@/lib/auth";
 import { getBalanceAmount } from "@/lib/courier";
@@ -15,6 +28,7 @@ import {
 } from "@/components/admin/DateRangePicker";
 import type { Order } from "@/types/shared";
 import { Input, LinkButton, Card as UICard, Pill, StatCard } from "@/components/ui";
+import { CategoryIcon } from "@/components/CategoryIcon";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { cn } from "@/lib/cn";
 
@@ -22,13 +36,6 @@ type Stats = Awaited<ReturnType<typeof api.stats>>;
 type DeliveredProduct = Awaited<
   ReturnType<typeof api.deliveredProducts>
 >["items"][number];
-
-interface Category {
-  _id: string;
-  slug: string;
-  name: string;
-  productCount: number;
-}
 
 export default function AdminDashboard() {
   const user = useAuth((s) => s.user);
@@ -43,7 +50,7 @@ export default function AdminDashboard() {
   // this panel answers "what went out over the last month", whatever range the
   // rest of the dashboard is showing. Built once so it stays a stable dep.
   const [deliveredRange] = useState<DateRange>(() => presetRange("30d"));
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [steadfastBalance, setSteadfastBalance] = useState<number | null>(null);
   const [steadfastError, setSteadfastError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -154,7 +161,7 @@ export default function AdminDashboard() {
           </UICard>
         )}
 
-        <PanelCard title="Open orders">
+        <PanelCard title="Open orders" Icon={ClipboardList}>
           {loading ? (
             <div className="text-sm text-fg-muted">Loading pending orders...</div>
           ) : recent.length === 0 ? (
@@ -273,26 +280,36 @@ export default function AdminDashboard() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-6">
         <StatCard
           label="Revenue"
+          icon={CircleDollarSign}
+          iconTone="info"
           value={formatBDT(stats?.revenue ?? 0)}
           loading={loading}
         />
         <StatCard
           label="Gross profit"
+          icon={TrendingUp}
+          iconTone="success"
           value={formatBDT(stats?.grossProfit ?? 0)}
           loading={loading}
         />
         <StatCard
           label="Orders"
+          icon={ClipboardList}
+          iconTone="accent"
           value={(stats?.totalOrders ?? 0).toString()}
           loading={loading}
         />
         <StatCard
           label="Items sold"
+          icon={ShoppingBag}
+          iconTone="warning"
           value={(stats?.productsSold ?? 0).toString()}
           loading={loading}
         />
         <StatCard
           label="Damaged loss"
+          icon={PackageX}
+          iconTone="danger"
           value={formatBDT(stats?.damagedCost ?? 0)}
           hint={`${stats?.damagedQuantity ?? 0} unit${(stats?.damagedQuantity ?? 0) === 1 ? "" : "s"} written off`}
           tone={(stats?.damagedCost ?? 0) > 0 ? "negative" : "default"}
@@ -300,6 +317,7 @@ export default function AdminDashboard() {
         />
         <StatCard
           label="Steadfast Balance"
+          icon={Wallet}
           value={
             steadfastBalance === null ? "Unavailable" : formatBDT(steadfastBalance)
           }
@@ -309,10 +327,10 @@ export default function AdminDashboard() {
       </div>
 
       <div className="mt-8 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
-        <PanelCard title="Revenue per day">
+        <PanelCard title="Revenue per day" Icon={ChartColumn}>
           <RevenueChart data={stats?.revenueByDay ?? []} />
         </PanelCard>
-        <PanelCard title="Top products">
+        <PanelCard title="Top products" Icon={Trophy}>
           {top.length === 0 ? (
             <Empty />
           ) : (
@@ -333,7 +351,7 @@ export default function AdminDashboard() {
         </PanelCard>
       </div>
 
-      <PanelCard title="Delivered per product" className="mt-5">
+      <PanelCard title="Delivered per product" Icon={PackageCheck} className="mt-5">
         <DeliveredProducts
           items={delivered}
           loading={loading}
@@ -341,7 +359,7 @@ export default function AdminDashboard() {
         />
       </PanelCard>
 
-      <PanelCard title="Damaged goods" className="mt-5">
+      <PanelCard title="Damaged goods" Icon={PackageX} className="mt-5">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <DamagedStat
             label="Units written off"
@@ -373,7 +391,7 @@ export default function AdminDashboard() {
         </p>
       </PanelCard>
 
-      <PanelCard title="Categories" className="mt-5">
+      <PanelCard title="Categories" Icon={Shapes} className="mt-5">
         <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {categories.length === 0 ? (
             <Empty />
@@ -382,11 +400,14 @@ export default function AdminDashboard() {
               <Link
                 key={cat._id}
                 href="/admin/categories"
-                className="rounded-lg border border-line-strong p-4 transition-colors hover:border-black"
+                className="flex items-center gap-3 rounded-lg border border-line-strong p-4 transition-colors hover:border-black"
               >
-                <div className="text-sm font-semibold">{cat.name}</div>
-                <div className="mt-1 text-xs text-fg-soft">
-                  {cat.productCount} products
+                <CategoryIcon category={cat} className="h-10 w-10 bg-white!" />
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-semibold">{cat.name}</div>
+                  <div className="mt-0.5 text-xs text-fg-soft">
+                    {cat.productCount} products
+                  </div>
                 </div>
               </Link>
             ))
@@ -402,7 +423,7 @@ export default function AdminDashboard() {
         </div>
       </PanelCard>
 
-      <PanelCard title="Recent orders" className="mt-5">
+      <PanelCard title="Recent orders" Icon={ClipboardList} className="mt-5">
         {recent.length === 0 ? (
           <Empty />
         ) : (
@@ -490,16 +511,21 @@ export default function AdminDashboard() {
 
 function PanelCard({
   title,
+  Icon,
   children,
   className,
 }: {
   title: string;
+  Icon: LucideIcon;
   children: React.ReactNode;
   className?: string;
 }) {
   return (
     <UICard tone="soft" className={cn("min-w-0", className)}>
-      <h3 className="mb-4 text-sm font-semibold">{title}</h3>
+      <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold">
+        <Icon size={16} strokeWidth={1.9} aria-hidden className="shrink-0 text-fg-soft" />
+        {title}
+      </h3>
       {children}
     </UICard>
   );

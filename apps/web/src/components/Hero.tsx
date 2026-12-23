@@ -73,14 +73,14 @@ export function Hero({
 
   if (images.length === 0) {
     return (
-      <section className="relative h-[75vh] min-h-[560px] w-full overflow-hidden bg-black -mt-[86px] md:h-screen">
+      <section className="fixed-colors relative h-[75vh] min-h-[560px] w-full overflow-hidden bg-black -mt-[86px] md:h-screen">
         <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/30 to-black/85" />
       </section>
     );
   }
 
   return (
-    <section className="relative h-[75vh] min-h-[560px] w-full overflow-hidden bg-black md:-mt-[86px] md:h-screen">
+    <section className="fixed-colors relative h-[75vh] min-h-[560px] w-full overflow-hidden bg-black md:-mt-[86px] md:h-screen">
       <motion.div
         drag={images.length > 1 ? "x" : false}
         dragConstraints={{ left: 0, right: 0 }}
@@ -151,7 +151,7 @@ export function Hero({
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.85, delay: 0.1 }}
-            className="mt-3  text-[clamp(40px,8vw,96px)] leading-[1.04] tracking-[-0.045em] font-semibold max-w-[250px] md:max-w-[14ch]">
+            className="heading mt-3 text-[clamp(40px,8vw,96px)] leading-[1.04] max-w-[250px] md:max-w-[14ch]">
             Your Favorite RC Cars and Gadgets
           </motion.h1>
           <motion.p
@@ -160,7 +160,7 @@ export function Hero({
             transition={{ duration: 0.85, delay: 0.2 }}
             className="mt-5 max-w-xl text-base text-white/85 md:text-lg">
             High-speed RC drift cars and premium phone accessories — tested by
-            us, delivered free across Bangladesh.
+            us, delivered across Bangladesh.
           </motion.p>
           <motion.div
             initial={{ opacity: 0, y: 18 }}
@@ -172,7 +172,7 @@ export function Hero({
             </LinkButton>
             <div className="hidden md:block">
               {" "}
-              <LinkButton href="/shop/rc-car" variant="glass-dark">
+              <LinkButton href="/shop?category=rc-car" variant="glass-dark">
                 Explore RC cars
               </LinkButton>
             </div>

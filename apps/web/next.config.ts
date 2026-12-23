@@ -18,6 +18,13 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "images.unsplash.com" },
     ],
   },
+  // The shop keeps its state in the query. Older links and search results
+  // still point at /shop/rc-car.
+  async redirects() {
+    return [
+      { source: "/shop/:category", destination: "/shop?category=:category", permanent: false },
+    ];
+  },
   experimental: {
     optimizePackageImports: ["lucide-react", "framer-motion"],
   },

@@ -245,7 +245,7 @@ export default function AdminUsersPage() {
       </motion.div>
 
       {selectedUser && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-3 py-6 sm:p-4">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-scrim/50 p-3 py-6 sm:p-4">
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}

@@ -596,7 +596,7 @@ export default function AdminHeroImages() {
                       className="object-cover"
                     />
                   )}
-                  <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-white">
+                  <span className="absolute bottom-1 left-1 rounded bg-scrim/70 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-on-color">
                     {image.mediaType || "image"}
                   </span>
                 </div>
@@ -812,7 +812,7 @@ export default function AdminHeroImages() {
                 <div className="hidden cursor-grab text-fg-muted active:cursor-grabbing sm:block">
                   <GripVertical size={20} />
                 </div>
-                <div className="relative aspect-[16/6] w-full overflow-hidden rounded-lg border border-line bg-black sm:h-20 sm:w-40 sm:flex-shrink-0">
+                <div className="relative aspect-[16/6] w-full overflow-hidden rounded-lg border border-line bg-scrim sm:h-20 sm:w-40 sm:flex-shrink-0">
                   <Image
                     src={optimizeCloudinaryImage(
                       banner.imageUrl,

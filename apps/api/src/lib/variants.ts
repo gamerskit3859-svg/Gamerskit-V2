@@ -1,6 +1,12 @@
 export type VariantGroup = {
   name?: string;
-  options?: Array<{ value?: string; stock?: number; sku?: string; price?: number }>;
+  options?: Array<{
+    value?: string;
+    stock?: number;
+    sku?: string;
+    price?: number;
+    image?: string;
+  }>;
 };
 
 export function hasVariants(product: { variants?: VariantGroup[] }) {

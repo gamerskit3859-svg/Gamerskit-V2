@@ -6,6 +6,9 @@ const VariantOptionSchema = new Schema(
     stock: { type: Number, default: 0 },
     sku: { type: String },
     price: { type: Number, min: 0 },
+    // Optional swatch photo, normally one of the product's own images. The
+    // storefront shows it on the swatch and jumps the gallery to it.
+    image: { type: String },
   },
   { _id: false },
 );
@@ -37,6 +40,9 @@ const ProductSchema = new Schema(
     sizeChartUrl: { type: String },
     images: { type: [String], default: [] },
     variants: { type: [VariantSchema], default: [] },
+    // What to offer with this product on its page and in the cart. Empty means
+    // use the category's list.
+    addOns: { type: [{ type: Schema.Types.ObjectId, ref: "Product" }], default: [] },
     // Storefront visibility. Products that predate this field have it unset, so
     // every public query tests `{ $ne: false }` rather than `true` — otherwise
     // turning the flag on would hide the whole existing catalogue.

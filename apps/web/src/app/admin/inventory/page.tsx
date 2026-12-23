@@ -629,7 +629,7 @@ function DamageModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 backdrop-blur-sm sm:items-center"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-scrim/40 p-4 backdrop-blur-sm sm:items-center"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget && !busy) onClose();
           }}
@@ -761,7 +761,7 @@ function DamageModal({
                 type="button"
                 onClick={submit}
                 disabled={busy || qty < 1}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-rose-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-on-color transition-colors hover:bg-rose-700 dark:bg-[#e11d48] dark:hover:bg-[#be123c] disabled:opacity-50"
               >
                 {busy ? "Saving…" : `Write off ${qty} unit${qty === 1 ? "" : "s"}`}
               </button>

@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
+import { Archivo } from "next/font/google";
 import Script from "next/script";
 import { Suspense } from "react";
 import "./globals.css";
 import { AuthProviders } from "@/components/AuthProviders";
+import { MotionProvider } from "@/components/MotionProvider";
 import { AnalyticsTracker } from "@/components/AnalyticsTracker";
 import { SiteChrome } from "@/components/SiteChrome";
+import { THEME_SCRIPT } from "@/lib/theme-script";
 import {
   DEFAULT_DESCRIPTION,
   DEFAULT_KEYWORDS,
@@ -12,6 +15,14 @@ import {
   SITE_URL,
   absoluteUrl,
 } from "@/lib/seo";
+
+/** Headings only (the `heading` utility in globals.css); all else is --font-sans. */
+const archivo = Archivo({
+  subsets: ["latin"],
+  axes: ["wdth"],
+  variable: "--font-archivo",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -92,8 +103,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="h-full">
+    <html
+      lang="en"
+      className={`h-full ${archivo.variable}`}
+      // THEME_SCRIPT may add data-theme before React starts.
+      suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {GTM_ID && (
           <Script id="gtm-init" strategy="afterInteractive">
             {`(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;if(f&&f.parentNode){f.parentNode.insertBefore(j,f)}else{d.head.appendChild(j)}})(window,document,'script','dataLayer','${GTM_ID}');`}
@@ -117,6 +133,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col bg-[var(--bg)] text-[var(--fg)]">
         <AuthProviders>
+        <MotionProvider>
           <Suspense fallback={null}>
             <AnalyticsTracker />
           </Suspense>
@@ -144,6 +161,7 @@ export default function RootLayout({
             </noscript>
           )}
           <SiteChrome>{children}</SiteChrome>
+        </MotionProvider>
         </AuthProviders>
       </body>
     </html>

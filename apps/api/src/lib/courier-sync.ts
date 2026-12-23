@@ -1,4 +1,8 @@
-import { OrderModel } from "../models/Order.js";
+import {
+  OrderModel,
+  TERMINAL_ORDER_STATUSES,
+  type OrderStatus,
+} from "../models/Order.js";
 import {
   steadfastService,
   type SteadfastJson,
@@ -99,53 +103,184 @@ export async function fetchCourierStatus(
   throw new Error("Courier tracking identifiers are missing for this order.");
 }
 
+/** "Partial Delivered" and "partial_delivered" are the same Steadfast status. */
+export function normalizeCourierStatus(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  return value.trim().toLowerCase().replace(/[\s-]+/g, "_") || undefined;
+}
+
+/**
+ * The parcel came back, or part of it did, so a person has to settle the order.
+ * The order itself is left alone: it keeps counting as a sale until then.
+ */
+export const COURIER_PROBLEM_STATUSES = [
+  "cancelled",
+  "cancelled_approval_pending",
+  "partial_delivered",
+  "partial_delivered_approval_pending",
+];
+
+/** Orders the courier could not fully deliver and nobody has settled yet. */
+export const COURIER_PROBLEM_FILTER = {
+  "courier.status": { $in: COURIER_PROBLEM_STATUSES },
+  status: { $nin: TERMINAL_ORDER_STATUSES },
+};
+
+const FINAL_COURIER_STATUSES = ["delivered", "partial_delivered", "cancelled"];
+
+/**
+ * Close the order once the courier has delivered it.
+ *
+ * Only an exact "delivered" does this, and only on an open order: someone may
+ * since have marked it returned, and a late courier message must not undo that.
+ * Matching on the status we read keeps two messages at once from logging twice.
+ */
+async function closeIfDelivered(
+  order: { _id: unknown; status?: string },
+  courierStatus: string | undefined,
+  at: Date,
+): Promise<void> {
+  if (courierStatus !== "delivered") return;
+  if (TERMINAL_ORDER_STATUSES.includes(order.status as OrderStatus)) return;
+  await OrderModel.updateOne(
+    { _id: order._id, status: order.status },
+    {
+      // Stamped the same way an admin change is, so "changed 10m ago" reads
+      // the same whether a human or the courier moved it.
+      $set: { status: "delivered", statusChangedAt: at },
+      $push: {
+        statusHistory: { at, from: order.status, to: "delivered", via: "courier" },
+      },
+    },
+  );
+}
+
 /**
  * Persist a freshly fetched courier status onto the order.
  *
  * Writes through dotted paths so the rest of the courier subdocument
  * (consignment id, tracking code, invoice, createdAt) survives untouched.
- * Only an exact "delivered" closes the order — "partial_delivered" and every
- * other Steadfast state are deliberately left for a human to judge.
  */
 export async function persistCourierStatus(
   order: { _id: unknown; status?: string; courier?: { status?: string } | null },
   response: SteadfastJson,
 ) {
-  const deliveryStatus = extractDeliveryStatus(response);
-  const changedAt = new Date();
-  const update: Record<string, unknown> = {
-    "courier.response": response,
-    "courier.updatedAt": changedAt,
-  };
-  const movedToDelivered =
-    deliveryStatus?.toLowerCase() === "delivered" && order.status !== "delivered";
-  if (deliveryStatus) update["courier.status"] = deliveryStatus;
-  if (movedToDelivered) {
-    update.status = "delivered";
-    // Stamped the same way an admin change is, so "changed 10m ago" reads the
-    // same whether a human or the courier moved it.
-    update.statusChangedAt = changedAt;
-  }
-
+  const deliveryStatus = normalizeCourierStatus(extractDeliveryStatus(response));
+  const now = new Date();
+  await closeIfDelivered(order, deliveryStatus, now);
   const updated = await OrderModel.findByIdAndUpdate(
     order._id,
     {
-      $set: update,
-      ...(movedToDelivered
-        ? {
-            $push: {
-              statusHistory: {
-                at: changedAt,
-                from: order.status,
-                to: "delivered",
-                via: "courier",
-              },
-            },
-          }
-        : {}),
+      $set: {
+        "courier.response": response,
+        "courier.updatedAt": now,
+        ...(deliveryStatus ? { "courier.status": deliveryStatus } : {}),
+      },
     },
     { new: true },
   ).lean();
 
   return { order: updated, deliveryStatus };
+}
+
+/** Steadfast writes "2026-12-24 18:05:00" in Bangladesh time, without saying so. */
+function parseEventTime(value: unknown): Date {
+  const now = new Date();
+  if (typeof value !== "string" || !value.trim()) return now;
+  const text = value.trim();
+  const local = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(text);
+  const at = new Date(local ? `${text.replace(" ", "T")}+06:00` : text);
+  return Number.isNaN(at.getTime()) || at > now ? now : at;
+}
+
+function asMoney(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === "") return undefined;
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount >= 0 ? amount : undefined;
+}
+
+/**
+ * Apply a message Steadfast pushed to us. Returns false when it is about a
+ * parcel we do not know, e.g. one made by hand in Steadfast's own panel.
+ *
+ * Messages can arrive twice or out of order, so a repeat adds nothing and an
+ * older status never replaces a newer one.
+ */
+export async function applyCourierMessage(body: unknown): Promise<boolean> {
+  const message = getRecord(body);
+  const consignmentId = pickString(message, ["consignment_id"]);
+  const invoice = pickString(message, ["invoice"]);
+  const byConsignment = consignmentId
+    ? await OrderModel.findOne({ "courier.consignmentId": consignmentId }).lean()
+    : null;
+  // By order number only when no other parcel is on record for that order.
+  const order =
+    byConsignment ??
+    (invoice
+      ? await OrderModel.findOne({
+          orderNumber: invoice,
+          "courier.consignmentId": null,
+        }).lean()
+      : null);
+  if (!order) return false;
+
+  const at = parseEventTime(message.updated_at);
+  const text = (pickString(message, ["tracking_message"]) ?? "").slice(0, 500);
+  // A tracking update carries no status of the parcel, only a line of text.
+  const status =
+    message.notification_type === "tracking_update"
+      ? undefined
+      : normalizeCourierStatus(message.status);
+
+  const previous = order.courier;
+  const isOlder = previous?.statusEventAt && at < new Date(previous.statusEventAt);
+  const reopens =
+    FINAL_COURIER_STATUSES.includes(previous?.status ?? "") &&
+    !FINAL_COURIER_STATUSES.includes(status ?? "");
+  const accepted = status && !isOlder && !reopens ? status : undefined;
+  const collected = accepted ? asMoney(message.cod_amount) : undefined;
+  const charge = accepted ? asMoney(message.delivery_charge) : undefined;
+
+  await closeIfDelivered(order, accepted, new Date());
+  await OrderModel.updateOne(
+    { _id: order._id },
+    {
+      $set: {
+        "courier.updatedAt": new Date(),
+        ...(previous
+          ? {}
+          : {
+              "courier.provider": "steadfast",
+              "courier.invoice": invoice,
+              "courier.createdAt": at,
+            }),
+        ...(consignmentId ? { "courier.consignmentId": consignmentId } : {}),
+        ...(accepted
+          ? { "courier.status": accepted, "courier.statusEventAt": at }
+          : {}),
+        ...(collected !== undefined ? { "courier.collectedAmount": collected } : {}),
+        ...(charge !== undefined ? { "courier.deliveryCharge": charge } : {}),
+      },
+    },
+  );
+  if (text || status) {
+    await OrderModel.updateOne(
+      {
+        _id: order._id,
+        "courier.events": {
+          $not: { $elemMatch: { at, message: text, ...(status ? { status } : {}) } },
+        },
+      },
+      {
+        $push: {
+          "courier.events": {
+            $each: [{ at, message: text, ...(status ? { status } : {}) }],
+            $sort: { at: 1 },
+            $slice: -40,
+          },
+        },
+      },
+    );
+  }
+  return true;
 }

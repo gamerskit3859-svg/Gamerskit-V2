@@ -4,12 +4,14 @@ import { z } from "zod";
 import { ORDER_STATUSES, OrderModel } from "../models/Order.js";
 import { ProductModel } from "../models/Product.js";
 import { CouponModel } from "../models/Coupon.js";
-import { getEffectivePrice } from "../lib/pricing.js";
+import { getEffectivePrice, getOptionEffectivePrice } from "../lib/pricing.js";
 import { getOrderDeliveryCharge } from "../lib/delivery.js";
 import { adminRequired, authPayloadFromRequest } from "../lib/auth.js";
 import { firstIp, hashUserData, newEventId, sendCapiEvent } from "../lib/fb.js";
 import { setPrivateNoStore } from "../lib/http.js";
+import { PUBLIC_ORDER_FIELDS, toPublicOrder } from "../lib/public-order.js";
 import {
+  COURIER_PROBLEM_FILTER,
   fetchCourierStatus,
   hasCourierIdentifier,
   persistCourierStatus,
@@ -32,8 +34,6 @@ const ORDER_SORTS: Record<string, Record<string, 1 | -1>> = {
   total_desc: { total: -1, createdAt: -1 },
   total_asc: { total: 1, createdAt: -1 },
 };
-const TRACKING_ORDER_FIELDS =
-  "orderNumber customer.name customer.phone customer.email customer.address customer.district customer.thana customer.city customer.area shippingAddress deliveryAddress location customerAddress items.title items.image items.unitPrice items.quantity items.selectedVariants items.variantSku items.variantPrice items.custom items.note subtotal shippingFee discount total advance remaining paymentType paidAmount dueAmount senderNumber paymentMethod paymentStatus status source notes courier createdAt updatedAt";
 
 const lineSchema = z.object({
   productId: z.string().optional(),
@@ -415,7 +415,10 @@ router.post("/", async (req, res) => {
           if (!option) {
             throw new Error(`Selected ${groupName} is not available for ${p.title}.`);
           }
-          if (typeof option.price === "number") unitPrice = option.price;
+          // The product's discount applies to an option's own price too.
+          if (typeof option.price === "number") {
+            unitPrice = getOptionEffectivePrice(p, option.price);
+          }
           if (option.sku) variantSkus.push(String(option.sku));
         }
       }
@@ -622,28 +625,14 @@ router.post("/", async (req, res) => {
 
 router.get("/by-number/:orderNumber", async (req, res) => {
   const order = await OrderModel.findOne({ orderNumber: req.params.orderNumber })
-    .select(TRACKING_ORDER_FIELDS)
+    .select(PUBLIC_ORDER_FIELDS)
     .lean();
   if (!order) {
     res.status(404).json({ error: "not found" });
     return;
   }
   setPrivateNoStore(res);
-  res.json({ order });
-});
-
-router.get("/by-phone/:phone", async (req, res) => {
-  const orders = await OrderModel.find({ "customer.phone": req.params.phone })
-    .sort({ createdAt: -1 })
-    .limit(10)
-    .select(TRACKING_ORDER_FIELDS)
-    .lean();
-  if (orders.length === 0) {
-    res.status(404).json({ error: "not found" });
-    return;
-  }
-  setPrivateNoStore(res);
-  res.json({ orders });
+  res.json({ order: toPublicOrder(order) });
 });
 
 /**
@@ -698,7 +687,7 @@ router.get("/track", async (req, res) => {
     ? await OrderModel.find({ "customer.phone": { $in: phones } })
         .sort({ createdAt: -1 })
         .limit(10)
-        .select(TRACKING_ORDER_FIELDS)
+        .select(PUBLIC_ORDER_FIELDS)
         .lean()
     : await OrderModel.find({
         $or: [
@@ -709,7 +698,7 @@ router.get("/track", async (req, res) => {
         ],
       })
         .limit(5)
-        .select(TRACKING_ORDER_FIELDS)
+        .select(PUBLIC_ORDER_FIELDS)
         .lean();
 
   if (orders.length === 0) {
@@ -717,7 +706,7 @@ router.get("/track", async (req, res) => {
     return;
   }
   setPrivateNoStore(res);
-  res.json({ orders });
+  res.json({ orders: orders.map(toPublicOrder) });
 });
 
 /** Steadfast is a metered API; a snapshot this fresh is not worth another call. */
@@ -753,9 +742,9 @@ router.post("/track/courier-refresh", async (req, res) => {
   setPrivateNoStore(res);
   const respond = async (refreshed: boolean, reason?: string) => {
     const fresh = await OrderModel.findById(order._id)
-      .select(TRACKING_ORDER_FIELDS)
+      .select(PUBLIC_ORDER_FIELDS)
       .lean();
-    res.json({ order: fresh, refreshed, reason });
+    res.json({ order: fresh && toPublicOrder(fresh), refreshed, reason });
   };
 
   if (!hasCourierIdentifier(order)) {
@@ -787,6 +776,7 @@ router.get("/", adminRequired, async (req, res) => {
     source,
     productId,
     readyStock,
+    courierProblem,
     sort,
     q,
     page = "1",
@@ -798,16 +788,16 @@ router.get("/", adminRequired, async (req, res) => {
   const baseFilter: Record<string, unknown> = {};
   if (source && source !== "all") baseFilter.source = source;
 
-  // Both of the filters below constrain items.productId, so they are collected
-  // and combined with $and — assigning the same key twice would silently drop
-  // the first one.
-  const productConditions: Record<string, unknown>[] = [];
+  // Several of the filters below constrain the same key, so they are collected
+  // and combined with $and — assigning a key twice would silently drop the
+  // first one.
+  const conditions: Record<string, unknown>[] = [];
 
   // "Orders containing this product". Ignored unless it is a real ObjectId, so
   // a stale or hand-typed value degrades to "no product filter" rather than
   // throwing a cast error.
   if (productId && productId !== "all" && mongoose.isValidObjectId(productId)) {
-    productConditions.push({
+    conditions.push({
       "items.productId": new mongoose.Types.ObjectId(productId),
     });
   }
@@ -820,17 +810,16 @@ router.get("/", adminRequired, async (req, res) => {
       .select("_id")
       .lean();
     const notReadyIds = notReady.map((product) => product._id);
-    productConditions.push({
+    conditions.push({
       "items.productId":
         readyStock === "ready" ? { $nin: notReadyIds } : { $in: notReadyIds },
     });
   }
 
-  if (productConditions.length === 1) {
-    Object.assign(baseFilter, productConditions[0]);
-  } else if (productConditions.length > 1) {
-    baseFilter.$and = productConditions;
-  }
+  // Parcels the courier brought back that nobody has settled yet.
+  if (courierProblem === "1") conditions.push(COURIER_PROBLEM_FILTER);
+
+  if (conditions.length > 0) baseFilter.$and = conditions;
   const dateFilter = buildDhakaDateRangeFilter(from, to);
   if (dateFilter) baseFilter.createdAt = dateFilter;
   if (q) {
@@ -845,18 +834,20 @@ router.get("/", adminRequired, async (req, res) => {
   const pageNum = Math.max(1, Number(page) || 1);
   const limitNum = Math.max(1, Math.min(Number(limit) || 30, 200));
   const skip = (pageNum - 1) * limitNum;
-  const [items, total, statusGroups] = await Promise.all([
+  const [items, total, statusGroups, courierProblems] = await Promise.all([
     OrderModel.find(filter)
       .sort(ORDER_SORTS[sort] ?? ORDER_SORTS.newest)
       .skip(skip)
       .limit(limitNum)
-      .select("orderNumber customer items total dueAmount remaining paymentMethod source status statusChangedAt courier createdAt")
+      .select("orderNumber customer items total dueAmount remaining paymentMethod source status statusChangedAt courier courierScore createdAt")
       .lean(),
     OrderModel.countDocuments(filter),
     OrderModel.aggregate<{ _id: string | null; count: number }>([
       { $match: baseFilter },
       { $group: { _id: "$status", count: { $sum: 1 } } },
     ]),
+    // Whatever the list is filtered to: these always need someone.
+    OrderModel.countDocuments(COURIER_PROBLEM_FILTER),
   ]);
 
   // Every current status is present even at zero, so the admin's filter chips
@@ -874,6 +865,7 @@ router.get("/", adminRequired, async (req, res) => {
     items,
     total,
     statusCounts,
+    courierProblems,
     page: pageNum,
     limit: limitNum,
     totalPages: Math.ceil(total / limitNum),

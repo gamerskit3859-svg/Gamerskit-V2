@@ -44,7 +44,7 @@ export function AnnouncementBar() {
 
   return (
     <div
-      className="fixed left-0 right-0 top-0 z-[60] h-10 overflow-hidden border-b border-cyan-300/20 bg-[linear-gradient(90deg,#050505,#15151a_45%,#050505)] text-white shadow-[0_10px_30px_rgba(0,0,0,0.25)]"
+      className="fixed-colors fixed left-0 right-0 top-0 z-[60] h-10 overflow-hidden border-b border-cyan-300/20 bg-[linear-gradient(90deg,#050505,#15151a_45%,#050505)] text-white shadow-[0_10px_30px_rgba(0,0,0,0.25)]"
       role="status"
       aria-live="polite">
       <div className="mx-auto flex flex-col md:flex-row h-10 max-w-[1280px] flex-nowrap items-center justify-center gap-x-3 overflow-hidden px-3 text-center text-[10px] font-semibold uppercase tracking-[0.08em] sm:gap-x-6 sm:px-4 sm:text-xs sm:tracking-[0.12em]">

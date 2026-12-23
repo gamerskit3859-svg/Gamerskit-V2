@@ -55,8 +55,8 @@ describe("getProductDetail", () => {
   it("loads by slug or id and returns null when missing", async () => {
     const bySlug = await getProductDetail("gk-mousepad");
     expect(bySlug?.variants[0].options).toEqual([
-      { value: "L", stock: 2, price: null, sku: "PAD-L" },
-      { value: "XL", stock: 1, price: null, sku: "PAD-XL" },
+      { value: "L", stock: 2, price: null, effectivePrice: null, sku: "PAD-L" },
+      { value: "XL", stock: 1, price: null, effectivePrice: null, sku: "PAD-XL" },
     ]);
     expect((await getProductDetail(bySlug!.id))?.title).toBe("GamersKit Mousepad");
     expect(await getProductDetail("no-such-product")).toBeNull();

@@ -7,6 +7,9 @@ import type {
   AdminUserSummary,
   AuthUser,
   Coupon,
+  CourierPayout,
+  CourierPayoutParcel,
+  CustomerCheck,
   NotificationItem,
   Order,
   OrderEditPayload,
@@ -15,6 +18,8 @@ import type {
   Product,
   ProductActiveFilter,
   ProductListSort,
+  PublicOrder,
+  UnpaidParcels,
   UserRole,
 } from "@/types/shared";
 
@@ -80,6 +85,8 @@ export interface CategoryItem {
   order: number;
   active: boolean;
   productCount: number;
+  /** Admin-only: ids of the products offered with everything in here. */
+  addOns?: string[];
   createdAt: string;
   updatedAt: string;
   subcategories?: CategoryItem[];
@@ -202,6 +209,13 @@ type ProductListParams = {
   limit?: number;
 };
 
+/** What the shop page may ask for on top; the API ignores any other sort. */
+type ShopProductListParams = ProductListParams & {
+  sort?: "latest" | "price_asc" | "price_desc";
+  onSale?: boolean;
+  freeDelivery?: boolean;
+};
+
 type AdminProductListParams = ProductListParams & {
   stock?: "low" | "out";
   sort?: ProductListSort;
@@ -273,6 +287,15 @@ async function request<T>(
   return res.json() as Promise<T>;
 }
 
+/** The reason the server gave for refusing, in words a shopper can read. */
+export function apiErrorMessage(err: unknown): string {
+  const { status, body } = err as { status?: number; body?: { error?: unknown } | null };
+  if (typeof body?.error === "string") return body.error;
+  return status
+    ? "Something went wrong on our side. Please try again."
+    : "We couldn’t reach the shop. Check your connection and try again.";
+}
+
 /** A 100MB video on a slow uplink needs far longer than the 12s default. */
 const UPLOAD_TIMEOUT_MS = 10 * 60_000;
 
@@ -287,7 +310,7 @@ const qs = (params: Record<string, unknown>) => {
 
 export const api = {
   // === Public ===
-  listProducts: (params: ProductListParams = {}) =>
+  listProducts: (params: ShopProductListParams = {}) =>
     request<{ items: Product[]; total: number; page: number; limit: number; totalPages: number; hasMore: boolean }>(`/api/products${qs(params)}`, {
       cache: "no-store",
     }),
@@ -296,6 +319,11 @@ export const api = {
       `/api/products${qs(params)}`,
       { cache: "no-store" },
     ),
+  /** What to offer with these products; never one of the products themselves. */
+  listAddOns: (productIds: string[]) =>
+    request<{ items: Product[] }>(`/api/products/add-ons${qs({ ids: productIds.join(",") })}`, {
+      cache: "no-store",
+    }),
   getProduct: (slug: string) =>
     request<{ item: Product }>(`/api/products/${slug}`, {
       cache: "no-store",
@@ -326,22 +354,18 @@ export const api = {
       token,
     }),
   getOrder: (orderNumber: string) =>
-    request<{ order: Order }>(`/api/orders/by-number/${orderNumber}`, {
-      cache: "no-store",
-    }),
-  getOrdersByPhone: (phone: string) =>
-    request<{ orders: Order[] }>(`/api/orders/by-phone/${phone}`, {
+    request<{ order: PublicOrder }>(`/api/orders/by-number/${orderNumber}`, {
       cache: "no-store",
     }),
   /** Public tracking lookup: phone number, order number or courier code. */
   trackOrders: (q: string) =>
-    request<{ orders: Order[] }>(`/api/orders/track${qs({ q })}`, {
+    request<{ orders: PublicOrder[] }>(`/api/orders/track${qs({ q })}`, {
       cache: "no-store",
     }),
   /** Pulls the live courier status for one order the customer just looked up. */
   refreshCourierStatus: (payload: { q: string; orderNumber: string }) =>
     request<{
-      order: Order | null;
+      order: PublicOrder | null;
       refreshed: boolean;
       reason?: "not_dispatched" | "recent" | "unavailable";
     }>(`/api/orders/track/courier-refresh`, {
@@ -381,9 +405,25 @@ export const api = {
     return request<{ user: AuthUser }>(`/api/auth/me`, { cache: "no-store" });
   },
   logout: () => request<void>(`/api/auth/logout`, { method: "POST" }),
+  /** Your own name, phone and email. A new email needs `currentPassword`. */
+  updateProfile: (body: {
+    name?: string;
+    phone?: string;
+    email?: string;
+    currentPassword?: string;
+  }) =>
+    request<{ token: string; user: AuthUser }>(`/api/auth/me`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  changePassword: (body: { currentPassword?: string; newPassword: string }) =>
+    request<{ user: AuthUser }>(`/api/auth/me/password`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   myOrders: (token?: string | null) => {
     void token;
-    return request<{ items: Order[] }>(`/api/auth/orders`, { cache: "no-store" });
+    return request<{ items: PublicOrder[] }>(`/api/auth/orders`, { cache: "no-store" });
   },
 
   // === Admin ===
@@ -397,6 +437,8 @@ export const api = {
       productId?: string;
       /** Segment by whether the order's catalogue lines are on the shelf. */
       readyStock?: OrderStockFilter;
+      /** "1" keeps only parcels the courier brought back, still unsettled. */
+      courierProblem?: "1";
       sort?: OrderListSort;
       q?: string;
       page?: number;
@@ -409,6 +451,8 @@ export const api = {
       total: number;
       /** Orders per status under every filter except status, plus an "all" sum. */
       statusCounts: Record<string, number>;
+      /** Brought-back parcels still unsettled, whatever the filters. */
+      courierProblems?: number;
       page: number;
       limit: number;
       totalPages: number;
@@ -435,10 +479,54 @@ export const api = {
   sendOrderToSteadfast: (orderId: string, token: string) =>
     request<{ item: unknown; order: Order }>(
       `/api/admin/steadfast/orders/${orderId}/create`,
-      {
-        method: "POST",
-        token,
-      },
+      // Outlasts the server's own wait for Steadfast, so a slow answer is not
+      // reported as a failure while the parcel is being created.
+      { method: "POST", token, timeoutMs: 60_000 },
+    ),
+  getCustomerCheck: (orderId: string, token: string) =>
+    request<CustomerCheck>(`/api/admin/steadfast/orders/${orderId}/customer-check`, { token }),
+  /** Looks the phone number up at Steadfast and saves the result on the order. */
+  checkCustomer: (orderId: string, token: string) =>
+    request<CustomerCheck>(`/api/admin/steadfast/orders/${orderId}/customer-check`, {
+      method: "POST",
+      token,
+      timeoutMs: 30_000,
+    }),
+  requestParcelReturn: (orderId: string, reason: string, token: string) =>
+    request<{ order: Order }>(`/api/admin/steadfast/orders/${orderId}/return`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+      token,
+      timeoutMs: 30_000,
+    }),
+  refreshParcelReturn: (orderId: string, token: string) =>
+    request<{ order: Order }>(`/api/admin/steadfast/orders/${orderId}/return/refresh`, {
+      method: "POST",
+      token,
+      timeoutMs: 30_000,
+    }),
+  listPayouts: (page: number, token: string) =>
+    request<{ items: CourierPayout[]; hasMore: boolean }>(
+      `/api/admin/steadfast/payouts?page=${page}`,
+      { token, timeoutMs: 30_000 },
+    ),
+  listUnpaidParcels: (token: string) =>
+    request<UnpaidParcels>(`/api/admin/steadfast/payouts/unpaid`, { token }),
+  /** Matches a few unchecked payouts; call again while any remain. */
+  checkNewPayouts: (token: string) =>
+    request<{ checked: number; remaining: number }>(
+      `/api/admin/steadfast/payouts/check-new`,
+      { method: "POST", token, timeoutMs: 5 * 60_000 },
+    ),
+  checkPayout: (id: string, status: string | undefined, token: string) =>
+    request<{ parcels: CourierPayoutParcel[]; problems: number }>(
+      `/api/admin/steadfast/payouts/${encodeURIComponent(id)}/check`,
+      { method: "POST", body: JSON.stringify({ status }), token, timeoutMs: 30_000 },
+    ),
+  getSteadfastWebhook: (token: string) =>
+    request<{ token: string; lastMessageAt: string | null }>(
+      `/api/admin/steadfast/webhook`,
+      { token },
     ),
   /**
    * Sync one order's courier status and persist it. The returned `order` is the
@@ -487,6 +575,7 @@ export const api = {
       lowStockCount: number;
       newCustomers: number;
       grossRevenue: number;
+      discounts: number;
       grossCost: number;
       grossProfit: number;
       damagedQuantity: number;
@@ -519,6 +608,7 @@ export const api = {
       orderCount: number;
       repeatBuyers: number;
       grossRevenue: number;
+      discounts: number;
       grossCost: number;
       grossProfit: number;
       grossMargin: number;
@@ -577,6 +667,11 @@ export const api = {
       `/api/products/admin/all${qs(params)}`,
       { token, cache: "no-store" },
     ),
+  getProductAdmin: (id: string, token: string) =>
+    request<{ item: Product }>(`/api/products/admin/item/${id}`, {
+      token,
+      cache: "no-store",
+    }),
   inventorySummary: (token: string) =>
     request<{ total: number; low: number; out: number; stockValue: number }>(
       `/api/admin/inventory-summary`,

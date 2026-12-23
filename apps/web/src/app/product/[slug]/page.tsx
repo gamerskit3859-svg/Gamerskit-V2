@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 import { api } from "@/lib/api";
-import { absoluteUrl, createMetadata, truncateDescription } from "@/lib/seo";
+import { getEffectivePrice } from "@/lib/pricing";
+import {
+  absoluteUrl,
+  createMetadata,
+  SITE_NAME,
+  truncateDescription,
+} from "@/lib/seo";
 import { ProductPageClient } from "./ProductPageClient";
 
 export const dynamic = "force-dynamic";
@@ -47,18 +53,20 @@ export default async function ProductPage({ params }: ProductPageProps) {
       "@type": "Product",
       name: item.title,
       image: item.images.map((image) => absoluteUrl(image)),
-      description: truncateDescription(item.description),
+      // The whole text: Meta fills its catalog from this, not only previews.
+      description: item.description?.replace(/\s+/g, " ").trim() || item.title,
       sku: item._id,
       brand: {
         "@type": "Brand",
-        name: "GK Shop",
+        name: SITE_NAME,
       },
       category: item.category,
       offers: {
         "@type": "Offer",
-        url: absoluteUrl(`/product/${item.slug}`),
+        url: absoluteUrl(`/product/${encodeURIComponent(item.slug)}`),
         priceCurrency: "BDT",
-        price: item.price,
+        // Facebook and Google read this, so it must be what the shopper pays.
+        price: getEffectivePrice(item),
         availability: "https://schema.org/InStock",
         itemCondition: "https://schema.org/NewCondition",
       },
@@ -73,7 +81,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
         <script
           id={`product-jsonld-${slug}`}
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+          dangerouslySetInnerHTML={{
+            // A "</script>" in a description must not end the tag early.
+            __html: JSON.stringify(productJsonLd).replace(/</g, "\\u003c"),
+          }}
         />
       )}
       <ProductPageClient />

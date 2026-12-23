@@ -12,6 +12,8 @@ const CategorySchema = new Schema(
     active: { type: Boolean, default: true, index: true },
     featured: { type: Boolean, default: false, index: true },
     productCount: { type: Number, default: 0 },
+    // Offered with every product here that has no add-ons of its own.
+    addOns: { type: [{ type: Schema.Types.ObjectId, ref: "Product" }], default: [] },
   },
   { timestamps: true },
 );
@@ -35,6 +37,7 @@ export interface CategoryDocument {
   order: number;
   active: boolean;
   productCount: number;
+  addOns?: string[];
   createdAt: string;
   updatedAt: string;
 }

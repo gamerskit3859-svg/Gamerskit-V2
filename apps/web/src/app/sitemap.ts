@@ -25,6 +25,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly",
       priority: 0.35,
     },
+    {
+      url: absoluteUrl("/returns"),
+      lastModified: now,
+      changeFrequency: "yearly",
+      priority: 0.3,
+    },
   ];
 
   const [products, categories] = await Promise.all([
@@ -49,7 +55,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const categoryRoutes: MetadataRoute.Sitemap = categories
     .filter((category) => category.active !== false && category.slug)
     .map((category) => ({
-      url: absoluteUrl(`/shop/${encodeURIComponent(category.slug)}`),
+      url: absoluteUrl(`/shop?category=${encodeURIComponent(category.slug)}`),
       lastModified: category.updatedAt ? new Date(category.updatedAt) : now,
       changeFrequency: "daily",
       priority: category.featured ? 0.75 : 0.65,

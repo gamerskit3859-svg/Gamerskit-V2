@@ -10,7 +10,7 @@ type Size = "sm" | "md" | "lg";
 const base =
   "inline-flex items-center justify-center gap-2 rounded-lg md:rounded-full font-semibold tracking-tight whitespace-nowrap " +
   "transition-all duration-200 ease-out select-none " +
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-2 " +
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-black focus-visible:ring-offset-2 focus-visible:ring-offset-background " +
   "active:scale-[0.98] " +
   "disabled:opacity-40 disabled:pointer-events-none disabled:transform-none";
 

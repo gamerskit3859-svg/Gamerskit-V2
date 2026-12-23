@@ -99,7 +99,7 @@ export type OrderListSort = (typeof ORDER_SORT_OPTIONS)[number]["value"];
  * flag, not what the order has been set to.
  */
 export const ORDER_STOCK_OPTIONS = [
-  { value: "all", label: "Ready & waiting" },
+  { value: "all", label: "Any stock" },
   { value: "ready", label: "Ready stock only" },
   { value: "not_ready", label: "Has a not-ready item" },
 ] as const;
@@ -176,6 +176,8 @@ export interface ProductVariantOption {
   stock: number;
   sku?: string;
   price?: number;
+  /** Optional swatch photo, normally one of the product's own images. */
+  image?: string;
 }
 
 export interface Product {
@@ -201,6 +203,8 @@ export interface Product {
   readyStock?: boolean;
   images: string[];
   variants?: ProductVariant[];
+  /** Admin-only: ids of the products offered alongside this one. */
+  addOns?: string[];
   /**
    * Storefront visibility. Absent on products created before the flag existed,
    * which counts as active — read it as `isActive !== false`, never as `true`.
@@ -277,6 +281,60 @@ export interface OrderEditPayload {
   notes?: string;
 }
 
+export interface CourierScore {
+  phone?: string;
+  /** Share of parcels delivered, 0 to 100. Absent for a brand-new number. */
+  deliveryRatio?: number;
+  /** Text, because Steadfast may send a range such as "10-50". */
+  parcels?: string;
+  delivered?: string;
+  cancelled?: string;
+  /** Complaints from other sellers. */
+  reports?: number;
+  level?: string;
+  checkedAt?: string;
+}
+
+export interface CustomerCheck {
+  /** This customer's other orders with the shop. */
+  history: { orders: number; delivered: number; failed: number };
+  score: CourierScore | null;
+}
+
+export interface CourierPayout {
+  id: string;
+  amount?: number;
+  status?: string;
+  paidAt?: string;
+  checked: boolean;
+  parcels?: number;
+  problems?: number;
+}
+
+export interface CourierPayoutParcel {
+  consignmentId?: string;
+  invoice?: string;
+  status?: string;
+  cod?: number;
+  charge?: number;
+  orderId?: string;
+  orderNumber?: string;
+  customerName?: string;
+  asked?: number;
+  problem?: "no_order" | "short";
+}
+
+export interface UnpaidParcels {
+  items: Array<{
+    _id: string;
+    orderNumber: string;
+    customerName?: string;
+    amount: number;
+    deliveredAt: string;
+  }>;
+  total: number;
+}
+
 export interface Order {
   _id: string;
   orderNumber: string;
@@ -325,7 +383,26 @@ export interface Order {
     error?: string;
     createdAt?: string;
     updatedAt?: string;
+    /** The cash amount the parcel was sent with. */
+    codAmount?: number;
+    /** What Steadfast reports: cash on the parcel now, and its own fee. */
+    collectedAmount?: number;
+    deliveryCharge?: number;
+    /** Steadfast's running commentary, oldest first. */
+    events?: Array<{ at: string; message?: string; status?: string }>;
+    returnRequest?: {
+      id?: string;
+      status?: string;
+      reason?: string;
+      createdAt?: string;
+    };
+    /** The Steadfast payout this parcel's money arrived in. */
+    payoutId?: string;
+    payoutAt?: string;
+    payoutAmount?: number;
   } | null;
+  /** Steadfast's delivery record for this phone number, once looked up. */
+  courierScore?: CourierScore;
   fbEventId?: string;
   /** Coupon the customer checked out with, when one was used. */
   couponCode?: string;
@@ -336,6 +413,34 @@ export interface Order {
   createdAt: string;
   updatedAt: string;
 }
+
+/**
+ * An order as customers see it: no phone, address, notes or payment details,
+ * and a masked name. The API builds it in lib/public-order.ts.
+ */
+export type PublicOrder = Pick<
+  Order,
+  | "_id"
+  | "orderNumber"
+  | "subtotal"
+  | "shippingFee"
+  | "discount"
+  | "total"
+  | "dueAmount"
+  | "status"
+  | "createdAt"
+  | "updatedAt"
+> & {
+  customer: { name: string; district?: string };
+  items: Pick<
+    OrderLineItem,
+    "title" | "image" | "unitPrice" | "quantity" | "selectedVariants" | "custom"
+  >[];
+  courier?: Pick<
+    NonNullable<Order["courier"]>,
+    "provider" | "invoice" | "consignmentId" | "trackingCode" | "status" | "updatedAt"
+  >;
+};
 
 export interface DateRange {
   from?: string;
@@ -395,6 +500,8 @@ export interface AuthUser {
   role: UserRole;
   name?: string;
   phone?: string;
+  /** False for an account made through Google or Facebook with no password yet. */
+  hasPassword?: boolean;
 }
 
 export interface AdminUserSummary {

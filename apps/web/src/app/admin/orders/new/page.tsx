@@ -509,7 +509,7 @@ export default function CustomOrderPage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-3 py-10 sm:pt-24"
+            className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-scrim/40 p-3 py-10 sm:pt-24"
             onClick={() => setShowSearch(false)}
           >
             <motion.div

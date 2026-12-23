@@ -442,7 +442,7 @@ export default function AdminPortfolioCms() {
             </FieldLabel>
 
             {(heroMediaPreview || hero.media) && (
-              <div className="overflow-hidden rounded-lg border border-line bg-black">
+              <div className="overflow-hidden rounded-lg border border-line bg-scrim">
                 {(heroMediaFile ? heroMediaTypeFromFile(heroMediaFile) : hero.media?.type) === "image" ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -510,7 +510,7 @@ export default function AdminPortfolioCms() {
               </dt>
               <dd className="mt-2">
                 {hero.media ? (
-                  <div className="max-w-md overflow-hidden rounded-lg border border-line bg-black">
+                  <div className="max-w-md overflow-hidden rounded-lg border border-line bg-scrim">
                     {hero.media.type === "image" ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -612,19 +612,19 @@ export default function AdminPortfolioCms() {
                     controls
                     preload="metadata"
                     src={video.video.url}
-                    className="aspect-video w-full bg-black object-contain"
+                    className="aspect-video w-full bg-scrim object-contain"
                   />
                   <div className="pointer-events-none absolute left-2 top-2 flex items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-scrim/60 px-2 py-0.5 text-[11px] font-medium text-on-color backdrop-blur-sm">
                       <GripVertical size={12} />#{index + 1}
                     </span>
                     {index === 0 && (
-                      <span className="rounded-full bg-emerald-500/90 px-2 py-0.5 text-[11px] font-medium text-white">
+                      <span className="rounded-full bg-emerald-500/90 px-2 py-0.5 text-[11px] font-medium text-on-color">
                         Shows first
                       </span>
                     )}
                     {index === videos.length - 1 && videos.length > 1 && (
-                      <span className="rounded-full bg-neutral-700/80 px-2 py-0.5 text-[11px] font-medium text-white">
+                      <span className="rounded-full bg-scrim/70 px-2 py-0.5 text-[11px] font-medium text-on-color">
                         Shows last
                       </span>
                     )}
@@ -687,7 +687,7 @@ export default function AdminPortfolioCms() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/30 p-3 py-6 backdrop-blur-sm sm:p-4"
+            className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-scrim/30 p-3 py-6 backdrop-blur-sm sm:p-4"
             onClick={closeVideoModal}>
             <motion.div
               initial={{ y: 20, opacity: 0 }}

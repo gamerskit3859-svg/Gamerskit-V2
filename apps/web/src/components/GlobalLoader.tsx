@@ -14,7 +14,7 @@ export function GlobalLoader() {
         width={84}
         height={84}
         priority
-        className="h-12 object-contain sm:h-20 sm:w-20"
+        className="h-12 object-contain dark:invert sm:h-20 sm:w-20"
         sizes="80px"
       />
       <span className="sr-only">Loading...</span>

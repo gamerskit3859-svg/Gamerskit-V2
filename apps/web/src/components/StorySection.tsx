@@ -12,7 +12,7 @@ export function StorySection() {
           The story
         </span>
 
-        <h2 className="mt-4 mx-auto max-w-4xl text-2xl sm:text-3xl md:text-5xl lg:text-6xl font-bold leading-[1.2] md:leading-[1.15] tracking-tight">
+        <h2 className="heading mt-4 mx-auto max-w-4xl text-2xl sm:text-3xl md:text-5xl lg:text-6xl leading-[1.2] md:leading-[1.15]">
           Two things we take seriously, RC cars and the gadget in your pocket.
         </h2>
 

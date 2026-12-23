@@ -72,6 +72,30 @@ const CustomerSchema = new Schema(
   { _id: false },
 );
 
+// Steadfast's own running commentary on a parcel ("Arrived at Mirpur hub").
+const CourierEventSchema = new Schema(
+  {
+    at: { type: Date, required: true },
+    message: { type: String, default: "" },
+    status: { type: String },
+  },
+  { _id: false },
+);
+
+// Asking Steadfast to bring a parcel back.
+const ReturnRequestSchema = new Schema(
+  {
+    id: { type: String },
+    // "sending" while our request is on its way, then Steadfast's own status:
+    // pending, approved, processing, completed or cancelled.
+    status: { type: String },
+    reason: { type: String },
+    createdAt: { type: Date },
+    updatedAt: { type: Date },
+  },
+  { _id: false },
+);
+
 const CourierSchema = new Schema(
   {
     provider: { type: String },
@@ -82,6 +106,34 @@ const CourierSchema = new Schema(
     response: { type: Schema.Types.Mixed },
     createdAt: { type: Date },
     updatedAt: { type: Date },
+    // The cash amount the parcel was sent with.
+    codAmount: { type: Number },
+    // What Steadfast reports: cash on the parcel now, and its own fee.
+    collectedAmount: { type: Number },
+    deliveryCharge: { type: Number },
+    // Steadfast's time of the newest status it pushed to us.
+    statusEventAt: { type: Date },
+    events: { type: [CourierEventSchema], default: undefined },
+    returnRequest: { type: ReturnRequestSchema },
+    // The Steadfast payout this parcel's money arrived in.
+    payoutId: { type: String },
+    payoutAt: { type: Date },
+    payoutAmount: { type: Number },
+  },
+  { _id: false },
+);
+
+// Steadfast's delivery record for the customer's phone number, as last looked up.
+const CourierScoreSchema = new Schema(
+  {
+    phone: { type: String },
+    deliveryRatio: { type: Number },
+    parcels: { type: String },
+    delivered: { type: String },
+    cancelled: { type: String },
+    reports: { type: Number },
+    level: { type: String },
+    checkedAt: { type: Date },
   },
   { _id: false },
 );
@@ -165,6 +217,10 @@ const OrderSchema = new Schema(
     },
     notes: { type: String },
     courier: { type: CourierSchema },
+    // Held for the moment it takes to create the parcel, so two people sending
+    // the same order cannot create two.
+    courierSendingAt: { type: Date },
+    courierScore: { type: CourierScoreSchema },
     fbEventId: { type: String },
     couponCode: { type: String },
     editHistory: { type: [EditEntrySchema], default: [] },
@@ -188,6 +244,8 @@ OrderSchema.index({ "customer.name": 1 });
 OrderSchema.index({ "items.productId": 1, createdAt: -1 });
 // Backs sorting the admin order list by order value.
 OrderSchema.index({ total: -1, createdAt: -1 });
+// Backs "parcels that need you" on the admin order list.
+OrderSchema.index({ "courier.status": 1, status: 1 });
 
 export const OrderModel =
   mongoose.models.Order ?? mongoose.model("Order", OrderSchema);

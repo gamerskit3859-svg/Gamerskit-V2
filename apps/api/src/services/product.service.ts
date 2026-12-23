@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import { ProductModel } from "../models/Product.js";
-import { getEffectivePrice } from "../lib/pricing.js";
+import { getEffectivePrice, getOptionEffectivePrice } from "../lib/pricing.js";
 import { hasVariants, variantStock, type VariantGroup } from "../lib/variants.js";
 
 /**
@@ -137,7 +137,17 @@ export type ProductDetail = ProductSummary & {
   imageCount: number;
   variants: Array<{
     name: string;
-    options: Array<{ value: string; stock: number; price: number | null; sku: string | null }>;
+    /**
+     * `price` is the option's own regular price; `effectivePrice` what a
+     * customer pays for it once the product's discount is applied.
+     */
+    options: Array<{
+      value: string;
+      stock: number;
+      price: number | null;
+      effectivePrice: number | null;
+      sku: string | null;
+    }>;
   }>;
   createdAt: string | null;
   updatedAt: string | null;
@@ -168,6 +178,10 @@ export async function getProductDetail(idOrSlug: string): Promise<ProductDetail 
         value: option.value ?? "",
         stock: Number(option.stock) || 0,
         price: option.price ?? null,
+        effectivePrice:
+          typeof option.price === "number"
+            ? getOptionEffectivePrice(product, option.price)
+            : null,
         sku: option.sku ?? null,
       })),
     })),
