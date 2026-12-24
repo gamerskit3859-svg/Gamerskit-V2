@@ -167,7 +167,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
     rateLimit({
       windowMs: 15 * 60_000,
       max: 60,
-      skip: (req: Request) => req.method === "OPTIONS",
+      // Every page asks who is signed in. Only trying to sign in is limited, or
+      // a busy day in the dashboard would end with being signed out.
+      skip: (req: Request) => req.method === "OPTIONS" || req.method === "GET",
       standardHeaders: true,
       legacyHeaders: false,
     }),

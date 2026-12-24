@@ -158,6 +158,13 @@ describe("who gets into the dashboard", () => {
     expect(await UserModel.countDocuments()).toBe(0);
   });
 
+  it("limits sign-in attempts but not looking at pages", async () => {
+    const limitLeft = async (method: string, path: string) =>
+      (await realFetch(`${base}/api/auth${path}`, { method })).headers.get("ratelimit-limit");
+    expect(await limitLeft("POST", "/login")).toBe("60");
+    expect(await limitLeft("GET", "/me")).toBe("1000");
+  });
+
   it("survives a cookie it cannot read", async () => {
     const { status } = await call("GET", "/products", undefined, {
       headers: { cookie: "x=%; y=100%" },

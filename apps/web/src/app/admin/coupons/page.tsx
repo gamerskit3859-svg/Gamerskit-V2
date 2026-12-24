@@ -151,7 +151,7 @@ export default function CouponsPage() {
     >
       <AdminPageHeader
         title="Coupons"
-        description={`${items.length} coupons · edit, toggle active, or delete.`}
+        description={`${items.length} coupon${items.length === 1 ? "" : "s"} · edit, toggle active, or delete.`}
         actions={<Button onClick={startCreate}>+ New coupon</Button>}
       />
 
