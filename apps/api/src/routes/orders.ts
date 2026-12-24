@@ -1,14 +1,31 @@
 import { Router } from "express";
 import mongoose from "mongoose";
 import { z } from "zod";
-import { ORDER_STATUSES, OrderModel } from "../models/Order.js";
+import {
+  NON_REVENUE_ORDER_STATUSES,
+  ORDER_STATUSES,
+  OrderModel,
+  type OrderStatus,
+} from "../models/Order.js";
 import { ProductModel } from "../models/Product.js";
 import { CouponModel } from "../models/Coupon.js";
 import { getEffectivePrice, getOptionEffectivePrice } from "../lib/pricing.js";
 import { getOrderDeliveryCharge } from "../lib/delivery.js";
-import { adminRequired, authPayloadFromRequest } from "../lib/auth.js";
-import { firstIp, hashUserData, newEventId, sendCapiEvent } from "../lib/fb.js";
+import { adminRequired, authPayloadFromRequest, userWithRole } from "../lib/auth.js";
+import { withUnitCosts } from "../lib/costs.js";
+import { applyCoupon } from "../lib/coupons.js";
+import { escapeRegex } from "../lib/escape-regex.js";
+import { firstIp, newEventId } from "../lib/fb.js";
+import { sendShopEvent } from "../lib/shop-events.js";
 import { setPrivateNoStore } from "../lib/http.js";
+import {
+  moveStock,
+  orderStockLines,
+  selectionKey,
+  settleOrderItems,
+  toSelection,
+  type ItemsBack,
+} from "../lib/stock.js";
 import { PUBLIC_ORDER_FIELDS, toPublicOrder } from "../lib/public-order.js";
 import {
   COURIER_PROBLEM_FILTER,
@@ -40,7 +57,7 @@ const lineSchema = z.object({
   title: z.string(),
   image: z.string().optional(),
   unitPrice: z.number().min(0),
-  quantity: z.number().int().min(1),
+  quantity: z.number().int().min(1).max(10_000),
   selectedVariants: z.record(z.string(), z.string()).optional(),
   variantSku: z.string().optional(),
   variantPrice: z.number().min(0).optional(),
@@ -95,6 +112,8 @@ const orderSchema = z.object({
   eventId: z.string().optional(),
   fbp: z.string().optional(),
   fbc: z.string().optional(),
+  ttp: z.string().optional(),
+  ttclid: z.string().optional(),
   clientUserAgent: z.string().optional(),
   clientIp: z.string().optional(),
 });
@@ -105,115 +124,6 @@ type StockCountableLine = {
   quantity?: unknown;
   selectedVariants?: unknown;
 };
-
-type StockTallyEntry = {
-  productId: string;
-  selectedVariants: Record<string, string>;
-  delta: number;
-};
-
-// selectedVariants is a Mongoose Map on hydrated docs and a plain object on
-// lean reads / request bodies. Normalize both to a plain object.
-function toPlainVariants(value: unknown): Record<string, string> {
-  if (!value) return {};
-  if (value instanceof Map) {
-    return Object.fromEntries(
-      Array.from(value.entries()).map(([key, val]) => [String(key), String(val)]),
-    );
-  }
-  if (typeof value === "object") {
-    return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>).map(([key, val]) => [
-        key,
-        String(val),
-      ]),
-    );
-  }
-  return {};
-}
-
-function variantSignature(variants: Record<string, string>): string {
-  return JSON.stringify(
-    Object.entries(variants).sort(([a], [b]) => a.localeCompare(b)),
-  );
-}
-
-/**
- * Net stock movement between two versions of an order's items. The returned
- * `delta` is what should be ADDED BACK to stock: positive when the edit removed
- * units from the order, negative when it added more. Custom lines and lines
- * without a resolvable product are ignored — they never moved stock.
- */
-function tallyStockDelta(
-  previousItems: StockCountableLine[],
-  nextItems: StockCountableLine[],
-): StockTallyEntry[] {
-  const tally = new Map<string, StockTallyEntry>();
-  const accumulate = (items: StockCountableLine[], sign: 1 | -1) => {
-    for (const line of items) {
-      const productId = line.productId ? String(line.productId) : "";
-      if (line.custom === true || !productId || !mongoose.isValidObjectId(productId)) {
-        continue;
-      }
-      const selectedVariants = toPlainVariants(line.selectedVariants);
-      const key = `${productId}|${variantSignature(selectedVariants)}`;
-      const entry = tally.get(key) ?? { productId, selectedVariants, delta: 0 };
-      entry.delta += sign * Number(line.quantity ?? 0);
-      tally.set(key, entry);
-    }
-  };
-  accumulate(previousItems, 1);
-  accumulate(nextItems, -1);
-  return [...tally.values()].filter((entry) => entry.delta !== 0);
-}
-
-/**
- * Apply a stock tally. This mirrors the decrement logic in POST / exactly —
- * including the `Math.max(1, matchedOptions)` multiplier on the product-level
- * counter — so an edit reverses the original movement instead of drifting.
- */
-async function applyStockDelta(entries: StockTallyEntry[]): Promise<void> {
-  if (entries.length === 0) return;
-  const products = await ProductModel.find({
-    _id: { $in: [...new Set(entries.map((entry) => entry.productId))] },
-  })
-    .select("variants")
-    .lean();
-  const productById = new Map(products.map((p) => [String(p._id), p]));
-  const incByProduct = new Map<string, Record<string, number>>();
-
-  for (const entry of entries) {
-    const product = productById.get(entry.productId);
-    if (!product) continue; // product deleted since the order was placed
-    const inc = incByProduct.get(entry.productId) ?? {};
-
-    if (Array.isArray(product.variants) && product.variants.length > 0) {
-      let matchedOptions = 0;
-      (product.variants as OrderVariantGroup[]).forEach((group, groupIndex) => {
-        const selectedValue = entry.selectedVariants[String(group.name ?? "")];
-        const optionIndex = (group.options ?? []).findIndex(
-          (option: OrderVariantOption) => String(option.value) === selectedValue,
-        );
-        if (optionIndex >= 0) {
-          const path = `variants.${groupIndex}.options.${optionIndex}.stock`;
-          inc[path] = (inc[path] ?? 0) + entry.delta;
-          matchedOptions += 1;
-        }
-      });
-      inc.stock = (inc.stock ?? 0) + entry.delta * Math.max(1, matchedOptions);
-    } else {
-      inc.stock = (inc.stock ?? 0) + entry.delta;
-    }
-
-    incByProduct.set(entry.productId, inc);
-  }
-
-  await Promise.all(
-    [...incByProduct.entries()].map(([productId, inc]) =>
-      ProductModel.updateOne({ _id: productId }, { $inc: inc }).catch(() => null),
-    ),
-  );
-}
 
 type DiffableOrder = {
   customer?: Record<string, unknown>;
@@ -231,7 +141,7 @@ function lineIdentity(line: Record<string, unknown>): string {
   if (line.custom === true || !line.productId) {
     return `custom:${String(line.title ?? "")}`;
   }
-  return `${String(line.productId)}|${variantSignature(toPlainVariants(line.selectedVariants))}`;
+  return `${String(line.productId)}|${selectionKey(toSelection(line.selectedVariants))}`;
 }
 
 /**
@@ -319,34 +229,8 @@ function genOrderNumber(): string {
   return `GK-${ymd}-${rand}`;
 }
 
-async function validateCouponDiscount(code: string, subtotal: number) {
-  const normalizedCode = code.trim().toUpperCase();
-  if (!normalizedCode) return null;
-
-  const coupon = await CouponModel.findOne({ code: normalizedCode, active: true }).lean();
-  if (!coupon) throw new Error("Coupon not found or inactive.");
-
-  const now = Date.now();
-  if (coupon.startsAt && new Date(coupon.startsAt).getTime() > now) {
-    throw new Error("Coupon is not active yet.");
-  }
-  if (coupon.endsAt && new Date(coupon.endsAt).getTime() < now) {
-    throw new Error("Coupon has expired.");
-  }
-  if (coupon.maxRedemptions && coupon.redeemed >= coupon.maxRedemptions) {
-    throw new Error("Coupon redemption limit reached.");
-  }
-  if (coupon.minOrder && subtotal < coupon.minOrder) {
-    throw new Error(`Minimum order amount for this coupon is ${coupon.minOrder}.`);
-  }
-
-  const discount =
-    coupon.type === "percent"
-      ? Math.round((subtotal * coupon.value) / 100)
-      : Math.min(coupon.value, subtotal);
-
-  return { code: coupon.code, discount };
-}
+/** What a shopper can pay with; "card" and "manual" are for orders staff type in. */
+const SHOPPER_PAYMENTS = ["cod", "bkash", "nagad"];
 
 router.post("/", async (req, res) => {
   const parsed = orderSchema.safeParse(req.body);
@@ -365,19 +249,19 @@ router.post("/", async (req, res) => {
       ? new mongoose.Types.ObjectId(jwtPayload.sub)
       : undefined;
 
-  if (
-    data.source === "manual" &&
-    jwtPayload?.role !== "admin" &&
-    jwtPayload?.role !== "staff"
-  ) {
+  const isManual = data.source === "manual";
+  if (isManual && !(await userWithRole(req, ["admin", "staff"]))) {
     res.status(403).json({ error: "manual orders require admin access" });
     return;
   }
+  if (!isManual && !SHOPPER_PAYMENTS.includes(data.paymentMethod)) {
+    res.status(400).json({ error: "Choose cash on delivery, bKash or Nagad." });
+    return;
+  }
 
-  // Server-side re-pricing: never trust the unitPrice that the client sent for
-  // catalog items. We look each non-custom line up by productId and overwrite
-  // unitPrice (and title/image) from the live DB. Custom admin lines keep
-  // whatever the admin typed.
+  // Never trust a price from the shopper's browser: every line is looked up and
+  // priced from the live product, and a line that is no product is refused.
+  // On an order staff type in, the price they typed stands.
   const productIds = data.items
     .map((l) => l.productId)
     .filter(
@@ -385,7 +269,7 @@ router.post("/", async (req, res) => {
     );
   const products = productIds.length
     ? await ProductModel.find({ _id: { $in: productIds } })
-        .select("title images price compareAtPrice freeDelivery stock variants")
+        .select("title images price compareAtPrice freeDelivery isActive variants")
         .lean()
     : [];
   const productById = new Map(products.map((p) => [String(p._id), p]));
@@ -393,12 +277,13 @@ router.post("/", async (req, res) => {
   let items: typeof data.items;
   try {
     items = data.items.map((line) => {
-      if (line.custom || !line.productId) return line;
-      const p = productById.get(line.productId);
-      if (!p) return line; // product was deleted; honour whatever was on the client
+      const p = line.custom ? undefined : productById.get(line.productId ?? "");
+      if (!isManual && (!p || p.isActive === false)) {
+        throw new Error(`"${line.title}" is no longer available. Take it out of your bag to order.`);
+      }
+      if (!p) return line;
       const selectedVariants = line.selectedVariants ?? {};
-      let unitPrice =
-        typeof p.price === "number" ? getEffectivePrice(p) : line.unitPrice;
+      let unitPrice = getEffectivePrice(p);
       const variantSkus: string[] = [];
 
       if (Array.isArray(p.variants) && p.variants.length > 0) {
@@ -423,6 +308,8 @@ router.post("/", async (req, res) => {
         }
       }
 
+      if (isManual) unitPrice = line.unitPrice;
+
       return {
         ...line,
         title: p.title ?? line.title,
@@ -439,12 +326,12 @@ router.post("/", async (req, res) => {
 
   const subtotal = items.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
   let couponCode: string | undefined;
-  let discount = data.source === "manual" ? data.discount : 0;
+  let discount = isManual ? data.discount : 0;
   if (data.couponCode) {
     try {
-      const couponResult = await validateCouponDiscount(data.couponCode, subtotal);
-      couponCode = couponResult?.code;
-      discount = couponResult?.discount ?? 0;
+      const coupon = await applyCoupon(data.couponCode, subtotal);
+      couponCode = coupon.code;
+      discount = coupon.discount;
     } catch (err) {
       res.status(400).json({ error: (err as Error).message });
       return;
@@ -469,7 +356,11 @@ router.post("/", async (req, res) => {
     ? paymentType === "full"
       ? total
       : Number(data.paidAmount ?? data.advance ?? 0)
-    : Number(data.advance ?? 0);
+    : // Only staff know of an advance on a cash order. Taking a shopper's word
+      // for it would have the courier collect too little.
+      isManual
+      ? Number(data.advance ?? 0)
+      : 0;
   const dueAmount = Math.max(0, total - paidAmount);
   const remaining = dueAmount;
   const eventId = data.eventId ?? newEventId();
@@ -500,7 +391,7 @@ router.post("/", async (req, res) => {
   const order = await OrderModel.create({
     orderNumber,
     customer: data.customer,
-    items,
+    items: await withUnitCosts(items),
     subtotal,
     shippingFee,
     discount,
@@ -523,38 +414,12 @@ router.post("/", async (req, res) => {
     userId,
   });
 
-  const stockUpdates = items
-    .filter((line) => line.productId && !line.custom)
-    .map(async (line) => {
-      const product = productById.get(String(line.productId));
-      if (!product) return null;
-      const selectedVariants = line.selectedVariants ?? {};
-
-      if (Array.isArray(product.variants) && product.variants.length > 0) {
-        const update: Record<string, unknown> = { $inc: {} };
-        let decrementedOptions = 0;
-        (product.variants as OrderVariantGroup[]).forEach((group, groupIndex) => {
-          const selectedValue = selectedVariants[String(group.name ?? "")];
-          const optionIndex = (group.options ?? []).findIndex(
-            (option: OrderVariantOption) => String(option.value) === selectedValue,
-          );
-          if (optionIndex >= 0) {
-            (update.$inc as Record<string, number>)[
-              `variants.${groupIndex}.options.${optionIndex}.stock`
-            ] = -line.quantity;
-            decrementedOptions += 1;
-          }
-        });
-        (update.$inc as Record<string, number>).stock =
-          -line.quantity * Math.max(1, decrementedOptions);
-        return ProductModel.updateOne({ _id: line.productId }, update).catch(() => null);
-      }
-
-      return ProductModel.updateOne(
-        { _id: line.productId },
-        { $inc: { stock: -line.quantity } },
-      ).catch(() => null);
-    });
+  // The order is already placed: a problem here must not lose the sale.
+  const stockUpdate = moveStock(orderStockLines(items, -1), {
+    reason: "order",
+    orderId: order._id,
+    orderNumber,
+  }).catch((err: unknown) => console.error(`Stock not taken for ${orderNumber}:`, err));
 
   const couponUpdate = couponCode
     ? CouponModel.findOneAndUpdate(
@@ -563,64 +428,62 @@ router.post("/", async (req, res) => {
       ).catch(() => null)
     : null;
 
-  await Promise.all([...stockUpdates, couponUpdate].filter(Boolean));
+  await Promise.all([stockUpdate, couponUpdate]);
 
-  // Fire CAPI Purchase event (deduplicated with Pixel via eventId)
+  // Tell the ad accounts. The shopper's browser sends the same eventId.
   const [firstName, ...rest] = data.customer.name.trim().split(/\s+/);
-  const isStorefront = data.source !== "manual";
-  // Meta rejects "website" events without event_source_url. The checkout
-  // POST comes straight from the browser, so Origin is the storefront.
+  const isStorefront = !isManual;
+  // The checkout POST comes straight from the browser, so Origin is the storefront.
   const siteOrigin =
     (typeof req.headers.origin === "string" && req.headers.origin) ||
     "https://gamerskitbd.com";
-  void sendCapiEvent({
-    event_name: "Purchase",
-    event_id: eventId,
-    event_time: Math.floor(Date.now() / 1000),
-    action_source: isStorefront ? "website" : "system_generated",
-    event_source_url: isStorefront ? `${siteOrigin}/checkout` : undefined,
-    user_data: {
-      ...hashUserData({
-        email: data.customer.email || undefined,
-        phone: data.customer.phone,
-        firstName,
-        lastName: rest.join(" ") || undefined,
-        // CAPI's city field accepts either pair; prefer the legacy `city`
-        // when present, fall back to the storefront's `district`.
-        city: data.customer.city ?? data.customer.district,
-        // A stable per-customer id (not the order number, which is new
-        // every time and so never matches anyone).
-        externalId: userId ? String(userId) : data.customer.phone.replace(/\D/g, ""),
-      }),
+  void sendShopEvent({
+    name: "Purchase",
+    id: eventId,
+    fromWebsite: isStorefront,
+    url: isStorefront ? `${siteOrigin}/checkout` : undefined,
+    user: {
+      email: data.customer.email || undefined,
+      phone: data.customer.phone,
+      firstName,
+      lastName: rest.join(" ") || undefined,
+      // Prefer the legacy `city` when present, else the storefront's `district`.
+      city: data.customer.city ?? data.customer.district,
+      // A stable per-customer id (not the order number, which is new
+      // every time and so never matches anyone).
+      externalId: userId ? String(userId) : data.customer.phone.replace(/\D/g, ""),
       fbp: data.fbp,
       fbc: data.fbc,
+      ttp: data.ttp,
+      ttclid: data.ttclid,
       // Storefront orders are POSTed by the shopper's browser, so the request
       // itself carries their IP/UA. Manual orders come from the admin, whose
       // IP must not be attributed to the customer.
-      client_user_agent:
+      userAgent:
         data.clientUserAgent ?? (isStorefront ? req.headers["user-agent"] : undefined),
-      client_ip_address:
+      ip:
         data.clientIp ??
         (isStorefront
           ? firstIp(req.headers["x-forwarded-for"]) ?? firstIp(req.ip)
           : undefined),
     },
-    custom_data: {
-      currency: "BDT",
+    content: {
       value: total,
-      content_type: "product",
-      content_ids: items.map((l) => l.productId ?? `custom-${l.title}`),
-      contents: items.map((l) => ({
+      ids: items.map((l) => l.productId ?? `custom-${l.title}`),
+      items: items.map((l) => ({
         id: l.productId ?? `custom-${l.title}`,
+        name: l.title,
         quantity: l.quantity,
-        item_price: l.unitPrice,
+        price: l.unitPrice,
       })),
-      num_items: items.reduce((s, l) => s + l.quantity, 0),
-      order_id: orderNumber,
+      orderId: orderNumber,
     },
   });
 
-  res.status(201).json({ order, eventId });
+  // This answers the shopper's browser: what the goods cost the shop stays here.
+  const placed = order.toObject({ flattenMaps: true });
+  for (const line of placed.items) delete line.unitCost;
+  res.status(201).json({ order: placed, eventId });
 });
 
 router.get("/by-number/:orderNumber", async (req, res) => {
@@ -823,10 +686,11 @@ router.get("/", adminRequired, async (req, res) => {
   const dateFilter = buildDhakaDateRangeFilter(from, to);
   if (dateFilter) baseFilter.createdAt = dateFilter;
   if (q) {
+    const pattern = { $regex: escapeRegex(q.trim()), $options: "i" };
     baseFilter.$or = [
-      { orderNumber: { $regex: q, $options: "i" } },
-      { "customer.name": { $regex: q, $options: "i" } },
-      { "customer.phone": { $regex: q, $options: "i" } },
+      { orderNumber: pattern },
+      { "customer.name": pattern },
+      { "customer.phone": pattern },
     ];
   }
   const filter =
@@ -890,7 +754,25 @@ const orderPatchSchema = z.object({
     .enum(["unpaid", "partial", "paid", "refunded"])
     .optional(),
   notes: z.string().optional(),
+  // Where the items of a cancelled or returned order went.
+  itemsBack: z.enum(["stock", "damaged"]).optional(),
 });
+
+/**
+ * Where the items are after a status change. A cancelled order that never left
+ * is back on the shelf by itself; a parcel that was sent has to be looked at.
+ */
+function nextItemsBack(
+  order: { status: string; itemsBack?: ItemsBack | null; courier?: unknown },
+  status: string,
+  answer: ItemsBack | undefined,
+): ItemsBack | null {
+  const ended = (value: string) => NON_REVENUE_ORDER_STATUSES.includes(value as OrderStatus);
+  if (!ended(status)) return null;
+  if (answer) return answer;
+  if (ended(order.status)) return order.itemsBack ?? null;
+  return status === "cancelled" && !order.courier ? "stock" : "waiting";
+}
 
 router.patch("/:id", adminRequired, async (req, res) => {
   // Only allow patching a small allowlist of fields. Previously this route
@@ -906,8 +788,8 @@ router.patch("/:id", adminRequired, async (req, res) => {
   // re-saving the same value is not logged as a change — the admin list fires
   // a PATCH on every select, including ones that land back where they were.
   const current = await OrderModel.findById(req.params.id)
-    .select("status")
-    .lean<{ status?: string } | null>();
+    .select("status itemsBack items courier orderNumber")
+    .lean();
   if (!current) {
     res.status(404).json({ error: "not found" });
     return;
@@ -915,17 +797,32 @@ router.patch("/:id", adminRequired, async (req, res) => {
   const nextStatus = parsed.data.status;
   const statusMoved = Boolean(nextStatus && nextStatus !== current.status);
   const changedAt = new Date();
+  const { itemsBack: answer, ...fields } = parsed.data;
+  const itemsBack = nextItemsBack(current, nextStatus ?? current.status, answer);
+  if (answer && itemsBack !== answer) {
+    res.status(400).json({ error: "Only a cancelled or returned order has items coming back." });
+    return;
+  }
+  const itemsMoved = itemsBack !== (current.itemsBack ?? null);
 
   const set: Record<string, unknown> = {
-    ...parsed.data,
+    ...fields,
     ...(statusMoved ? { statusChangedAt: changedAt } : {}),
+    ...(itemsMoved && itemsBack ? { itemsBack } : {}),
   };
-  const updated = await OrderModel.findByIdAndUpdate(
-    req.params.id,
+  const updated = await OrderModel.findOneAndUpdate(
+    {
+      _id: req.params.id,
+      // Two clicks at once must not put the same items back twice.
+      ...(statusMoved || itemsMoved
+        ? { status: current.status, itemsBack: current.itemsBack ?? null }
+        : {}),
+    },
     {
       // Every field here is optional, so a body that sets nothing must not
       // reach Mongo as an empty `$set` — that is a parse error, not a no-op.
       ...(Object.keys(set).length > 0 ? { $set: set } : {}),
+      ...(itemsMoved && !itemsBack ? { $unset: { itemsBack: 1 } } : {}),
       ...(statusMoved
         ? {
             $push: {
@@ -943,8 +840,15 @@ router.patch("/:id", adminRequired, async (req, res) => {
     { new: true },
   ).lean();
   if (!updated) {
-    res.status(404).json({ error: "not found" });
+    res.status(409).json({ error: "This order was just changed. Reload and try again." });
     return;
+  }
+  if (itemsMoved) {
+    await settleOrderItems(current, itemsBack, {
+      reopened: itemsBack === null,
+      status: updated.status,
+      byEmail: req.user?.email,
+    });
   }
   res.json({ order: updated });
 });
@@ -1072,7 +976,7 @@ router.put("/:id", adminRequired, async (req, res) => {
     {
       $set: {
         customer: data.customer,
-        items,
+        items: await withUnitCosts(items, existing.items),
         subtotal,
         shippingFee: data.shippingFee,
         discount: data.discount,
@@ -1104,7 +1008,15 @@ router.put("/:id", adminRequired, async (req, res) => {
     return;
   }
 
-  await applyStockDelta(tallyStockDelta(existing.items ?? [], items));
+  await moveStock(
+    [...orderStockLines(existing.items ?? [], 1), ...orderStockLines(items, -1)],
+    {
+      reason: "order_edit",
+      orderId: existing._id,
+      orderNumber: existing.orderNumber,
+      byEmail: req.user?.email,
+    },
+  );
 
   res.json({ order: updated });
 });

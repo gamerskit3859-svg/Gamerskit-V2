@@ -1,65 +1,25 @@
 import { createHash, randomUUID } from "node:crypto";
-import { env } from "../env.js";
+import { post, type Sender, type ShopEvent } from "./ad-request.js";
 
-export type FbServerEvent = {
-  event_name: string;
-  event_id?: string;
-  event_time?: number;
-  event_source_url?: string;
-  action_source?: "website" | "system_generated" | "physical_store" | "other";
-  user_data?: {
-    em?: string[]; // already hashed or raw email (we hash if raw)
-    ph?: string[];
-    fn?: string[];
-    ln?: string[];
-    ct?: string[];
-    country?: string[];
-    external_id?: string[];
-    client_ip_address?: string;
-    client_user_agent?: string;
-    fbp?: string;
-    fbc?: string;
-  };
-  custom_data?: {
-    currency?: string;
-    value?: number;
-    content_ids?: string[];
-    content_type?: "product" | "product_group";
-    content_name?: string;
-    content_category?: string;
-    contents?: Array<{ id: string; quantity: number; item_price?: number }>;
-    num_items?: number;
-    order_id?: string;
-  };
-};
+/** Meta drops a version about two years after the next one comes out. */
+const GRAPH_VERSION = "v27.0";
 
 const sha256 = (s: string) =>
   createHash("sha256").update(s.trim().toLowerCase()).digest("hex");
 
-export function hashUserData(input: {
-  email?: string;
-  phone?: string;
-  firstName?: string;
-  lastName?: string;
-  city?: string;
-  externalId?: string;
-}) {
-  const out: NonNullable<FbServerEvent["user_data"]> = {};
-  if (input.email) out.em = [sha256(input.email)];
-  if (input.phone) {
-    const phone = normalizePhone(input.phone);
-    if (phone) out.ph = [sha256(phone)];
-  }
-  if (input.firstName) out.fn = [sha256(input.firstName)];
-  if (input.lastName) out.ln = [sha256(input.lastName)];
-  if (input.city) {
-    const city = input.city.toLowerCase().replace(/[^a-z]/g, "");
-    if (city) out.ct = [sha256(city)];
-  }
-  if (input.externalId) out.external_id = [sha256(input.externalId)];
-  // Every customer is in Bangladesh; country is a cheap match-quality boost.
-  out.country = [sha256("bd")];
-  return out;
+function hashUserData(input: ShopEvent["user"]) {
+  const phone = input.phone && normalizePhone(input.phone);
+  const city = input.city?.toLowerCase().replace(/[^a-z]/g, "");
+  return {
+    em: input.email ? [sha256(input.email)] : undefined,
+    ph: phone ? [sha256(phone)] : undefined,
+    fn: input.firstName ? [sha256(input.firstName)] : undefined,
+    ln: input.lastName ? [sha256(input.lastName)] : undefined,
+    ct: city ? [sha256(city)] : undefined,
+    external_id: input.externalId ? [sha256(input.externalId)] : undefined,
+    // Every customer is in Bangladesh; country is a cheap match-quality boost.
+    country: [sha256("bd")],
+  };
 }
 
 /**
@@ -81,68 +41,57 @@ export function firstIp(value: string | string[] | undefined): string | undefine
   return ip || undefined;
 }
 
-export function capiConfigured(): boolean {
-  return Boolean(env.FB_PIXEL_ID && env.FB_CAPI_TOKEN);
-}
-
-let warnedMissingToken = false;
-
 export function newEventId(): string {
   return randomUUID();
 }
 
-/**
- * Send a server event to Meta's Conversions API.
- * The same event_id should be used by the browser Pixel firing so Meta dedupes.
- */
-export async function sendCapiEvent(
-  event: FbServerEvent,
-): Promise<{ ok: boolean; status: number; body: unknown }> {
-  if (!capiConfigured()) {
-    if (env.NODE_ENV === "production") {
-      // Log once so a missing token shows up in the container logs instead
-      // of every Purchase silently never reaching Meta.
-      if (!warnedMissingToken) {
-        warnedMissingToken = true;
-        console.warn(
-          "[fb] Conversions API DISABLED: FB_CAPI_TOKEN is not set, server events are not sent to Meta.",
-        );
-      }
-    } else {
-      console.info(
-        "[fb] CAPI skipped (missing FB_PIXEL_ID/FB_CAPI_TOKEN):",
-        event.event_name,
-        event.event_id,
-      );
-    }
-    return { ok: false, status: 0, body: { skipped: true } };
-  }
-  const payload = {
-    data: [
-      {
-        event_time: event.event_time ?? Math.floor(Date.now() / 1000),
-        action_source: event.action_source ?? "website",
-        ...event,
-      },
-    ],
-    test_event_code: env.FB_TEST_EVENT_CODE || undefined,
-  };
-  const url = `https://graph.facebook.com/v21.0/${env.FB_PIXEL_ID}/events?access_token=${encodeURIComponent(env.FB_CAPI_TOKEN)}`;
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      console.error("[fb] CAPI error", res.status, body);
-    } else if (env.NODE_ENV !== "production") {
-      console.info("[fb] CAPI ok", event.event_name, event.event_id);
-    }
-    return { ok: res.ok, status: res.status, body };
-  } catch (err) {
-    console.error("[fb] CAPI fetch failed", err);
-    return { ok: false, status: 0, body: { error: String(err) } };
-  }
-}
+/** Meta's Conversions API. */
+export const sendToFacebook: Sender = async ({ pixelId, token }, event, testCode) => {
+  const { user, content } = event;
+  return post(
+    "fb",
+    `https://graph.facebook.com/${GRAPH_VERSION}/${pixelId}/events`,
+    token,
+    {
+      access_token: token,
+      test_event_code: testCode,
+      data: [
+        {
+          event_name: event.name,
+          event_id: event.id,
+          event_time: Math.floor(Date.now() / 1000),
+          action_source: event.fromWebsite ? "website" : "system_generated",
+          // Meta rejects "website" events without it.
+          event_source_url: event.url,
+          user_data: {
+            ...hashUserData(user),
+            fbp: user.fbp,
+            fbc: user.fbc,
+            client_ip_address: user.ip,
+            client_user_agent: user.userAgent,
+          },
+          custom_data: content && {
+            currency: content.currency ?? "BDT",
+            value: content.value,
+            // Not for searches and logins, which carry no product ids.
+            content_type: content.ids?.length ? "product" : undefined,
+            content_ids: content.ids,
+            content_name: content.name,
+            content_category: content.category,
+            contents: content.items?.map(({ id, quantity, price }) => ({
+              id,
+              quantity,
+              item_price: price,
+            })),
+            num_items: content.items?.reduce((sum, item) => sum + item.quantity, 0),
+            order_id: content.orderId,
+          },
+        },
+      ],
+    },
+    (answer, ok) => ({
+      ok,
+      message: (answer.error as { message?: string } | undefined)?.message,
+    }),
+  );
+};

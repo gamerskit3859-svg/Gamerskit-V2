@@ -6,8 +6,9 @@ import { motion } from "framer-motion";
 import { api } from "@/lib/api";
 import { COOKIE_SESSION, useAuth } from "@/lib/auth";
 import { formatBDT, formatDateTime } from "@/lib/format";
+import { CUSTOMER_STATUS_LABELS } from "@/lib/order-status";
 import type { PublicOrder } from "@/types/shared";
-import { Button, LinkButton, Card, Section } from "@/components/ui";
+import { Button, LinkButton, Card, Section, Loader } from "@/components/ui";
 
 export default function AccountPage() {
   const router = useRouter();
@@ -40,8 +41,8 @@ export default function AccountPage() {
     };
   }, [clear, router, setSession, user]);
 
-  if (loading && !user) return null;
-  if (!token || !user) return null;
+  // Signed out: the page is on its way to the home page.
+  if (!token || !user) return <Loader page />;
 
   return (
     <motion.div
@@ -75,9 +76,7 @@ export default function AccountPage() {
         <section className="mt-10">
           <h2 className="heading mb-4 text-xl">Your orders</h2>
           {loading ? (
-            <Card tone="soft" padding="lg" className="text-sm text-fg-muted">
-              Loading…
-            </Card>
+            <Loader />
           ) : orders.length === 0 ? (
             <Card tone="soft" padding="lg" className="text-center">
               <p className="text-fg-soft">
@@ -89,7 +88,8 @@ export default function AccountPage() {
             </Card>
           ) : (
             <Card tone="soft" padding="none" className="overflow-hidden">
-              <table className="w-full text-sm">
+              <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-sm">
                 <thead className="bg-white text-left text-xs text-fg-soft">
                   <tr>
                     <th className="px-4 py-3">Order</th>
@@ -110,13 +110,15 @@ export default function AccountPage() {
                       <td className="px-4 py-3 font-medium">
                         {formatBDT(o.total)}
                       </td>
-                      <td className="px-4 py-3 capitalize">{o.status}</td>
+                      <td className="px-4 py-3">
+                        {CUSTOMER_STATUS_LABELS[o.status] ?? o.status}
+                      </td>
                       <td className="px-4 py-3 text-xs text-fg-muted">
                         {formatDateTime(o.createdAt)}
                       </td>
                       <td className="px-4 py-3">
                         <Link
-                          href="/track"
+                          href={`/order/${o.orderNumber}`}
                           className="text-xs underline underline-offset-4"
                         >
                           Track
@@ -126,6 +128,7 @@ export default function AccountPage() {
                   ))}
                 </tbody>
               </table>
+              </div>
             </Card>
           )}
         </section>

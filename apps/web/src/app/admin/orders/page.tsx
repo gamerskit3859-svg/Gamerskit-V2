@@ -11,6 +11,7 @@ import {
   formatCourierStatus,
   getCourierStatusText,
   getCourierTrackUrl,
+  canSendToCourier,
   needsSettling,
 } from "@/lib/courier";
 import {
@@ -40,14 +41,14 @@ import {
 import { OrderFilterFields } from "@/components/admin/OrderFilterFields";
 import { OrderStatusTiles } from "@/components/admin/OrderStatusTiles";
 import { closePanel, PopPanel } from "@/components/admin/PopPanel";
+import { useAllProducts } from "@/components/admin/useAllProducts";
 import type {
   Order,
   OrderListSort,
   OrderStatusTone,
   OrderStockFilter,
-  Product,
 } from "@/types/shared";
-import { Button, Card, Input, LinkButton, Pill, Select } from "@/components/ui";
+import { Button, Card, Input, LinkButton, Pill, Select, Loader } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
 /**
@@ -104,9 +105,6 @@ const STATUS_SELECT_TONES: Record<OrderStatusTone, string> = {
 };
 
 const PAGE_SIZE = 30;
-// The products endpoint caps a page at 100, so the product filter walks pages.
-// This bounds that walk on a very large catalogue.
-const PRODUCT_FILTER_MAX_PAGES = 10;
 
 const FILTERS_STORAGE_KEY = "gk:admin:orders:filters";
 
@@ -156,7 +154,7 @@ export default function AdminOrdersPage() {
   const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
   const [courierProblems, setCourierProblems] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-  const [products, setProducts] = useState<Product[]>([]);
+  const products = useAllProducts();
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -219,7 +217,7 @@ export default function AdminOrdersPage() {
           return;
         }
         if (!cancelled) {
-          setError((err as Error).message);
+          setError(apiErrorMessage(err));
           setItems([]);
           setTotal(0);
           setStatusCounts({});
@@ -246,33 +244,6 @@ export default function AdminOrdersPage() {
     page,
     router,
   ]);
-
-  // Catalogue for the product filter. Fetched once — it changes far more slowly
-  // than the order list, and a failure here only costs the filter.
-  useEffect(() => {
-    let cancelled = false;
-    const token = getAdminToken();
-    if (!token) return;
-    void (async () => {
-      try {
-        const collected: Product[] = [];
-        for (let p = 1; p <= PRODUCT_FILTER_MAX_PAGES; p += 1) {
-          const r = await api.listProductsAdmin({ page: p, limit: 100 }, token);
-          collected.push(...r.items);
-          if (p >= r.totalPages) break;
-        }
-        if (!cancelled) {
-          setProducts(collected.sort((a, b) => a.title.localeCompare(b.title)));
-        }
-      } catch {
-        // Leaving the list empty hides the filter; the page still works.
-        if (!cancelled) setProducts([]);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // Coming back from an order should land where the list was left, not at the
   // top. Keyed by the current query so an offset is never re-applied to a
@@ -362,7 +333,7 @@ export default function AdminOrdersPage() {
     />
   );
 
-  const selectableOrders = items.filter((order) => !order.courier);
+  const selectableOrders = items.filter(canSendToCourier);
   // "Sync all" covers the orders on this page that are actually in flight:
   // they're with the courier and haven't reached a terminal status yet.
   const syncableOrders = items.filter(
@@ -404,7 +375,7 @@ export default function AdminOrdersPage() {
       // Without this a failed save silently snapped the select back and there
       // was no way to tell it apart from a saved one.
       setNotice(
-        `Could not update ${order.orderNumber}: ${(err as Error).message}`,
+        `Could not update ${order.orderNumber}: ${apiErrorMessage(err)}`,
       );
     } finally {
       setStatusSaving((prev) => {
@@ -417,7 +388,7 @@ export default function AdminOrdersPage() {
 
   async function sendToSteadfast(order: Order) {
     const token = getAdminToken();
-    if (!token || order.courier) return;
+    if (!token || !canSendToCourier(order)) return;
     setCourierLoading((prev) => ({ ...prev, [order._id]: "send" }));
     setNotice(null);
     try {
@@ -494,7 +465,7 @@ export default function AdminOrdersPage() {
           ".",
       );
     } catch (err) {
-      setNotice(`Could not sync courier statuses: ${(err as Error).message}`);
+      setNotice(`Could not sync courier statuses: ${apiErrorMessage(err)}`);
     } finally {
       setCourierLoading({});
     }
@@ -504,7 +475,7 @@ export default function AdminOrdersPage() {
     const token = getAdminToken();
     if (!token || selectedIds.length === 0) return;
     const selected = items.filter((order) => selectedIds.includes(order._id));
-    const sendable = selected.filter((order) => !order.courier);
+    const sendable = selected.filter(canSendToCourier);
     let successful = 0;
     let failed = 0;
     let reason = "";
@@ -722,7 +693,7 @@ export default function AdminOrdersPage() {
 
       <Card tone="soft" padding="none" className="overflow-hidden">
         {loading ? (
-          <div className="p-8 text-sm text-fg-muted">Loading…</div>
+          <Loader />
         ) : error ? (
           <div className="p-8 text-center text-sm text-red-600">
             Could not load orders.
@@ -760,7 +731,7 @@ export default function AdminOrdersPage() {
                         <input
                           type="checkbox"
                           checked={selectedIds.includes(o._id)}
-                          disabled={Boolean(o.courier)}
+                          disabled={!canSendToCourier(o)}
                           onChange={() => toggleSelected(o._id)}
                           aria-label={`Select order ${o.orderNumber}`}
                         />
@@ -863,7 +834,7 @@ export default function AdminOrdersPage() {
                           variant="secondary"
                           className="!px-2.5 !text-xs"
                           disabled={
-                            Boolean(o.courier) || Boolean(courierLoading[o._id])
+                            !canSendToCourier(o) || Boolean(courierLoading[o._id])
                           }
                           onClick={() => sendToSteadfast(o)}
                         >
@@ -945,7 +916,7 @@ export default function AdminOrdersPage() {
                         <input
                           type="checkbox"
                           checked={selectedIds.includes(o._id)}
-                          disabled={Boolean(o.courier)}
+                          disabled={!canSendToCourier(o)}
                           onChange={() => toggleSelected(o._id)}
                           aria-label={`Select order ${o.orderNumber}`}
                         />
@@ -1064,7 +1035,7 @@ export default function AdminOrdersPage() {
                             size="sm"
                             variant="secondary"
                             disabled={
-                              Boolean(o.courier) || Boolean(courierLoading[o._id])
+                              !canSendToCourier(o) || Boolean(courierLoading[o._id])
                             }
                             onClick={() => sendToSteadfast(o)}
                           >

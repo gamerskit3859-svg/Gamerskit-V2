@@ -1,794 +1,364 @@
 "use client";
-
-import { useEffect, useMemo, useState } from "react";
-import Image from "next/image";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
-
-import { api } from "@/lib/api";
+import {
+  Boxes,
+  CircleCheck,
+  ClipboardCheck,
+  EyeOff,
+  History,
+  PackageX,
+  PackagePlus,
+  Search,
+  ShoppingCart,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react";
+import { api, apiErrorMessage, type CategoryItem, type StockBoard, type StockProduct } from "@/lib/api";
 import { getAdminToken } from "@/lib/admin-token";
-import { formatBDT } from "@/lib/format";
-import { useDebouncedSearch, usePersistentFilters } from "@/lib/hooks";
-import {
-  PRODUCT_ACTIVE_OPTIONS,
-  PRODUCT_SORT_OPTIONS,
-} from "@/types/shared";
-import type {
-  Product,
-  ProductActiveFilter,
-  ProductListSort,
-} from "@/types/shared";
-import {
-  Button,
-  Card,
-  Input,
-  LinkButton,
-  Select,
-} from "@/components/ui";
-import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import {
-  getProductCategoryValue,
-  type ProductCategory,
-} from "@/components/admin/ProductEditor";
-import { FilterTabs } from "@/components/admin/FilterTabs";
 import { cn } from "@/lib/cn";
+import { formatBDT } from "@/lib/format";
+import { usePersistentFilters, useScrollRestoration } from "@/lib/hooks";
+import { getEffectivePrice } from "@/lib/pricing";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { FilterTile } from "@/components/admin/FilterTile";
+import { ProductRow, ROW_GRID } from "@/components/admin/stock/ProductRow";
+import type { ProductPrices } from "@/components/admin/stock/PriceFields";
+import { ReturnsToSort } from "@/components/admin/stock/ReturnsToSort";
+import type { StockChange } from "@/components/admin/stock/StockStepper";
+import {
+  STATE_TONES,
+  stockState,
+  unitsLeft,
+  unitsOf,
+  unitsToBuy,
+  type StockUnit,
+} from "@/components/admin/stock/stock";
+import { Button, Input, LinkButton, Loader, Select, type IconTone } from "@/components/ui";
 
-interface Category {
-  _id: string;
-  slug: string;
-  name: string;
-  parentId?: string | null;
-}
+type Show = "all" | "buy" | "low" | "empty" | "ok" | "hidden";
 
-const PAGE_SIZE = 30;
+const TILES: Array<{ value: Show; label: string; Icon: LucideIcon; tone: IconTone }> = [
+  { value: "all", label: "All products", Icon: Boxes, tone: "neutral" },
+  { value: "buy", label: "To buy", Icon: ShoppingCart, tone: STATE_TONES.buy },
+  { value: "low", label: "Running low", Icon: TriangleAlert, tone: STATE_TONES.low },
+  { value: "empty", label: "None left", Icon: PackageX, tone: STATE_TONES.empty },
+  { value: "ok", label: "In stock", Icon: CircleCheck, tone: STATE_TONES.ok },
+  { value: "hidden", label: "Hidden", Icon: EyeOff, tone: "neutral" },
+];
 
-const FILTERS_STORAGE_KEY = "gk:admin:products:filters";
+const SORTS = [
+  { value: "newest", label: "Newest first" },
+  { value: "sold", label: "Best sellers first" },
+  { value: "stock_asc", label: "Lowest stock first" },
+  { value: "stock_desc", label: "Highest stock first" },
+  { value: "title", label: "Name: A to Z" },
+  { value: "price_asc", label: "Price: low to high" },
+  { value: "price_desc", label: "Price: high to low" },
+] as const;
+type Sort = (typeof SORTS)[number]["value"];
 
-// Flat and JSON-safe so it can round-trip through localStorage. The search box
-// is deliberately not persisted: a stale query would make the list look empty
-// on the next visit with no obvious cause.
-const DEFAULT_FILTERS = {
-  category: "all",
-  active: "all" as ProductActiveFilter,
-  sort: "newest" as ProductListSort,
-};
+const DEFAULT_FILTERS = { show: "all" as Show, category: "all", sort: "newest" as Sort };
 
-function stockColor(stock: number): string {
-  if (stock > 5) return "text-foreground";
-  if (stock > 0) return "text-yellow-700";
-  return "text-red-600";
-}
-
-function variantTotalStock(product: Product): number {
-  const groups = product.variants ?? [];
-  if (!groups.some((group) => group.options?.length)) return product.stock;
-  return groups.reduce(
-    (sum, group) =>
-      sum +
-      group.options.reduce(
-        (optionSum, option) => optionSum + (Number(option.stock) || 0),
-        0,
-      ),
-    0,
-  );
-}
-
-/**
- * Storefront visibility as a switch rather than a checkbox: it is the one
- * control here that changes what customers can see, and a switch says "this is
- * on / off right now" where a checkbox says "this will be saved". Products that
- * predate the flag have it unset, which counts as visible.
- */
-function StorefrontToggle({
-  product,
-  busy,
-  onToggle,
-}: {
-  product: Product;
-  busy: boolean;
-  onToggle: () => void;
-}) {
-  const active = product.isActive !== false;
-  return (
-    <div className="flex items-center gap-2">
-      <button
-        type="button"
-        role="switch"
-        aria-checked={active}
-        aria-label={`${active ? "Hide" : "Show"} ${product.title} on the storefront`}
-        title={
-          active
-            ? "Live on the storefront. Click to hide it."
-            : "Hidden from the storefront. Click to put it back."
-        }
-        disabled={busy}
-        onClick={onToggle}
-        className={cn(
-          "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50",
-          active ? "bg-emerald-500" : "bg-neutral-300",
-        )}
-      >
-        <span
-          className={cn(
-            "inline-block h-4 w-4 rounded-full bg-white shadow transition-transform",
-            active ? "translate-x-[18px]" : "translate-x-[2px]",
-          )}
-        />
-      </button>
-      <span
-        className={cn(
-          "text-xs",
-          busy
-            ? "text-fg-muted"
-            : active
-              ? "text-emerald-700"
-              : "text-fg-muted",
-        )}
-      >
-        {busy ? "Saving…" : active ? "Active" : "Hidden"}
-      </span>
-    </div>
-  );
-}
-
-function BackorderBadge({ stock }: { stock: number }) {
-  if (stock >= 0) return null;
-  return (
-    <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700">
-      Backorder: {Math.abs(stock)}
-    </span>
-  );
+/** Which tiles a product counts in. Hidden products only matter if owed. */
+function belongsTo(product: StockProduct, units: StockUnit[], show: Show): boolean {
+  const hidden = product.isActive === false;
+  if (show === "all") return true;
+  if (show === "hidden") return hidden;
+  const state = stockState(units);
+  return state === show && (state === "buy" || !hidden);
 }
 
 export default function AdminProductsPage() {
-  const [items, setItems] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
-  const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [categoriesLoading, setCategoriesLoading] = useState(true);
-
-  const {
-    value: q,
-    setValue: setQ,
-    debouncedValue: searchQuery,
-  } = useDebouncedSearch("");
-  // Kept in localStorage: the category, the sort and the visibility filter used
-  // to reset every time the admin opened a product or moved to another page,
-  // which meant re-picking them on every return trip.
-  const {
-    filters,
-    patchFilters,
-    resetFilters,
-    hydrated: filtersReady,
-  } = usePersistentFilters(FILTERS_STORAGE_KEY, DEFAULT_FILTERS);
-  const { category, active, sort } = filters;
-
-  const filtersActive =
-    category !== "all" || active !== "all" || sort !== "newest" || q !== "";
-
-  function clearFilters() {
-    setPage(1);
-    resetFilters();
-    setQ("");
-  }
-
-  const categoryTabs = useMemo(
-    () => [
-      { value: "all", label: "All" },
-      ...categories.map((c) => ({ value: c.slug, label: c.name })),
-    ],
-    [categories],
+  const [board, setBoard] = useState<StockBoard | null>(null);
+  /** Counts the loads, so the list is only put in order again after one. */
+  const [loads, setLoads] = useState(0);
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  // The menu only shows this page after the sign-in check, so never on the server.
+  const [q, setQ] = useState(() =>
+    typeof window === "undefined" ? "" : (new URLSearchParams(window.location.search).get("find") ?? ""),
+  );
+  const { filters, patchFilters, resetFilters, hydrated } = usePersistentFilters(
+    "gk:admin:products:list",
+    DEFAULT_FILTERS,
   );
 
-  // Row range for the footer, so "page 2 of 9" also says which products these
-  // are. Mirrors the orders list.
-  const firstRow = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
-  const lastRow = total === 0 ? 0 : firstRow + items.length - 1;
-
-  const [error, setError] = useState<string | null>(null);
-  // Which row's storefront toggle is mid-flight, so it can be disabled without
-  // freezing the rest of the list.
-  const [togglingId, setTogglingId] = useState<string | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-
-    void (async () => {
-      setCategoriesLoading(true);
-
-      try {
-        const result = await api.listCategoriesFresh();
-
-        if (!cancelled) {
-          const topLevel = (result.items as Category[]).filter(
-            (c) => !c.parentId,
-          );
-
-          setCategories(topLevel);
-        }
-      } catch (err) {
-        if (process.env.NODE_ENV !== "production") {
-          console.error("Failed to load categories:", err);
-        }
-
-        if (!cancelled) {
-          setCategories([]);
-        }
-      } finally {
-        if (!cancelled) {
-          setCategoriesLoading(false);
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    // Hold the first fetch until the saved filters are in: firing now would
-    // load the defaults and then immediately throw that page away.
-    if (!filtersReady) return;
-    let cancelled = false;
-
-    void (async () => {
-      setLoading(true);
-
-      try {
-        const token = getAdminToken();
-        if (!token) throw new Error("Admin token not found.");
-
-        const r = await api.listProductsAdmin({
-          q: searchQuery || undefined,
-          category: category === "all" ? undefined : category,
-          active: active === "all" ? undefined : active,
-          sort,
-          page,
-          limit: PAGE_SIZE,
-        }, token);
-
-        if (!cancelled) {
-          setItems(r.items);
-          setTotal(r.total);
-          setTotalPages(Math.max(1, r.totalPages));
-        }
-      } catch {
-        if (!cancelled) {
-          setItems([]);
-          setTotal(0);
-          setTotalPages(1);
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [filtersReady, searchQuery, category, active, sort, page]);
-
-  /**
-   * Show or hide a product on the storefront without opening the editor. The
-   * server is the source of truth for the new value, so the row adopts what
-   * came back rather than the value that was sent.
-   */
-  async function toggleActive(p: Product) {
+  const load = useCallback(async () => {
     const token = getAdminToken();
-
-    if (!token) {
-      setError("Admin token not found. Please login again.");
-      return;
-    }
-
-    const next = p.isActive === false;
-    // A row that no longer matches the visibility filter leaves the list, rather
-    // than sitting there contradicting the filter above it.
-    const stays = active === "all" || (active === "active") === next;
-    setTogglingId(p._id);
-    setError(null);
-
+    if (!token) return;
     try {
-      const r = await api.updateProduct(p._id, { isActive: next }, token);
-      setItems((prev) =>
-        stays
-          ? prev.map((x) => (x._id === p._id ? r.item : x))
-          : prev.filter((x) => x._id !== p._id),
-      );
-      // Keep the footer's "showing N of M" honest when a row drops out.
-      if (!stays) setTotal((prev) => Math.max(0, prev - 1));
+      const next = await api.stockBoard(token);
+      setBoard(next);
+      setLoads((n) => n + 1);
     } catch (err) {
-      setError(
-        `Could not ${next ? "activate" : "deactivate"} ${p.title}: ${(err as Error).message}`,
-      );
-    } finally {
-      setTogglingId(null);
+      setError(apiErrorMessage(err));
     }
-  }
-
-  async function remove(p: Product) {
-    if (!confirm(`Delete ${p.title}?`)) return;
-
+  }, []);
+  useEffect(() => {
     const token = getAdminToken();
+    if (!token) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- only after the answer arrives
+    void load();
+    void api
+      .listCategoriesAdmin(token)
+      .then((r) => setCategories(r.items))
+      .catch(() => {}); // the list still works without their names
+  }, [load]);
 
-    if (!token) {
-      setError("Admin token not found. Please login again.");
-      return;
+  const categoryName = useMemo(
+    () => new Map(categories.map((category) => [category._id, category.name])),
+    [categories],
+  );
+  const rows = useMemo(
+    () => (board?.items ?? []).map((product) => ({ product, units: unitsOf(product, board!) })),
+    [board],
+  );
+
+  /** The ids to show, in order, for the filters as they are now. */
+  const arrange = () => {
+    const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const inCategory = new Set([
+      filters.category,
+      ...categories.filter((entry) => entry.parentId === filters.category).map((entry) => entry._id),
+    ]);
+    const known = filters.category === "all" || categoryName.size === 0 || categoryName.has(filters.category);
+    const by = (value: (row: (typeof rows)[number]) => number) =>
+      (a: (typeof rows)[number], b: (typeof rows)[number]) => value(a) - value(b);
+    const list = rows.filter(({ product, units }) => {
+      const text = `${product.title} ${product.slug} ${categoryName.get(product.category) ?? ""}`.toLowerCase();
+      return (
+        belongsTo(product, units, filters.show) &&
+        (filters.category === "all" || !known || inCategory.has(product.category)) &&
+        words.every((word) => text.includes(word))
+      );
+    });
+    const sorters: Partial<Record<Sort, (a: (typeof rows)[number], b: (typeof rows)[number]) => number>> = {
+      sold: by((row) => -(board?.sold[row.product._id]?.total ?? 0)),
+      stock_asc: by((row) => row.product.stock),
+      stock_desc: by((row) => -row.product.stock),
+      title: (a, b) => a.product.title.localeCompare(b.product.title),
+      price_asc: by((row) => getEffectivePrice(row.product)),
+      price_desc: by((row) => -getEffectivePrice(row.product)),
+    };
+    const sorter = sorters[filters.sort];
+    return (sorter ? list.sort(sorter) : list).map((row) => row.product._id);
+  };
+
+  // Put in order when the filters change, not on every plus or minus: a row
+  // must not jump away while it is being counted.
+  const listKey = `${loads}|${categories.length}|${filters.show}|${filters.category}|${filters.sort}|${q}`;
+  const [listed, setListed] = useState<{ key: string; ids: string[] }>({ key: "", ids: [] });
+  if (board && hydrated && listed.key !== listKey) setListed({ key: listKey, ids: arrange() });
+
+  const ready = board !== null && hydrated;
+  useScrollRestoration(`admin:products:${filters.show}:${filters.category}:${filters.sort}`, ready);
+
+  const byId = new Map(rows.map((row) => [row.product._id, row]));
+  const shown = listed.ids.flatMap((id) => byId.get(id) ?? []);
+  const count = (show: Show) =>
+    board ? rows.filter((row) => belongsTo(row.product, row.units, show)).length : undefined;
+  const left = rows.reduce((sum, row) => sum + unitsLeft(row.units), 0);
+  const worth = rows.reduce((sum, row) => sum + unitsLeft(row.units) * (row.product.buyingPrice ?? 0), 0);
+  const toBuy = shown.reduce((sum, row) => sum + unitsToBuy(row.units), 0);
+  const buyCost = shown.reduce((sum, row) => sum + unitsToBuy(row.units) * (row.product.buyingPrice ?? 0), 0);
+  const filtered = filters.show !== "all" || filters.category !== "all" || q.trim() !== "";
+
+  const replace = useCallback((item: StockProduct) => {
+    setBoard((prev) =>
+      prev && {
+        ...prev,
+        items: prev.items.map((entry) => (entry._id === item._id ? { ...entry, ...item } : entry)),
+      },
+    );
+  }, []);
+  const toggle = useCallback((id: string) => setOpenId((now) => (now === id ? null : id)), []);
+
+  const attempt = useCallback(async (what: string, action: (token: string) => Promise<void>) => {
+    const token = getAdminToken();
+    if (!token) return;
+    setError(null);
+    try {
+      await action(token);
+    } catch (err) {
+      setError(`${what}: ${apiErrorMessage(err)}`);
     }
-
-    await api.deleteProduct(p._id, token);
-
-    setItems((prev) => prev.filter((x) => x._id !== p._id));
-  }
+  }, []);
+  const changeStock = useCallback(
+    (product: StockProduct, unit: StockUnit, change: StockChange) =>
+      attempt(product.title, async (token) => {
+        const body = { productId: product._id, selected: unit.selected, ...change };
+        replace((await api.adjustStock(body, token)).item);
+      }),
+    [attempt, replace],
+  );
+  const saveProduct = useCallback(
+    (product: StockProduct, changes: Partial<ProductPrices & { isActive: boolean }>) =>
+      attempt(product.title, async (token) => {
+        await api.updateProduct(product._id, changes, token);
+        // Only what was sent: stock may have moved on meanwhile.
+        replace({ ...changes, _id: product._id } as StockProduct);
+      }),
+    [attempt, replace],
+  );
+  const remove = useCallback(
+    (product: StockProduct) => {
+      if (!confirm(`Delete ${product.title}?`)) return;
+      void attempt(product.title, async (token) => {
+        await api.deleteProduct(product._id, token);
+        setBoard((prev) => prev && { ...prev, items: prev.items.filter((entry) => entry._id !== product._id) });
+      });
+    },
+    [attempt],
+  );
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4 }}
-    >
+    <div>
       <AdminPageHeader
         title="Products"
-        description={`${total} products${filtersActive ? " matching these filters" : ""}.`}
+        description={
+          board
+            ? `${left.toLocaleString("en-US")} in stock, worth ${formatBDT(worth)} at buying price`
+            : "Counting your stock…"
+        }
         actions={
-          <LinkButton href="/admin/products/new">
-            <span className="sm:hidden">+ Product</span>
-            <span className="hidden sm:inline">+ New product</span>
-          </LinkButton>
+          <>
+            <LinkButton href="/admin/products/arrived" variant="secondary">
+              <PackagePlus size={16} /> Stock arrived
+            </LinkButton>
+            <LinkButton href="/admin/products/new">+ New product</LinkButton>
+          </>
         }
       >
-        {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
-
-        {/* Category is a tab strip at every width, matching the order list's
-            status strip: it is the filter used constantly and the chips make
-            the current one visible without opening anything. */}
-        <FilterTabs
-          className="mt-3"
-          label="Filter by category"
-          options={categoryTabs}
-          value={category}
-          disabled={categoriesLoading}
-          onChange={(next) => {
-            setPage(1);
-            patchFilters({ category: next });
-          }}
-        />
-
-        {/* The rest of the phone filters. Visibility and sort share a row; the
-            search box gets one to itself. */}
-        <div className="mt-2 md:hidden">
-          <Input
-            className="!w-full !py-2 !text-sm"
-            placeholder="Search title or slug…"
-            aria-label="Search products"
-            value={q}
-            onChange={(e) => {
-              setPage(1);
-              setQ(e.target.value);
-            }}
-          />
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            <Select
-              className="!w-full !py-2 !text-xs"
-              aria-label="Filter by storefront visibility"
-              value={active}
-              onChange={(e) => {
-                setPage(1);
-                patchFilters({
-                  active: e.target.value as ProductActiveFilter,
-                });
-              }}
-            >
-              {PRODUCT_ACTIVE_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.value === "all" ? "All products" : o.label}
-                </option>
-              ))}
-            </Select>
-            <Select
-              className="!w-full !py-2 !text-xs"
-              aria-label="Sort products"
-              value={sort}
-              onChange={(e) => {
-                setPage(1);
-                patchFilters({ sort: e.target.value as ProductListSort });
-              }}
-            >
-              {PRODUCT_SORT_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </Select>
-          </div>
-          {/* Only when there is something to reset: on a phone an always-on
-              disabled button costs a row for nothing. */}
-          {filtersActive && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="mt-2 !w-full"
-              onClick={clearFilters}
-            >
-              Reset filters
-            </Button>
-          )}
+        <div role="group" aria-label="Filter by stock" className="mt-3 grid grid-cols-3 gap-2 md:mt-6 md:gap-3 lg:grid-cols-6">
+          {TILES.map((tile) => (
+            <FilterTile
+              key={tile.value}
+              {...tile}
+              count={count(tile.value)}
+              selected={filters.show === tile.value}
+              onClick={() => patchFilters({ show: filters.show === tile.value ? "all" : tile.value })}
+            />
+          ))}
         </div>
-
-        {/* Desktop filters: everything except category, which has its own strip. */}
-        <div className="mt-2 hidden flex-wrap items-center gap-3 md:flex">
+        <div className="mt-3 grid grid-cols-2 gap-2 md:flex md:gap-3">
+          <div className="relative col-span-2 md:w-80">
+            <Search size={16} aria-hidden className="absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-muted" />
+            <Input
+              type="search"
+              className="!pl-10"
+              placeholder="Search products"
+              aria-label="Search products"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </div>
           <Select
-            className="!w-auto"
-            aria-label="Filter by storefront visibility"
-            value={active}
-            onChange={(e) => {
-              setPage(1);
-              patchFilters({ active: e.target.value as ProductActiveFilter });
-            }}
+            className="md:!w-auto"
+            aria-label="Category"
+            value={filters.category}
+            onChange={(e) => patchFilters({ category: e.target.value })}
           >
-            {PRODUCT_ACTIVE_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.value === "all" ? "All products" : o.label}
+            <option value="all">All categories</option>
+            {categories.map((category) => (
+              <option key={category._id} value={category._id}>
+                {category.parentId ? `– ${category.name}` : category.name}
               </option>
             ))}
           </Select>
           <Select
-            className="!w-auto"
-            aria-label="Sort products"
-            value={sort}
-            onChange={(e) => {
-              setPage(1);
-              patchFilters({ sort: e.target.value as ProductListSort });
-            }}
+            className="md:!w-auto"
+            aria-label="Order"
+            value={filters.sort}
+            onChange={(e) => patchFilters({ sort: e.target.value as Sort })}
           >
-            {PRODUCT_SORT_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
+            {SORTS.map((sort) => (
+              <option key={sort.value} value={sort.value}>
+                {sort.label}
               </option>
             ))}
           </Select>
-          <Input
-            className="!w-72"
-            placeholder="Search title or slug…"
-            aria-label="Search products"
-            value={q}
-            onChange={(e) => {
-              setPage(1);
-              setQ(e.target.value);
-            }}
-          />
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={!filtersActive}
-            title={
-              filtersActive
-                ? "Clear the category, visibility, sort and search"
-                : "No filters applied"
-            }
-            onClick={clearFilters}
-          >
-            Reset filters
-          </Button>
         </div>
       </AdminPageHeader>
 
-      <Card tone="soft" padding="none" className="overflow-hidden">
-        {loading ? (
-          <div className="p-8 text-sm text-fg-muted">Loading…</div>
-        ) : items.length === 0 ? (
-          <div className="p-8 text-center text-sm text-fg-muted">
-            <p>No products match these filters.</p>
-            {filtersActive && (
+      {error && (
+        <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      {board && <ReturnsToSort returns={board.returns} onSorted={load} />}
+
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 text-xs text-fg-soft">
+        <p>
+          {!board
+            ? ""
+            : filters.show === "buy" && toBuy > 0
+              ? `Buy ${toBuy} for waiting customers${buyCost > 0 ? `, about ${formatBDT(buyCost)}` : ""}`
+              : `${shown.length} ${shown.length === 1 ? "product" : "products"}`}
+        </p>
+        <div className="flex gap-4">
+          <Link href="/admin/products/count" className="inline-flex items-center gap-1.5 py-1.5 font-medium hover:text-foreground">
+            <ClipboardCheck size={14} /> Count stock
+          </Link>
+          <Link href="/admin/products/history" className="inline-flex items-center gap-1.5 py-1.5 font-medium hover:text-foreground">
+            <History size={14} /> All changes
+          </Link>
+        </div>
+      </div>
+
+      <div className="@container overflow-hidden rounded-[var(--radius-lg)] border border-line bg-white">
+        {!ready ? (
+          !error && <Loader />
+        ) : shown.length === 0 ? (
+          <div className="px-4 py-12 text-center text-sm text-fg-soft">
+            <p>{filters.show === "buy" && !q ? "Nothing to buy. No customer is waiting." : "No products here."}</p>
+            {filtered && (
               <Button
-                variant="ghost"
                 size="sm"
+                variant="secondary"
                 className="mt-3"
-                onClick={clearFilters}
+                onClick={() => {
+                  resetFilters();
+                  setQ("");
+                }}
               >
-                Reset filters
+                Show all products
               </Button>
             )}
           </div>
         ) : (
           <>
-            {/* Below md each product becomes a card: six columns, one of them a
-                row of badges, will not fit a phone. */}
-            <ul className="divide-y divide-line md:hidden">
-              {items.map((p) => {
-                const productCategoryValue = getProductCategoryValue(
-                  p.category as ProductCategory,
-                );
-                const productCategory = categories.find(
-                  (c) =>
-                    c._id === productCategoryValue ||
-                    c.slug === productCategoryValue,
-                );
-                const stock = variantTotalStock(p);
-                return (
-                  <li key={p._id} className="bg-white p-3">
-                    <div className="flex items-start gap-3">
-                      <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-bg-soft">
-                        {p.images?.[0] && (
-                          <Image
-                            src={p.images[0]}
-                            alt=""
-                            fill
-                            sizes="44px"
-                            className="object-cover"
-                          />
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">{p.title}</p>
-                        <p className="truncate text-[11px] capitalize text-fg-muted">
-                          {productCategory?.name || "Unknown"}
-                          {" · "}
-                          <span className="font-mono normal-case">{p.slug}</span>
-                        </p>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <p className="text-sm font-semibold">
-                          {formatBDT(p.price)}
-                        </p>
-                        <p className={cn("text-[11px]", stockColor(stock))}>
-                          stock: {stock}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="mt-2 flex flex-wrap items-center gap-1 text-xs">
-                      <BackorderBadge stock={stock} />
-                      {p.isActive === false && (
-                        <span className="rounded-full bg-neutral-200 px-2 py-0.5 font-medium text-neutral-700">
-                          Hidden
-                        </span>
-                      )}
-                      {(p.isFeatured ?? p.featured) && (
-                        <span className="rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">
-                          Featured
-                        </span>
-                      )}
-                      {p.isBestSelling && (
-                        <span className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-700">
-                          Best
-                        </span>
-                      )}
-                      {p.isNewArrival && (
-                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-700">
-                          New
-                        </span>
-                      )}
-                      {p.readyStock && (
-                        <span className="rounded-full bg-sky-100 px-2 py-0.5 font-medium text-sky-700">
-                          Ready
-                        </span>
-                      )}
-                      {p.variants?.some((group) => group.options?.length) && (
-                        <span className="text-[11px] text-fg-muted">
-                          {p.variants.length} variant group
-                          {p.variants.length !== 1 ? "s" : ""}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="mt-2.5 flex items-center justify-between gap-2">
-                      <StorefrontToggle
-                        product={p}
-                        busy={togglingId === p._id}
-                        onToggle={() => toggleActive(p)}
-                      />
-                      <div className="flex gap-2">
-                        <Link
-                          href={`/admin/products/${p._id}`}
-                          className="rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium"
-                        >
-                          Edit
-                        </Link>
-                        <Link
-                          href={`/product/${p.slug}`}
-                          target="_blank"
-                          className="rounded-lg border border-line px-2.5 py-1.5 text-center text-xs font-medium"
-                        >
-                          Open ↗
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => remove(p)}
-                          className="rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-red-600"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-
-            <div className="hidden overflow-x-auto md:block">
-            <table className="min-w-[980px] w-full text-sm">
-              <thead className="bg-white text-left text-xs text-fg-soft">
-                <tr>
-                  <th className="px-4 py-3">Product</th>
-                  <th className="px-4 py-3">Category</th>
-                  <th className="px-4 py-3">Price</th>
-                  <th className="px-4 py-3">Stock</th>
-                  <th className="px-4 py-3">Storefront</th>
-                  <th className="px-4 py-3">Home sections</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {items.map((p) => {
-                  const productCategoryValue = getProductCategoryValue(
-                    p.category as ProductCategory,
-                  );
-
-                  const productCategory = categories.find(
-                    (c) =>
-                      c._id === productCategoryValue ||
-                      c.slug === productCategoryValue,
-                  );
-
-                  return (
-                    <tr
-                      key={p._id}
-                      className="border-t border-line bg-white hover:bg-bg-soft"
-                    >
-                      <td className="flex items-center gap-3 px-4 py-3">
-                        <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded bg-bg-soft">
-                          {p.images?.[0] && (
-                            <Image
-                              src={p.images[0]}
-                              alt=""
-                              fill
-                              sizes="40px"
-                              className="object-cover"
-                            />
-                          )}
-                        </div>
-
-                        <div>
-                          <div className="font-medium">{p.title}</div>
-
-                          <div className="font-mono text-xs text-fg-muted">
-                            {p.slug}
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3 capitalize">
-                        {productCategory?.name || "Unknown"}
-                      </td>
-
-                      <td className="px-4 py-3 font-medium">
-                        {formatBDT(p.price)}
-                      </td>
-
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className={cn("text-xs", stockColor(variantTotalStock(p)))}>
-                            stock: {variantTotalStock(p)}
-                          </span>
-                          <BackorderBadge stock={variantTotalStock(p)} />
-                        </div>
-                        {p.variants?.some((group) => group.options?.length) && (
-                          <div className="mt-1 text-[11px] text-fg-muted">
-                            {p.variants.length} variant group
-                            {p.variants.length !== 1 ? "s" : ""}
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3">
-                        <StorefrontToggle
-                          product={p}
-                          busy={togglingId === p._id}
-                          onToggle={() => toggleActive(p)}
-                        />
-                      </td>
-
-                      <td className="px-4 py-3 text-xs">
-                        <div className="flex flex-wrap gap-1">
-                          {(p.isFeatured ?? p.featured) && (
-                            <span className="rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">
-                              Featured
-                            </span>
-                          )}
-                          {p.isBestSelling && (
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-700">
-                              Best
-                            </span>
-                          )}
-                          {p.isNewArrival && (
-                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-700">
-                              New
-                            </span>
-                          )}
-                          {p.readyStock && (
-                            <span className="rounded-full bg-sky-100 px-2 py-0.5 font-medium text-sky-700">
-                              Ready
-                            </span>
-                          )}
-                          {!(p.isFeatured ?? p.featured) &&
-                            !p.isBestSelling &&
-                            !p.isNewArrival &&
-                            !p.readyStock &&
-                            "—"}
-                        </div>
-                      </td>
-
-                      <td className="space-x-3 whitespace-nowrap px-4 py-3 text-right">
-                        <Link
-                          href={`/product/${p.slug}`}
-                          target="_blank"
-                          className="text-xs underline underline-offset-4"
-                        >
-                          Open ↗
-                        </Link>
-
-                        <Link
-                          href={`/admin/products/${p._id}`}
-                          className="text-xs underline"
-                        >
-                          Edit
-                        </Link>
-
-                        <button
-                          type="button"
-                          onClick={() => remove(p)}
-                          className="text-xs text-red-600 underline"
-                        >
-                          Delete
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <div
+              aria-hidden
+              className={cn(ROW_GRID, "!hidden border-b border-line px-4 py-2.5 text-xs text-fg-soft @4xl:!grid")}
+            >
+              <span>Product</span>
+              <span>Price</span>
+              <span>Sold, 30 days</span>
+              <span>Stock</span>
+              <span>Change</span>
+              <span>Shop</span>
             </div>
+            <ul>
+              {shown.map(({ product }) => (
+                <ProductRow
+                  key={product._id}
+                  product={product}
+                  category={categoryName.get(product.category) ?? ""}
+                  board={board}
+                  open={openId === product._id}
+                  onToggle={toggle}
+                  onStock={changeStock}
+                  onSave={saveProduct}
+                  onChanged={replace}
+                  onDelete={remove}
+                />
+              ))}
+            </ul>
           </>
         )}
-      </Card>
-
-      {!loading && items.length > 0 && (
-        <div className="mt-4 flex flex-col gap-3 text-sm text-fg-soft sm:flex-row sm:items-center sm:justify-between">
-          <span>
-            Showing {firstRow}–{lastRow} of {total}
-          </span>
-          {totalPages > 1 && (
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-fg-muted">
-              Page {page} of {totalPages}
-            </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            >
-              Next
-            </Button>
-          </div>
-          )}
-        </div>
-      )}
-
-    </motion.div>
+      </div>
+    </div>
   );
 }

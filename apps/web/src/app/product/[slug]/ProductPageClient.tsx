@@ -19,7 +19,7 @@ import { Check, ChevronLeft, ChevronRight, Minus, Plus, Ruler, Truck, X } from "
 import { api } from "@/lib/api";
 import { useCart } from "@/lib/cart";
 import { cn } from "@/lib/cn";
-import { trackAddToCart, trackViewContent } from "@/lib/fb-pixel";
+import { trackAddToCart, trackViewContent } from "@/lib/tracking";
 import { flyToBag } from "@/lib/fly-to-bag";
 import { formatBDT } from "@/lib/format";
 import {
@@ -32,7 +32,7 @@ import type {
   ProductVariant,
   ProductVariantOption,
 } from "@/types/shared";
-import { Button, Card, Section } from "@/components/ui";
+import { Button, Card, Section, Loader } from "@/components/ui";
 import { AnimatedPrice } from "@/components/AnimatedPrice";
 import { SectionHeader } from "@/components/SectionHeader";
 import { ProductGrid } from "@/components/ProductGrid";
@@ -71,69 +71,38 @@ function productFeatures(product: Product): Array<{ label: string; href?: string
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-export function ProductPageClient() {
+export function ProductPageClient({
+  initial,
+  children,
+}: {
+  /** Read by the server, so the page arrives complete. Absent when it could not. */
+  initial?: Product;
+  /** What follows the product. */
+  children?: ReactNode;
+}) {
   const { slug } = useParams<{ slug: string }>();
-
-  const [product, setProduct] = useState<Product | null>(null);
-  const [related, setRelated] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [fetched, setFetched] = useState<Product | null>(null);
+  const [failed, setFailed] = useState(false);
+  const product = initial ?? fetched;
+  const missing = !initial;
 
   useEffect(() => {
+    if (!missing) return;
     let cancelled = false;
-
-    async function loadProduct() {
-      setLoading(true);
-      setError(null);
-
-      try {
-        const { item } = await api.getProduct(slug);
-        if (cancelled) return;
-        setProduct(item);
-
-        try {
-          const all = await api.listProducts({ category: item.category });
-          if (!cancelled) {
-            setRelated(all.items.filter((p) => p._id !== item._id).slice(0, 4));
-          }
-        } catch {
-          if (!cancelled) setRelated([]);
-        }
-      } catch {
-        if (!cancelled) {
-          setProduct(null);
-          setRelated([]);
-          setError("Product not found.");
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-
-    void loadProduct();
+    api
+      .getProduct(slug)
+      .then(({ item }) => !cancelled && setFetched(item))
+      .catch(() => !cancelled && setFailed(true));
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [slug, missing]);
 
-  // ── Loading skeleton ──
-  if (loading) {
-    return (
-      <ProductShell>
-        <div className="grid animate-pulse items-start gap-6 sm:gap-10 lg:grid-cols-2 lg:gap-16">
-          <div className="-mx-4 aspect-square bg-bg-soft sm:mx-0 sm:rounded-[2rem]" />
-          <div className="space-y-4 sm:space-y-5">
-            <div className="h-8 rounded bg-bg-soft sm:h-12" />
-            <div className="h-7 w-36 rounded bg-bg-soft sm:h-8 sm:w-40" />
-            <div className="h-28 rounded bg-bg-soft sm:h-32" />
-          </div>
-        </div>
-      </ProductShell>
-    );
-  }
+  // ── Loading: the same sign as app/loading.tsx, which shows just before it ──
+  if (!product && !failed) return <Loader page />;
 
   // ── Error / not found ──
-  if (error || !product) {
+  if (!product) {
     return (
       <ProductShell>
         <Card tone="soft" padding="lg" className="text-center">
@@ -151,7 +120,7 @@ export function ProductPageClient() {
   return (
     <ProductShell>
       <ProductDetail key={product._id} product={product} />
-      <RelatedProductsSection products={related} />
+      {children}
     </ProductShell>
   );
 }
@@ -928,16 +897,22 @@ function ProductDescription({ description }: { description: string }) {
   if (!description) return null;
 
   const isLong = description.length > DESC_LIMIT;
-  const visible =
-    isLong && !expanded
-      ? description.slice(0, DESC_LIMIT).trimEnd() + "…"
-      : description;
+  const start = isLong ? description.slice(0, DESC_LIMIT).trimEnd() : description;
 
   return (
     <div className="border-t border-line pt-4 sm:pt-5">
       <h2 className="heading mb-2 text-sm">About this product</h2>
       <p className="whitespace-pre-line text-sm leading-relaxed text-fg-soft sm:text-base">
-        {visible}
+        {start}
+        {isLong && (
+          <>
+            {!expanded && "…"}
+            {/* On the page from the start, so Google reads all of it. */}
+            <span className={expanded ? undefined : "hidden"}>
+              {description.slice(start.length)}
+            </span>
+          </>
+        )}
       </p>
       {isLong && (
         <button
@@ -1049,7 +1024,7 @@ function StepperButton({
 
 // ─── Related Products ─────────────────────────────────────────────────────────
 
-function RelatedProductsSection({ products }: { products: Product[] }) {
+export function RelatedProductsSection({ products }: { products: Product[] }) {
   if (!products.length) return null;
 
   return (

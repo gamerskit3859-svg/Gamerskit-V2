@@ -102,14 +102,20 @@ export type PayoutParcel = {
 };
 
 /** Open a payout, match its parcels to orders, and remember which are paid. */
-export async function checkPayout(id: string, listedStatus?: string) {
+export async function checkPayout(id: string, listed: Partial<Payout> = {}) {
   const response = await steadfastService.getPaymentById(id);
   const root =
     nestedRecord(response, "payment") ?? nestedRecord(response, "data") ?? getRecord(response);
   const parcelKeys = ["consignments", "parcels", "items"];
   const found = rows(root, parcelKeys);
   const list = found.length > 0 ? found : rows(response, parcelKeys);
-  const payout = { ...readPayout(root), id };
+  const opened = readPayout(root);
+  const payout = {
+    id,
+    amount: opened.amount ?? listed.amount,
+    status: opened.status ?? listed.status,
+    paidAt: opened.paidAt ?? listed.paidAt,
+  };
   const paidAt = new Date(payout.paidAt ?? "");
   const payoutAt = Number.isNaN(paidAt.getTime()) ? new Date() : paidAt;
 
@@ -175,9 +181,13 @@ export async function checkPayout(id: string, listedStatus?: string) {
     { payoutId: id },
     {
       $set: {
-        status: listedStatus ?? payout.status,
+        status: listed.status ?? payout.status,
         parcels: parcels.length,
         problems,
+        amount: payout.amount,
+        paidAt: payoutAt,
+        cashCollected: parcels.reduce((sum, parcel) => sum + (parcel.cod ?? 0), 0),
+        charges: parcels.reduce((sum, parcel) => sum + (parcel.charge ?? 0), 0),
         checkedAt: new Date(),
       },
     },
@@ -199,7 +209,7 @@ export async function checkNewPayouts() {
     if (!list.hasMore) break;
   }
   const batch = waiting.slice(0, CHECK_AT_ONCE);
-  for (const payout of batch) await checkPayout(payout.id, payout.status);
+  for (const payout of batch) await checkPayout(payout.id, payout);
   return { checked: batch.length, remaining: waiting.length - batch.length };
 }
 

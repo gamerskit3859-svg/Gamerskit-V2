@@ -3,11 +3,11 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Bell, Box, ShoppingBag, UserPlus } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, apiErrorMessage } from "@/lib/api";
 import { getAdminToken } from "@/lib/admin-token";
 import { formatDateTime } from "@/lib/format";
 import type { NotificationItem, NotificationType } from "@/types/shared";
-import { Button, Card } from "@/components/ui";
+import { Button, Card, Loader } from "@/components/ui";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { cn } from "@/lib/cn";
 
@@ -65,7 +65,7 @@ export default function NotificationsPage() {
       const r = await api.notifications(token);
       setItems(r.items);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load notifications.");
+      setError(apiErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -83,7 +83,7 @@ export default function NotificationsPage() {
         if (!cancelled) setItems(r.items);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Failed to load notifications.");
+          setError(apiErrorMessage(err));
           setItems([]);
         }
       } finally {
@@ -167,7 +167,7 @@ export default function NotificationsPage() {
         className="divide-y divide-line overflow-hidden"
       >
         {loading ? (
-          <div className="p-8 text-sm text-fg-muted">Loading…</div>
+          <Loader />
         ) : filtered.length === 0 ? (
           <div className="p-8 text-center text-sm text-fg-muted">
             Nothing here. You&rsquo;re all caught up.

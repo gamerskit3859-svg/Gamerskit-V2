@@ -5,7 +5,7 @@ import {
   CldUploadWidget,
   type CloudinaryUploadWidgetResults,
 } from "next-cloudinary";
-import { api } from "@/lib/api";
+import { api, apiErrorMessage } from "@/lib/api";
 import { getAdminToken } from "@/lib/admin-token";
 import {
   Button,
@@ -14,11 +14,13 @@ import {
   Input,
   Select,
   Textarea,
+  Loader,
 } from "@/components/ui";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AddOnPicker } from "@/components/admin/AddOnPicker";
 import { canUpload, IconPicker } from "@/components/admin/IconPicker";
 import { CategoryIcon } from "@/components/CategoryIcon";
+import { flattenCategories } from "@/lib/categories";
 import { cn } from "@/lib/cn";
 
 interface Category {
@@ -52,16 +54,6 @@ const blankForm = {
   addOns: [] as string[],
 };
 
-function flattenCategories(
-  items: Category[],
-  depth = 0,
-): Array<Category & { depth: number }> {
-  return items.flatMap((item) => [
-    { ...item, depth },
-    ...flattenCategories(item.subcategories || [], depth + 1),
-  ]);
-}
-
 function collectDescendantIds(category: Category | undefined): Set<string> {
   const ids = new Set<string>();
   const stack = [...(category?.subcategories || [])];
@@ -94,7 +86,7 @@ export default function AdminCategories() {
       setCategories(result.items);
       setError(null);
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -145,7 +137,7 @@ export default function AdminCategories() {
       await loadCategories();
       resetForm();
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err));
     } finally {
       setIsCreating(false);
     }
@@ -159,7 +151,7 @@ export default function AdminCategories() {
       await api.deleteCategory(id, token);
       await loadCategories();
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err));
     }
   }
 
@@ -478,9 +470,7 @@ export default function AdminCategories() {
       )}
 
       {loading ? (
-        <div className="py-12 text-center text-fg-soft">
-          Loading categories...
-        </div>
+        <Loader />
       ) : categories.length === 0 ? (
         <div className="py-12 text-center text-fg-soft">
           No categories yet. Create one to get started.

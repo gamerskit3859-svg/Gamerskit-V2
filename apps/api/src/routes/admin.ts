@@ -9,18 +9,17 @@ import {
 import { ProductModel } from "../models/Product.js";
 import { UserModel } from "../models/User.js";
 import { CouponModel } from "../models/Coupon.js";
-import { AccountingOverrideModel } from "../models/AccountingOverride.js";
 import { DamagedItemModel } from "../models/DamagedItem.js";
 import { adminOnlyRequired, adminRequired, hashPassword } from "../lib/auth.js";
+import { couponPatchSchema, newCouponSchema } from "../lib/coupons.js";
+import { escapeRegex } from "../lib/escape-regex.js";
 import { setPrivateNoStore } from "../lib/http.js";
+import { moveStock, optionText, stockOf } from "../lib/stock.js";
 import { getGrossProfit } from "../services/sales.service.js";
 import {
   TIMEZONE,
-  addUtcDays,
   buildDhakaDateRangeFilter,
-  dhakaDayStartUtc,
   dhakaDateKeysBetween,
-  dhakaDateToKey,
 } from "../lib/timezone.js";
 
 const router = Router();
@@ -224,13 +223,13 @@ router.get("/delivered-products", adminOnlyRequired, async (req, res) => {
   res.json({ items });
 });
 
-router.get("/recent-orders", adminOnlyRequired, async (req, res) => {
+router.get("/recent-orders", adminOnlyRequired, async (_req, res) => {
   const items = await OrderModel.find().sort({ createdAt: -1 }).limit(10).lean();
   res.json({ items });
 });
 
 // === Reports ===
-router.get("/reports", adminRequired, async (req, res) => {
+router.get("/reports", adminOnlyRequired, async (req, res) => {
   const { from, to } = req.query as Record<string, string>;
   const dateFilter = buildDateFilter(from, to);
   const match: Record<string, unknown> = { status: { $nin: NON_REVENUE_ORDER_STATUSES } };
@@ -323,86 +322,16 @@ router.get("/reports", adminRequired, async (req, res) => {
   });
 });
 
-// === Accounting overrides (per-date-range manual entries) ===
-const customExpenseSchema = z.object({
-  id: z.string().min(1).max(64),
-  label: z.string().max(120).default(""),
-  value: z.number().min(0).default(0),
-});
-const accountingSchema = z.object({
-  shippingCharged: z.number().min(0).optional(),
-  refunds: z.number().min(0).optional(),
-  shippingExpense: z.number().min(0).optional(),
-  ads: z.number().min(0).optional(),
-  salaries: z.number().min(0).optional(),
-  other: z.number().min(0).optional(),
-  customExpenses: z.array(customExpenseSchema).max(50).optional(),
-  notes: z.string().max(2000).optional(),
-});
-
-function rangeKey(from: string, to: string): string {
-  return `${dhakaDateToKey(from)}..${dhakaDateToKey(to)}`;
-}
-
-router.get("/accounting", adminRequired, async (req, res) => {
-  const { from, to } = req.query as Record<string, string>;
-  if (!from || !to) {
-    res.status(400).json({ error: "from and to are required" });
-    return;
-  }
-  const key = rangeKey(from, to);
-  const doc = await AccountingOverrideModel.findOne({ rangeKey: key }).lean();
-  res.json({
-    item: {
-      rangeKey: key,
-      shippingCharged: doc?.shippingCharged ?? 0,
-      refunds: doc?.refunds ?? 0,
-      shippingExpense: doc?.shippingExpense ?? 0,
-      ads: doc?.ads ?? 0,
-      salaries: doc?.salaries ?? 0,
-      other: doc?.other ?? 0,
-      customExpenses: doc?.customExpenses ?? [],
-      notes: doc?.notes ?? "",
-      updatedAt: doc?.updatedAt ?? null,
-    },
-  });
-});
-
-router.put("/accounting", adminRequired, async (req, res) => {
-  const parsed = accountingSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.flatten() });
-    return;
-  }
-  const { from, to } = req.query as Record<string, string>;
-  if (!from || !to) {
-    res.status(400).json({ error: "from and to query params required" });
-    return;
-  }
-  const key = rangeKey(from, to);
-  const doc = await AccountingOverrideModel.findOneAndUpdate(
-    { rangeKey: key },
-    {
-      $set: {
-        ...parsed.data,
-        from: dhakaDayStartUtc(from),
-        to: addUtcDays(dhakaDayStartUtc(to), 1),
-        rangeKey: key,
-      },
-    },
-    { new: true, upsert: true, setDefaultsOnInsert: true },
-  ).lean();
-  res.json({ item: doc });
-});
-
 // === Customers ===
 router.get("/customers", adminRequired, async (req, res) => {
   const { q, page = "1", limit = "30" } = req.query as Record<string, string>;
-  const skip = (Math.max(1, Number(page)) - 1) * Number(limit);
-  const lim = Math.min(Number(limit) || 30, 200);
+  const lim = Math.min(Math.max(1, Number(limit) || 30), 200);
+  const skip = (Math.max(1, Number(page) || 1) - 1) * lim;
 
   // Aggregate distinct customers from orders (covers guest checkouts + registered users)
   const pipeline: PipelineStage[] = [
+    // Newest first, so the name and email are the ones last given.
+    { $sort: { createdAt: -1 } },
     {
       $group: {
         _id: { $ifNull: ["$customer.phone", "$customer.email"] },
@@ -411,24 +340,20 @@ router.get("/customers", adminRequired, async (req, res) => {
         email: { $first: "$customer.email" },
         city: { $first: "$customer.city" },
         orders: { $sum: 1 },
-        revenue: { $sum: "$total" },
+        // What was cancelled or came back was never spent.
+        revenue: {
+          $sum: { $cond: [{ $in: ["$status", NON_REVENUE_ORDER_STATUSES] }, 0, "$total"] },
+        },
         lastOrderAt: { $max: "$createdAt" },
       },
     },
   ];
   if (q) {
-    pipeline.push({
-      $match: {
-        $or: [
-          { name: { $regex: q, $options: "i" } },
-          { phone: { $regex: q, $options: "i" } },
-          { email: { $regex: q, $options: "i" } },
-        ],
-      },
-    });
+    const pattern = { $regex: escapeRegex(q.trim()), $options: "i" };
+    pipeline.push({ $match: { $or: [{ name: pattern }, { phone: pattern }, { email: pattern }] } });
   }
   const countPipeline: PipelineStage[] = [...pipeline, { $count: "n" }];
-  pipeline.push({ $sort: { revenue: -1 } });
+  pipeline.push({ $sort: { revenue: -1, _id: 1 } });
   pipeline.push({ $skip: skip });
   pipeline.push({ $limit: lim });
 
@@ -447,7 +372,10 @@ router.get("/notifications", adminRequired, async (_req, res) => {
       .sort({ createdAt: -1 })
       .limit(25)
       .lean(),
-    ProductModel.find({ stock: { $lte: 3 } })
+    ProductModel.find({
+      // A hidden product only matters while customers wait for it.
+      $or: [{ stock: { $lt: 0 } }, { stock: { $lte: 3 }, isActive: { $ne: false } }],
+    })
       .sort({ stock: 1 })
       .limit(15)
       .lean(),
@@ -478,9 +406,9 @@ router.get("/notifications", adminRequired, async (_req, res) => {
     ...lowStock.map((p) => ({
       id: `stock-${p._id}`,
       type: "low_stock" as const,
-      title: `Low stock — ${p.title}`,
-      body: `${p.stock} left`,
-      href: `/admin/inventory`,
+      title: `${p.stock < 0 ? "Buy more" : "Low stock"} — ${p.title}`,
+      body: p.stock < 0 ? `Customers are waiting for ${-p.stock}` : `${p.stock} left`,
+      href: `/admin/products?find=${encodeURIComponent(p.title)}`,
       at: p.updatedAt ?? new Date(),
     })),
     ...recentSignups.map((u) => ({
@@ -496,63 +424,14 @@ router.get("/notifications", adminRequired, async (_req, res) => {
   res.json({ items: events });
 });
 
-router.get("/inventory-summary", adminRequired, async (_req, res) => {
-  const [total, low, out, stockValueAgg] = await Promise.all([
-    ProductModel.countDocuments(),
-    ProductModel.countDocuments({ stock: { $gt: 0, $lte: 3 } }),
-    ProductModel.countDocuments({ stock: { $lte: 0 } }),
-    ProductModel.aggregate([
-      {
-        $group: {
-          _id: null,
-          value: {
-            $sum: {
-              $multiply: ["$price", { $max: ["$stock", 0] }],
-            },
-          },
-        },
-      },
-    ]),
-  ]);
-
-  res.json({
-    total,
-    low,
-    out,
-    stockValue: stockValueAgg[0]?.value ?? 0,
-  });
-});
-
-// === Inventory: stock adjust ===
-const stockAdjustSchema = z.object({
-  delta: z.number().int(),
-  reason: z.string().max(200).optional(),
-});
-
-router.post("/products/:id/stock", adminRequired, async (req, res) => {
-  const parsed = stockAdjustSchema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.flatten() });
-    return;
-  }
-  const updated = await ProductModel.findByIdAndUpdate(
-    req.params.id,
-    { $inc: { stock: parsed.data.delta } },
-    { new: true },
-  ).lean();
-  if (!updated) {
-    res.status(404).json({ error: "not found" });
-    return;
-  }
-  res.json({ item: updated });
-});
-
 // === Inventory: mark units as damaged ===
 // Decrements on-hand stock and records the loss (buyingPrice × quantity) so it
 // can be deducted from accounting and summarised on the dashboard.
 const damageSchema = z.object({
   quantity: z.number().int().min(1),
   reason: z.string().max(200).optional(),
+  // Which option broke, by group name. Needed when the product has options.
+  selected: z.record(z.string(), z.string()).default({}),
 });
 
 router.post("/products/:id/damage", adminRequired, async (req, res) => {
@@ -566,27 +445,29 @@ router.post("/products/:id/damage", adminRequired, async (req, res) => {
     res.status(404).json({ error: "not found" });
     return;
   }
-  const { quantity, reason } = parsed.data;
+  const { quantity, reason, selected } = parsed.data;
+  if (stockOf(product, selected) === null) {
+    res.status(400).json({ error: "Choose which option is damaged." });
+    return;
+  }
   const unitCost = product.buyingPrice ?? 0;
-  const totalCost = unitCost * quantity;
+  await moveStock([{ productId: String(product._id), selected, change: -quantity, unitCost }], {
+    reason: "damaged",
+    note: reason || undefined,
+    byEmail: req.user?.email,
+  });
+  const damaged = await DamagedItemModel.create({
+    productId: product._id,
+    title: product.title,
+    option: optionText(Object.entries(selected).map(([group, value]) => ({ group, value }))),
+    quantity,
+    unitCost,
+    totalCost: unitCost * quantity,
+    reason: reason ?? "",
+  });
+  const item = await ProductModel.findById(product._id).lean();
 
-  const [updated, damaged] = await Promise.all([
-    ProductModel.findByIdAndUpdate(
-      req.params.id,
-      { $inc: { stock: -quantity } },
-      { new: true },
-    ).lean(),
-    DamagedItemModel.create({
-      productId: product._id,
-      title: product.title,
-      quantity,
-      unitCost,
-      totalCost,
-      reason: reason ?? "",
-    }),
-  ]);
-
-  res.status(201).json({ item: updated, damaged });
+  res.status(201).json({ item, damaged });
 });
 
 // Recent damaged write-offs (optionally filtered by date range).
@@ -621,16 +502,7 @@ router.get("/damaged", adminRequired, async (req, res) => {
 });
 
 // === Coupons CRUD ===
-const couponSchema = z.object({
-  code: z.string().min(2),
-  type: z.enum(["percent", "fixed"]),
-  value: z.number().min(0),
-  minOrder: z.number().min(0).optional(),
-  maxRedemptions: z.number().int().min(0).optional(),
-  startsAt: z.string().optional(),
-  endsAt: z.string().optional(),
-  active: z.boolean().optional(),
-});
+const firstProblem = (error: z.ZodError) => error.issues[0]?.message ?? "Check what you typed.";
 
 router.get("/coupons", adminRequired, async (_req, res) => {
   const items = await CouponModel.find().sort({ createdAt: -1 }).lean();
@@ -638,23 +510,29 @@ router.get("/coupons", adminRequired, async (_req, res) => {
 });
 
 router.post("/coupons", adminRequired, async (req, res) => {
-  const parsed = couponSchema.safeParse(req.body);
+  const parsed = newCouponSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.flatten() });
+    res.status(400).json({ error: firstProblem(parsed.error) });
     return;
   }
-  try {
-    const created = await CouponModel.create(parsed.data);
-    res.status(201).json({ item: created });
-  } catch (err) {
-    res.status(400).json({ error: (err as Error).message });
+  if (await CouponModel.exists({ code: parsed.data.code.toUpperCase() })) {
+    res.status(409).json({ error: "There is already a coupon with this code." });
+    return;
   }
+  res.status(201).json({ item: await CouponModel.create(parsed.data) });
 });
 
 router.patch("/coupons/:id", adminRequired, async (req, res) => {
-  const updated = await CouponModel.findByIdAndUpdate(req.params.id, req.body, {
-    new: true,
-  }).lean();
+  const parsed = couponPatchSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: firstProblem(parsed.error) });
+    return;
+  }
+  const updated = await CouponModel.findByIdAndUpdate(
+    req.params.id,
+    { $set: parsed.data },
+    { new: true },
+  ).lean();
   if (!updated) {
     res.status(404).json({ error: "not found" });
     return;
@@ -694,11 +572,8 @@ router.get("/users", adminOnlyRequired, async (req, res) => {
   const filter: Record<string, unknown> = {};
   if (role && role !== "all") filter.role = role;
   if (q) {
-    filter.$or = [
-      { email: { $regex: q, $options: "i" } },
-      { name: { $regex: q, $options: "i" } },
-      { phone: { $regex: q, $options: "i" } },
-    ];
+    const pattern = { $regex: escapeRegex(q.trim()), $options: "i" };
+    filter.$or = [{ email: pattern }, { name: pattern }, { phone: pattern }];
   }
   const items = await UserModel.find(filter)
     .select("email name phone role createdAt")
@@ -752,6 +627,10 @@ router.patch("/users/:id", adminOnlyRequired, async (req, res) => {
     res.status(400).json({ error: parsed.error.flatten() });
     return;
   }
+  if (parsed.data.role && parsed.data.role !== "admin" && req.user?.sub === req.params.id) {
+    res.status(400).json({ error: "You cannot take away your own admin role." });
+    return;
+  }
   const update: Record<string, unknown> = {};
   if (parsed.data.role) update.role = parsed.data.role;
   if (parsed.data.name !== undefined) update.name = parsed.data.name;
@@ -769,7 +648,7 @@ router.patch("/users/:id", adminOnlyRequired, async (req, res) => {
 
 router.delete("/users/:id", adminOnlyRequired, async (req, res) => {
   if (req.user?.sub === req.params.id) {
-    res.status(400).json({ error: "cannot delete yourself" });
+    res.status(400).json({ error: "You cannot remove yourself." });
     return;
   }
   await UserModel.findByIdAndDelete(req.params.id);

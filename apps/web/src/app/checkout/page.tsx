@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, Sparkles } from "lucide-react";
 import { useCart } from "@/lib/cart";
+import { useFreshCart } from "@/lib/use-fresh-cart";
 import { useAuth } from "@/lib/auth";
 import { formatBDT } from "@/lib/format";
 import {
@@ -15,7 +16,7 @@ import {
   track,
   trackInitiateCheckout,
   trackPurchase,
-} from "@/lib/fb-pixel";
+} from "@/lib/tracking";
 import { api, apiErrorMessage } from "@/lib/api";
 import { getOrderDeliveryCharge } from "@/lib/delivery";
 import {
@@ -94,6 +95,7 @@ interface AppliedCoupon {
 
 export default function CheckoutPage() {
   const router = useRouter();
+  useFreshCart();
   const lines = useCart((s) => s.lines);
   const subtotal = useCart((s) => s.subtotal());
   const clear = useCart((s) => s.clear);
@@ -104,9 +106,7 @@ export default function CheckoutPage() {
   // Problems show once the shopper has tried to order, then follow the typing.
   const [showErrors, setShowErrors] = useState(false);
 
-  // Pre-fill name/phone/email from the signed-in customer's profile so they
-  // don't have to retype it. Reads the auth store once on mount; the persist
-  // Prefill from the in-memory cookie-backed auth session when available.
+  // A signed-in customer does not have to type what their profile already says.
   const [form, setForm] = useState<CheckoutForm>(() => {
     const u = useAuth.getState().user;
     return {
@@ -311,8 +311,6 @@ export default function CheckoutPage() {
           lastName: form.name.split(" ").slice(1).join(" "),
         },
       });
-
-      void eventId;
 
       setSuccess({
         orderNumber: order.orderNumber,

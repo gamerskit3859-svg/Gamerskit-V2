@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
+import { env } from "../env.js";
+import { readGoogleProfile, type GoogleProfile } from "../lib/google.js";
 import { UserModel } from "../models/User.js";
 import { OrderModel } from "../models/Order.js";
 import { PUBLIC_ORDER_FIELDS, toPublicOrder } from "../lib/public-order.js";
@@ -21,20 +23,7 @@ const credSchema = z.object({
   phone: z.string().optional(),
 });
 
-const oauthSchema = z.object({
-  email: z.string().email(),
-  name: z.string(),
-  avatar: z.string().optional(),
-  provider: z.enum(["google", "facebook"]),
-  providerId: z.string(),
-});
-
-async function signInGoogleUser(profile: {
-  email: string;
-  name: string;
-  avatar?: string;
-  providerId: string;
-}) {
+async function signInGoogleUser(profile: GoogleProfile) {
   let user = await UserModel.findOne({ googleId: profile.providerId });
 
   if (!user) {
@@ -103,58 +92,24 @@ router.post("/login", async (req, res) => {
   });
 });
 
-// OAuth endpoints
 router.post("/oauth/google", async (req, res) => {
-  const parsed = oauthSchema.safeParse({ ...req.body, provider: "google" });
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.flatten() });
+  const accessToken = z.string().min(1).max(4096).safeParse(req.body?.accessToken);
+  if (!accessToken.success) {
+    res.status(400).json({ error: "Google sign-in did not finish. Please try again." });
+    return;
+  }
+  if (!env.GOOGLE_CLIENT_ID) {
+    console.error("[auth] Google sign-in is off: set GOOGLE_CLIENT_ID on the API.");
+    res.status(503).json({ error: "Google sign-in is not available right now." });
+    return;
+  }
+  const profile = await readGoogleProfile(accessToken.data);
+  if (!profile) {
+    res.status(401).json({ error: "Google did not confirm this sign-in. Please try again." });
     return;
   }
 
-  const user = await signInGoogleUser({
-    email: parsed.data.email,
-    name: parsed.data.name,
-    avatar: parsed.data.avatar,
-    providerId: parsed.data.providerId,
-  });
-
-  const token = signToken({ sub: String(user._id), email: user.email, role: user.role });
-  setAuthCookie(res, token);
-  res.json({
-    token,
-    user: { id: user._id, email: user.email, role: user.role, name: user.name },
-  });
-});
-
-router.post("/oauth/facebook", async (req, res) => {
-  const parsed = oauthSchema.safeParse({ ...req.body, provider: "facebook" });
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.flatten() });
-    return;
-  }
-
-  let user = await UserModel.findOne({ facebookId: parsed.data.providerId });
-  
-  if (!user) {
-    // Try to find by email
-    user = await UserModel.findOne({ email: parsed.data.email });
-    if (user) {
-      // Link Facebook account to existing user
-      user.facebookId = parsed.data.providerId;
-      if (!user.avatar) user.avatar = parsed.data.avatar ?? "";
-      await user.save();
-    } else {
-      // Create new user
-      user = await UserModel.create({
-        email: parsed.data.email,
-        name: parsed.data.name,
-        avatar: parsed.data.avatar ?? "",
-        facebookId: parsed.data.providerId,
-        role: "customer",
-      });
-    }
-  }
-
+  const user = await signInGoogleUser(profile);
   const token = signToken({ sub: String(user._id), email: user.email, role: user.role });
   setAuthCookie(res, token);
   res.json({

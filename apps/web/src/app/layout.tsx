@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { Archivo } from "next/font/google";
-import Script from "next/script";
 import { Suspense } from "react";
 import "./globals.css";
-import { AuthProviders } from "@/components/AuthProviders";
 import { MotionProvider } from "@/components/MotionProvider";
 import { AnalyticsTracker } from "@/components/AnalyticsTracker";
 import { SiteChrome } from "@/components/SiteChrome";
+import { TAGS_SCRIPT } from "@/lib/ad-tags-script";
 import { THEME_SCRIPT } from "@/lib/theme-script";
 import {
   DEFAULT_DESCRIPTION,
@@ -70,9 +69,6 @@ export const metadata: Metadata = {
   },
 };
 
-const PIXEL_ID = process.env.NEXT_PUBLIC_FB_PIXEL_ID || "649455848240895";
-const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID;
-
 const storeJsonLd = {
   "@context": "https://schema.org",
   "@type": "OnlineStore",
@@ -110,16 +106,7 @@ export default function RootLayout({
       suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-        {GTM_ID && (
-          <Script id="gtm-init" strategy="afterInteractive">
-            {`(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;if(f&&f.parentNode){f.parentNode.insertBefore(j,f)}else{d.head.appendChild(j)}})(window,document,'script','dataLayer','${GTM_ID}');`}
-          </Script>
-        )}
-        {PIXEL_ID && (
-          <Script id="fb-pixel" strategy="afterInteractive">
-            {`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];if(s&&s.parentNode){s.parentNode.insertBefore(t,s)}else{b.head.appendChild(t)}}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${PIXEL_ID}');`}
-          </Script>
-        )}
+        <script dangerouslySetInnerHTML={{ __html: TAGS_SCRIPT }} />
         <script
           id="store-jsonld"
           type="application/ld+json"
@@ -132,37 +119,12 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col bg-[var(--bg)] text-[var(--fg)]">
-        <AuthProviders>
         <MotionProvider>
           <Suspense fallback={null}>
             <AnalyticsTracker />
           </Suspense>
-          {GTM_ID && (
-            <noscript>
-              <iframe
-                src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`}
-                height="0"
-                width="0"
-                style={{ display: "none", visibility: "hidden" }}
-                title="gtm-noscript"
-              />
-            </noscript>
-          )}
-          {PIXEL_ID && (
-            <noscript>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                height="1"
-                width="1"
-                style={{ display: "none" }}
-                src={`https://www.facebook.com/tr?id=${PIXEL_ID}&ev=PageView&noscript=1`}
-                alt=""
-              />
-            </noscript>
-          )}
           <SiteChrome>{children}</SiteChrome>
         </MotionProvider>
-        </AuthProviders>
       </body>
     </html>
   );

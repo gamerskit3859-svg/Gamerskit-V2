@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { OrderModel } from "../models/Order.js";
+import { OrderModel, TERMINAL_ORDER_STATUSES } from "../models/Order.js";
 import {
   mapGamersKitOrderToSteadfast,
   steadfastService,
@@ -59,6 +59,7 @@ export async function sendOrderToCourier(orderId: string) {
     {
       _id: orderId,
       courier: null,
+      status: { $nin: TERMINAL_ORDER_STATUSES },
       $or: [
         { courierSendingAt: null },
         { courierSendingAt: { $lt: new Date(now.getTime() - CLAIM_MS) } },
@@ -69,8 +70,15 @@ export async function sendOrderToCourier(orderId: string) {
   ).lean();
 
   if (!order) {
-    const existing = await OrderModel.findById(orderId).select("courier").lean();
+    const existing = await OrderModel.findById(orderId).select("courier status").lean();
     if (!existing) throw new SteadfastApiError("order not found", 404, null);
+    if (!existing.courier && TERMINAL_ORDER_STATUSES.includes(existing.status)) {
+      throw new SteadfastApiError(
+        `This order is ${existing.status}, so there is nothing to send.`,
+        409,
+        null,
+      );
+    }
     throw new SteadfastApiError(
       existing.courier
         ? "This order has already been sent to Steadfast."

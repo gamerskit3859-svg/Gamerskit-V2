@@ -13,7 +13,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { api, type DemoVideoItem, type GoobliqueHero } from "@/lib/api";
+import { api, type DemoVideoItem, type GoobliqueHero, apiErrorMessage } from "@/lib/api";
 import { getAdminToken } from "@/lib/admin-token";
 import { formatDate } from "@/lib/format";
 import { Button, Card, FieldLabel, Input, Textarea } from "@/components/ui";
@@ -108,7 +108,7 @@ export default function AdminPortfolioCms() {
       setHeroDraft(heroResult);
       setVideos(videosResult.items || []);
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -179,7 +179,7 @@ export default function AdminPortfolioCms() {
       if (heroFileInputRef.current) heroFileInputRef.current.value = "";
       setSuccess("Hero content saved.");
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err));
     } finally {
       setSavingHero(false);
     }
@@ -277,7 +277,7 @@ export default function AdminPortfolioCms() {
       if (fileInputRef.current) fileInputRef.current.value = "";
       void loadData();
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err));
     } finally {
       setSavingVideo(false);
     }
@@ -314,7 +314,7 @@ export default function AdminPortfolioCms() {
       setVideos(result.items || []);
       setSuccess("Video order saved.");
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err));
       void loadData();
     } finally {
       setSavingOrder(false);
@@ -340,7 +340,7 @@ export default function AdminPortfolioCms() {
       setVideos((prev) => prev.filter((item) => item._id !== video._id));
       setSuccess("Demo video deleted.");
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err));
     } finally {
       setDeletingId(null);
     }
@@ -399,8 +399,8 @@ export default function AdminPortfolioCms() {
 
         {loading ? (
           <div className="space-y-3">
-            <div className="h-5 w-1/3 animate-pulse rounded bg-bg-soft" />
-            <div className="h-5 w-2/3 animate-pulse rounded bg-bg-soft" />
+            <div className="h-5 w-1/3 shimmer rounded bg-bg-soft" />
+            <div className="h-5 w-2/3 shimmer rounded bg-bg-soft" />
           </div>
         ) : editingHero ? (
           <form onSubmit={saveHero} className="grid gap-4">
@@ -567,10 +567,10 @@ export default function AdminPortfolioCms() {
               <div
                 key={key}
                 className="overflow-hidden rounded-lg border border-line">
-                <div className="aspect-video animate-pulse bg-bg-soft" />
+                <div className="aspect-video shimmer bg-bg-soft" />
                 <div className="space-y-2 p-4">
-                  <div className="h-4 w-2/3 animate-pulse rounded bg-bg-soft" />
-                  <div className="h-3 w-1/3 animate-pulse rounded bg-bg-soft" />
+                  <div className="h-4 w-2/3 shimmer rounded bg-bg-soft" />
+                  <div className="h-3 w-1/3 shimmer rounded bg-bg-soft" />
                 </div>
               </div>
             ))}

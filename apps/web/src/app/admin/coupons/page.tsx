@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { api } from "@/lib/api";
+import { api, apiErrorMessage } from "@/lib/api";
 import { getAdminToken } from "@/lib/admin-token";
-import { formatBDT, formatDateTime } from "@/lib/format";
+import { dhakaDay, formatBDT, formatDate } from "@/lib/format";
 import type { Coupon } from "@/types/shared";
 import {
   Button,
@@ -11,6 +11,7 @@ import {
   FieldLabel,
   Input,
   Select,
+  Loader,
 } from "@/components/ui";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { cn } from "@/lib/cn";
@@ -58,7 +59,7 @@ export default function CouponsPage() {
         if (!cancelled) setItems(r.items);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Failed to load coupons.");
+          setError(apiErrorMessage(err));
           setItems([]);
         }
       } finally {
@@ -78,8 +79,8 @@ export default function CouponsPage() {
       value: c.value,
       minOrder: c.minOrder ?? 0,
       maxRedemptions: c.maxRedemptions ?? 0,
-      startsAt: c.startsAt ? c.startsAt.slice(0, 10) : "",
-      endsAt: c.endsAt ? c.endsAt.slice(0, 10) : "",
+      startsAt: c.startsAt ? dhakaDay(c.startsAt) : "",
+      endsAt: c.endsAt ? dhakaDay(c.endsAt) : "",
       active: c.active,
     });
     setOpenCreate(true);
@@ -101,10 +102,11 @@ export default function CouponsPage() {
       code: draft.code.trim().toUpperCase(),
       type: draft.type,
       value: Number(draft.value),
-      minOrder: Number(draft.minOrder) || undefined,
-      maxRedemptions: Number(draft.maxRedemptions) || undefined,
-      startsAt: draft.startsAt || undefined,
-      endsAt: draft.endsAt || undefined,
+      // 0 and null, not left out: that is what takes an old limit off.
+      minOrder: Number(draft.minOrder) || 0,
+      maxRedemptions: Number(draft.maxRedemptions) || 0,
+      startsAt: draft.startsAt || null,
+      endsAt: draft.endsAt || null,
       active: draft.active,
     };
     try {
@@ -119,7 +121,7 @@ export default function CouponsPage() {
       }
       setOpenCreate(false);
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -133,7 +135,7 @@ export default function CouponsPage() {
       const r = await api.updateCoupon(c._id, { active: !c.active }, token);
       setItems((prev) => prev.map((x) => (x._id === c._id ? r.item : x)));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update coupon.");
+      setError(apiErrorMessage(err));
     }
   }
 
@@ -146,7 +148,7 @@ export default function CouponsPage() {
       await api.deleteCoupon(c._id, token);
       setItems((prev) => prev.filter((x) => x._id !== c._id));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete coupon.");
+      setError(apiErrorMessage(err));
     }
   }
 
@@ -170,7 +172,7 @@ export default function CouponsPage() {
 
       <Card tone="soft" padding="none" className="overflow-hidden">
         {loading ? (
-          <div className="p-8 text-sm text-fg-muted">Loading…</div>
+          <Loader />
         ) : items.length === 0 ? (
           <div className="p-8 text-center text-sm text-fg-muted">
             No coupons yet — create your first one.
@@ -211,8 +213,8 @@ export default function CouponsPage() {
                     Redeemed {c.redeemed}
                     {c.maxRedemptions ? ` / ${c.maxRedemptions}` : ""}
                     {" · "}
-                    {c.startsAt ? formatDateTime(c.startsAt) : "any"} →{" "}
-                    {c.endsAt ? formatDateTime(c.endsAt) : "any"}
+                    {c.startsAt ? formatDate(c.startsAt) : "any"} →{" "}
+                    {c.endsAt ? formatDate(c.endsAt) : "any"}
                   </p>
                   <div className="mt-2 flex gap-2">
                     <button
@@ -267,8 +269,8 @@ export default function CouponsPage() {
                       {c.maxRedemptions ? ` / ${c.maxRedemptions}` : ""}
                     </td>
                     <td className="px-4 py-3 text-xs text-fg-muted">
-                      {c.startsAt ? formatDateTime(c.startsAt) : "any"} →{" "}
-                      {c.endsAt ? formatDateTime(c.endsAt) : "any"}
+                      {c.startsAt ? formatDate(c.startsAt) : "any"} →{" "}
+                      {c.endsAt ? formatDate(c.endsAt) : "any"}
                     </td>
                     <td className="px-4 py-3">
                       <button

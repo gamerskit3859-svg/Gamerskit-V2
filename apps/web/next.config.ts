@@ -18,11 +18,35 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "images.unsplash.com" },
     ],
   },
-  // The shop keeps its state in the query. Older links and search results
-  // still point at /shop/rc-car.
+  // Finish the title and description before sending a page, so everything that
+  // reads it finds them, and a product page does not start on the loading sign.
+  htmlLimitedBots: /.*/,
   async redirects() {
     return [
-      { source: "/shop/:category", destination: "/shop?category=:category", permanent: false },
+      // One address for the shop, so Google does not see two copies of it.
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.gamerskitbd.com" }],
+        destination: "https://gamerskitbd.com/:path*",
+        permanent: true,
+      },
+      // The shop keeps its state in the query. Older links and search results
+      // still point at /shop/rc-car.
+      { source: "/shop/:category", destination: "/shop?category=:category", permanent: true },
+      { source: "/admin/hero", destination: "/admin/media", permanent: false },
+      { source: "/admin/users", destination: "/admin/staff", permanent: false },
+      { source: "/admin/inventory", destination: "/admin/products", permanent: false },
+    ];
+  },
+  // Nobody may show these inside their own page and trick an admin into a click.
+  async headers() {
+    const headers = [
+      { key: "X-Frame-Options", value: "DENY" },
+      { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+    ];
+    return [
+      { source: "/connect", headers },
+      { source: "/admin/:path*", headers },
     ];
   },
   experimental: {

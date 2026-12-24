@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { api } from "@/lib/api";
+import { api, apiErrorMessage } from "@/lib/api";
 import { getAdminToken } from "@/lib/admin-token";
 import { formatBDT, formatDateTime } from "@/lib/format";
 import { useDebouncedSearch } from "@/lib/hooks";
 import type { AdminCustomer } from "@/types/shared";
-import { Button, Card, Input } from "@/components/ui";
+import { Button, Card, Input, Loader } from "@/components/ui";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 const PAGE_SIZE = 30;
@@ -40,7 +40,7 @@ export default function CustomersPage() {
         setTotal(r.total);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Failed to load customers.");
+          setError(apiErrorMessage(err));
           setItems([]);
           setTotal(0);
         }
@@ -87,7 +87,7 @@ export default function CustomersPage() {
 
       <Card tone="soft" padding="none" className="overflow-hidden">
         {loading ? (
-          <div className="p-8 text-sm text-fg-muted">Loading…</div>
+          <Loader />
         ) : items.length === 0 ? (
           <div className="p-8 text-center text-sm text-fg-muted">
             No customers match.

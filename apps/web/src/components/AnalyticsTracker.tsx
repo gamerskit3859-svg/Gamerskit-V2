@@ -2,7 +2,7 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { trackPageView } from "@/lib/fb-pixel";
+import { trackPageView } from "@/lib/tracking";
 
 export function AnalyticsTracker() {
   const pathname = usePathname();

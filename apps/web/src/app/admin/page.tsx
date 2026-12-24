@@ -15,7 +15,7 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import { api, type CategoryItem } from "@/lib/api";
+import { api, type CategoryItem, apiErrorMessage } from "@/lib/api";
 import { getAdminToken } from "@/lib/admin-token";
 import { useAuth } from "@/lib/auth";
 import { getBalanceAmount } from "@/lib/courier";
@@ -27,7 +27,7 @@ import {
   type DateRange,
 } from "@/components/admin/DateRangePicker";
 import type { Order } from "@/types/shared";
-import { Input, LinkButton, Card as UICard, Pill, StatCard } from "@/components/ui";
+import { Input, LinkButton, Card as UICard, Pill, StatCard, Loader } from "@/components/ui";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { cn } from "@/lib/cn";
@@ -38,7 +38,7 @@ type DeliveredProduct = Awaited<
 >["items"][number];
 
 export default function AdminDashboard() {
-  const user = useAuth((s) => s.user);
+  const role = useAuth((s) => s.user?.role);
   const [range, setRange] = useState<DateRange>(defaultRange());
   const [stats, setStats] = useState<Stats | null>(null);
   const [recent, setRecent] = useState<Order[]>([]);
@@ -61,29 +61,12 @@ export default function AdminDashboard() {
     async function run() {
       const token = getAdminToken();
       if (!token) return;
-      // Wait until the session role is resolved. AdminShell populates `user`
-      // asynchronously via api.me(); firing admin-only requests while the role
-      // is still unknown (or for a non-admin session that is about to be
-      // redirected away) produces spurious 403 "admin only" responses.
-      if (!user) return;
+      // These figures are the owner's. AdminShell reads the role a moment after
+      // the page opens, and sends staff on to the orders.
+      if (role !== "admin") return;
       setLoading(true);
       setError(null);
       try {
-        if (user.role === "staff") {
-          const pending = await api.listOrdersAdmin(
-            { status: "confirmed", page: 1, limit: 12 },
-            token,
-          );
-          if (cancelled) return;
-          setRecent(pending.items);
-          return;
-        }
-
-        // Dashboard KPIs and the courier balance are admin-only. Non-admin
-        // sessions never render this view (AdminShell redirects them), so skip
-        // the requests rather than let them 403.
-        if (user.role !== "admin") return;
-
         const [
           statsResult,
           topResult,
@@ -133,7 +116,7 @@ export default function AdminDashboard() {
           setError("Some dashboard data could not be loaded. Please refresh.");
         }
       } catch (err) {
-        setError((err as Error).message);
+        setError(apiErrorMessage(err));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -142,113 +125,7 @@ export default function AdminDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [range.from, range.to, deliveredRange.from, deliveredRange.to, user?.role]);
-
-  if (user?.role === "staff") {
-    return (
-      <div>
-        <AdminPageHeader
-          title="Open orders"
-          description="Orders waiting for confirmation or processing."
-          actions={
-            <LinkButton href="/admin/orders/new">+ Custom order</LinkButton>
-          }
-        />
-
-        {error && (
-          <UICard tone="soft" padding="sm" className="mb-6 text-sm text-red-600">
-            {error}
-          </UICard>
-        )}
-
-        <PanelCard title="Open orders" Icon={ClipboardList}>
-          {loading ? (
-            <div className="text-sm text-fg-muted">Loading pending orders...</div>
-          ) : recent.length === 0 ? (
-            <div className="text-sm text-fg-muted">No pending orders right now.</div>
-          ) : (
-            <>
-            {/* Below md the six columns stack into a card per order. */}
-            <ul className="divide-y divide-line md:hidden">
-              {recent.map((o) => (
-                <li key={o._id} className="py-3 first:pt-0">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">
-                        {o.customer?.name ?? "Customer"}
-                      </p>
-                      <p className="truncate text-xs text-fg-muted">
-                        {o.customer?.phone ?? "No phone"} · {o.orderNumber}
-                      </p>
-                    </div>
-                    <span className="shrink-0 text-sm font-semibold">
-                      {formatBDT(o.total)}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 flex items-center justify-between gap-2">
-                    <span className="text-[11px] capitalize text-fg-soft">
-                      {o.status.replace(/_/g, " ")} ·{" "}
-                      {formatDateTime(o.createdAt)}
-                    </span>
-                    <Link
-                      href={`/admin/orders/${o._id}`}
-                      className="shrink-0 text-xs font-semibold text-blue-600"
-                    >
-                      View
-                    </Link>
-                  </div>
-                </li>
-              ))}
-            </ul>
-
-            <div className="hidden overflow-x-auto md:block">
-              <table className="min-w-[720px] w-full text-sm">
-                <thead className="text-left text-xs text-fg-soft">
-                  <tr>
-                    <th className="py-2 pr-3">Order</th>
-                    <th className="py-2 pr-3">Customer</th>
-                    <th className="py-2 pr-3">Total</th>
-                    <th className="py-2 pr-3">Status</th>
-                    <th className="py-2 pr-3">Placed</th>
-                    <th className="py-2 pr-3 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recent.map((o) => (
-                    <tr key={o._id} className="border-t border-line">
-                      <td className="py-2 pr-3 font-mono text-xs">
-                        {o.orderNumber}
-                      </td>
-                      <td className="py-2 pr-3">
-                        <div className="font-medium">{o.customer?.name ?? "Customer"}</div>
-                        <div className="text-xs text-fg-muted">
-                          {o.customer?.phone ?? "No phone"}
-                        </div>
-                      </td>
-                      <td className="py-2 pr-3">{formatBDT(o.total)}</td>
-                      <td className="py-2 pr-3 capitalize">{o.status}</td>
-                      <td className="py-2 pr-3 text-fg-soft">
-                        {formatDateTime(o.createdAt)}
-                      </td>
-                      <td className="py-2 pr-3 text-right">
-                        <Link
-                          href={`/admin/orders/${o._id}`}
-                          className="font-medium text-blue-600 hover:text-blue-800"
-                        >
-                          View
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            </>
-          )}
-        </PanelCard>
-      </div>
-    );
-  }
+  }, [range.from, range.to, deliveredRange.from, deliveredRange.to, role]);
 
   return (
     <div>
@@ -328,11 +205,11 @@ export default function AdminDashboard() {
 
       <div className="mt-8 grid gap-5 lg:grid-cols-[1.4fr_1fr]">
         <PanelCard title="Revenue per day" Icon={ChartColumn}>
-          <RevenueChart data={stats?.revenueByDay ?? []} />
+          <RevenueChart data={stats?.revenueByDay ?? []} loading={loading} />
         </PanelCard>
         <PanelCard title="Top products" Icon={Trophy}>
           {top.length === 0 ? (
-            <Empty />
+            <Empty loading={loading} />
           ) : (
             <ul className="divide-y divide-line">
               {top.slice(0, 6).map((t) => (
@@ -384,8 +261,8 @@ export default function AdminDashboard() {
             Accounting
           </Link>
           . Mark damaged stock from{" "}
-          <Link href="/admin/inventory" className="underline underline-offset-2">
-            Inventory
+          <Link href="/admin/products" className="underline underline-offset-2">
+            Products
           </Link>
           .
         </p>
@@ -394,7 +271,7 @@ export default function AdminDashboard() {
       <PanelCard title="Categories" Icon={Shapes} className="mt-5">
         <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {categories.length === 0 ? (
-            <Empty />
+            <Empty loading={loading} />
           ) : (
             categories.slice(0, 8).map((cat) => (
               <Link
@@ -425,7 +302,7 @@ export default function AdminDashboard() {
 
       <PanelCard title="Recent orders" Icon={ClipboardList} className="mt-5">
         {recent.length === 0 ? (
-          <Empty />
+          <Empty loading={loading} />
         ) : (
           <>
           {/* Below md the six columns stack into a card per order. */}
@@ -565,7 +442,7 @@ function DeliveredProducts({
       </div>
 
       {loading ? (
-        <div className="text-sm text-fg-muted">Loading delivered products...</div>
+        <Loader />
       ) : items.length === 0 ? (
         <div className="text-sm text-fg-muted">
           No orders were delivered in this window.
@@ -632,7 +509,8 @@ function DeliveredProducts({
   );
 }
 
-function Empty() {
+function Empty({ loading }: { loading: boolean }) {
+  if (loading) return <Loader />;
   return (
     <div className="text-sm text-fg-muted">No data for this range.</div>
   );
@@ -660,7 +538,11 @@ function DamagedStat({
           tone === "negative" && "text-red-600",
         )}
       >
-        {loading ? "…" : value}
+        {loading ? (
+          <span className="shimmer my-1 block h-[1em] w-24 max-w-full rounded-md bg-line" />
+        ) : (
+          value
+        )}
       </div>
     </div>
   );
@@ -668,10 +550,12 @@ function DamagedStat({
 
 function RevenueChart({
   data,
+  loading,
 }: {
   data: Array<{ _id: string; total: number; orders: number }>;
+  loading: boolean;
 }) {
-  if (data.length === 0) return <Empty />;
+  if (data.length === 0) return <Empty loading={loading} />;
   const max = Math.max(...data.map((d) => d.total), 1);
   const total = data.reduce((sum, day) => sum + day.total, 0);
   const orders = data.reduce((sum, day) => sum + day.orders, 0);

@@ -5,25 +5,24 @@ import { useCallback, useEffect, useState, type SyntheticEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
+  Bot,
   Calculator,
   ChevronLeft,
   ClipboardList,
-  FilePlus2,
   IdCard,
   Images,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   Menu,
   MessageCircle,
   Moon,
   Package,
   Shapes,
-  ShieldCheck,
   Sun,
   TicketPercent,
   Truck,
   Users,
-  Warehouse,
   X,
 } from "lucide-react";
 import { toggleTheme, useTheme } from "@/lib/theme";
@@ -32,27 +31,56 @@ import {
   clearAdminToken,
   setAdminToken,
 } from "@/lib/admin-token";
-import { useAuth } from "@/lib/auth";
-import { COOKIE_SESSION } from "@/lib/auth";
+import { COOKIE_SESSION, useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import type { UserRole } from "@/types/shared";
+import { Loader } from "@/components/ui";
 
+const BOTH: UserRole[] = ["admin", "staff"];
+const ADMIN: UserRole[] = ["admin"];
+
+/** The menu, in the order a day goes: sell, stock, money, then the setup. */
 const NAV = [
-  { href: "/admin", label: "Dashboard", Icon: LayoutDashboard, roles: ["admin"] },
-  { href: "/admin/orders", label: "Orders", Icon: ClipboardList, roles: ["admin", "staff"] },
-  { href: "/admin/orders/new", label: "New custom order", Icon: FilePlus2, roles: ["admin", "staff"] },
-  { href: "/admin/products", label: "Products", Icon: Package, roles: ["admin", "staff"] },
-  { href: "/admin/hero", label: "Hero Section", Icon: Images, roles: ["admin", "staff"] },
-  { href: "/admin/contact", label: "Contact Channels", Icon: MessageCircle, roles: ["admin", "staff"] },
-  { href: "/admin/categories", label: "Categories", Icon: Shapes, roles: ["admin", "staff"] },
-  { href: "/admin/inventory", label: "Inventory", Icon: Warehouse, roles: ["admin", "staff"] },
-  { href: "/admin/customers", label: "Customers", Icon: Users, roles: ["admin", "staff"] },
-  { href: "/admin/coupons", label: "Coupons", Icon: TicketPercent, roles: ["admin", "staff"] },
-  { href: "/admin/reports", label: "Accounting", Icon: Calculator, roles: ["admin", "staff"] },
-  { href: "/admin/courier", label: "Courier", Icon: Truck, roles: ["admin"] },
-  { href: "/admin/users", label: "Users & Roles", Icon: ShieldCheck, roles: ["admin"] },
-  { href: "/admin/staff", label: "Staff", Icon: IdCard, roles: ["admin"] },
-  { href: "/admin/notifications", label: "Notifications", Icon: Bell, roles: ["admin", "staff"] },
+  {
+    items: [{ href: "/admin", label: "Dashboard", Icon: LayoutDashboard, roles: ADMIN }],
+  },
+  {
+    title: "Sales",
+    items: [
+      { href: "/admin/orders", label: "Orders", Icon: ClipboardList, roles: BOTH },
+      { href: "/admin/customers", label: "Customers", Icon: Users, roles: BOTH },
+      { href: "/admin/coupons", label: "Coupons", Icon: TicketPercent, roles: BOTH },
+    ],
+  },
+  {
+    title: "Products",
+    items: [
+      { href: "/admin/products", label: "Products", Icon: Package, roles: BOTH },
+      { href: "/admin/categories", label: "Categories", Icon: Shapes, roles: BOTH },
+    ],
+  },
+  {
+    title: "Money",
+    items: [
+      { href: "/admin/reports", label: "Accounting", Icon: Calculator, roles: ADMIN },
+      { href: "/admin/courier", label: "Courier", Icon: Truck, roles: ADMIN },
+    ],
+  },
+  {
+    title: "Website",
+    items: [
+      { href: "/admin/media", label: "Media", Icon: Images, roles: BOTH },
+      { href: "/admin/contact", label: "Contact Channels", Icon: MessageCircle, roles: BOTH },
+      { href: "/admin/marketing", label: "Marketing", Icon: Megaphone, roles: ADMIN },
+    ],
+  },
+  {
+    title: "Settings",
+    items: [
+      { href: "/admin/staff", label: "Staff & Roles", Icon: IdCard, roles: ADMIN },
+      { href: "/admin/claude", label: "Claude", Icon: Bot, roles: ADMIN },
+    ],
+  },
 ];
 
 /** Remembers on this device whether the desktop menu is folded to its icons. */
@@ -62,31 +90,15 @@ const FOLDED_KEY = "gk:admin:menu-folded";
 const MENU_TEXT =
   "whitespace-nowrap transition-opacity duration-200 group-data-folded/menu:opacity-0 motion-reduce:transition-none";
 
+/** Staff may open every admin page but the ones the menu keeps for the owner. */
 function isStaffAllowedPath(pathname: string) {
-  if (pathname === "/admin") return false;
-  if (pathname === "/admin/accounts" || pathname.startsWith("/admin/accounts/")) {
-    return false;
-  }
-  if (pathname === "/admin/courier" || pathname.startsWith("/admin/courier/")) {
-    return false;
-  }
-  if (pathname === "/admin/users" || pathname.startsWith("/admin/users/")) {
-    return false;
-  }
-  if (pathname === "/admin/staff" || pathname.startsWith("/admin/staff/")) {
-    return false;
-  }
-  return pathname.startsWith("/admin/");
+  return !NAV.flatMap(({ items }) => items).some(
+    ({ href, roles }) => !roles.includes("staff") && isActivePath(pathname, href),
+  );
 }
 
 function isActivePath(pathname: string, href: string) {
   if (href === "/admin") return pathname === "/admin";
-  if (href === "/admin/orders") {
-    return (
-      pathname === "/admin/orders" ||
-      (pathname.startsWith("/admin/orders/") && pathname !== "/admin/orders/new")
-    );
-  }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -178,11 +190,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }, [drawerOpen]);
 
   if (checking) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center text-sm text-fg-muted">
-        Loading admin…
-      </div>
-    );
+    return <Loader page />;
   }
 
   if (unauthorized) {
@@ -214,26 +222,56 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const hideTip = () => setTip(null);
 
   const nav = (
-    <nav className="flex min-h-0 flex-col gap-1 px-2">
-      {NAV.filter((n) => !role || n.roles.includes(role)).map((n) => {
-        const active = isActivePath(pathname, n.href);
+    <nav className="flex min-h-0 flex-col px-2">
+      {NAV.map(({ title, items }) => {
+        const shown = items.filter((n) => !role || n.roles.includes(role));
+        if (shown.length === 0) return null;
         return (
-          <Link
-            key={n.href}
-            href={n.href}
-            data-tip={n.label}
-            className={cn(
-              "flex items-center gap-3 overflow-hidden rounded-lg px-4 py-2.5 text-sm transition-colors",
-              active
-                ? "bg-black text-white"
-                : "text-fg-soft hover:bg-white hover:text-foreground",
-            )}>
-            <n.Icon size={18} strokeWidth={1.8} aria-hidden className="shrink-0" />
-            <span className={MENU_TEXT}>{n.label}</span>
-          </Link>
+          <div key={shown[0].href} role="group" aria-label={title} className="flex flex-col gap-0.5">
+            {title && (
+              // Folded, the name gives way to a line, so the icons stay put.
+              <p
+                aria-hidden
+                className="relative flex h-8 items-end px-4 pb-1 lg:h-7 text-[11px] font-medium text-fg-muted">
+                <span className={MENU_TEXT}>{title}</span>
+                <span className="absolute inset-x-3 top-1/2 border-t border-line opacity-0 transition-opacity duration-200 group-data-folded/menu:opacity-100 motion-reduce:transition-none" />
+              </p>
+            )}
+            {shown.map((n) => (
+              <Link
+                key={n.href}
+                href={n.href}
+                data-tip={n.label}
+                aria-current={isActivePath(pathname, n.href) ? "page" : undefined}
+                className={cn(
+                  "flex items-center gap-3 overflow-hidden rounded-lg px-4 py-2.5 text-sm transition-colors lg:py-1.5",
+                  isActivePath(pathname, n.href)
+                    ? "bg-black text-white"
+                    : "text-fg-soft hover:bg-white hover:text-foreground",
+                )}>
+                <n.Icon size={18} strokeWidth={1.8} aria-hidden className="shrink-0" />
+                <span className={MENU_TEXT}>{n.label}</span>
+              </Link>
+            ))}
+          </div>
         );
       })}
     </nav>
+  );
+
+  const bell = (
+    <Link
+      href="/admin/notifications"
+      aria-label="Notifications"
+      title="Notifications"
+      className={cn(
+        "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line transition-colors",
+        isActivePath(pathname, "/admin/notifications")
+          ? "bg-black text-white"
+          : "bg-bg-soft hover:border-foreground",
+      )}>
+      <Bell size={18} strokeWidth={1.8} aria-hidden />
+    </Link>
   );
 
   const profileActive = isActivePath(pathname, "/admin/profile");
@@ -242,7 +280,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       href="/admin/profile"
       data-tip="Your profile"
       className={cn(
-        "mb-2 flex items-center gap-3 overflow-hidden rounded-lg px-[7px] py-2.5 transition-colors",
+        "flex min-w-0 flex-1 items-center gap-3 overflow-hidden rounded-lg px-[7px] py-2 transition-colors group-data-folded/menu:w-full",
         profileActive ? "bg-black text-white" : "hover:bg-white",
       )}>
       <span
@@ -270,20 +308,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   const themeText = theme === "dark" ? "Light mode" : "Dark mode";
   const ThemeIcon = theme === "dark" ? Sun : Moon;
-  const themeButton = (
-    <button
-      type="button"
-      data-tip={themeText}
-      onClick={() => {
-        toggleTheme();
-        setTip(null);
-      }}
-      className="flex h-10 w-full items-center gap-3 overflow-hidden rounded-lg px-4 text-sm text-fg-soft transition-colors hover:bg-white hover:text-foreground">
-      <ThemeIcon size={18} strokeWidth={1.8} aria-hidden className="shrink-0" />
-      <span className={MENU_TEXT}>{themeText}</span>
-    </button>
-  );
-
   const signOut = () => {
     setLoggingOut(true);
     void api.logout().catch(() => null);
@@ -292,6 +316,40 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     setDrawerOpen(false);
     router.replace("/?auth=login");
   };
+
+  const footButton =
+    "flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors";
+  /** You, dark mode and logout on one row; one above the other when folded. */
+  const foot = (
+    <div className="flex shrink-0 items-center gap-1 border-t border-line p-2 text-fg-muted group-data-folded/menu:flex-col">
+      {profileLink}
+      <button
+        type="button"
+        aria-label={themeText}
+        title={folded ? undefined : themeText}
+        data-tip={themeText}
+        onClick={() => {
+          toggleTheme();
+          setTip(null);
+        }}
+        className={cn(footButton, "text-fg-soft hover:bg-white hover:text-foreground")}>
+        <ThemeIcon size={18} strokeWidth={1.8} aria-hidden />
+      </button>
+      <button
+        type="button"
+        aria-label="Logout"
+        title={folded ? undefined : "Logout"}
+        data-tip="Logout"
+        onClick={signOut}
+        disabled={loggingOut}
+        className={cn(
+          footButton,
+          "text-red-600 hover:bg-red-50 disabled:cursor-wait disabled:opacity-50",
+        )}>
+        <LogOut size={18} strokeWidth={1.8} aria-hidden />
+      </button>
+    </div>
+  );
 
   return (
     <div className="min-h-screen w-full overflow-x-clip bg-background lg:flex">
@@ -331,25 +389,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 <span className="font-normal text-fg-muted"> · Admin</span>
               </span>
             </Link>
+            {/* No room for it folded: opening the menu brings it back. */}
+            <div className="ml-auto pr-1 group-data-folded/menu:hidden">
+              {bell}
+            </div>
           </div>
           <div
             onScroll={hideTip}
-            className={cn("min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-4", folded && "no-scrollbar")}>
+            className={cn("min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-2", folded && "no-scrollbar")}>
             {nav}
           </div>
-          <div className="shrink-0 border-t border-line px-2 py-4 text-fg-muted">
-            {profileLink}
-            {themeButton}
-            <button
-              type="button"
-              onClick={signOut}
-              disabled={loggingOut}
-              data-tip="Logout"
-              className="flex h-10 w-full items-center gap-3 overflow-hidden rounded-lg px-4 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 disabled:cursor-wait disabled:opacity-70">
-              <LogOut size={18} strokeWidth={1.8} aria-hidden className="shrink-0" />
-              <span className={MENU_TEXT}>{loggingOut ? "Signing out..." : "Logout"}</span>
-            </button>
-          </div>
+          {foot}
         </div>
         {/* On the edge, so it is in the same place folded or not. */}
         <button
@@ -391,13 +441,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           />
           <span className="truncate">GK Shop Admin</span>
         </Link>
-        <button
-          type="button"
-          onClick={() => setDrawerOpen(true)}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-bg-soft"
-          aria-label="Open admin navigation">
-          <Menu size={18} />
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          {bell}
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-bg-soft"
+            aria-label="Open admin navigation">
+            <Menu size={18} />
+          </button>
+        </div>
       </header>
 
       {/* Always on the page, so it can slide out as well as in. While shut it is
@@ -441,18 +494,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto py-3">{nav}</div>
-          <div className="shrink-0 border-t border-line p-4">
-            {profileLink}
-            <div className="mb-2">{themeButton}</div>
-            <button
-              type="button"
-              onClick={signOut}
-              disabled={loggingOut}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-line bg-white px-4 py-3 text-sm font-medium text-red-600 transition hover:border-red-200 hover:bg-red-50 disabled:cursor-wait disabled:opacity-70">
-              <LogOut size={16} />
-              {loggingOut ? "Signing out..." : "Logout"}
-            </button>
-          </div>
+          {foot}
         </aside>
       </div>
 

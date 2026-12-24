@@ -9,7 +9,7 @@ import type { Product } from "@/types/shared";
 import { formatBDT } from "@/lib/format";
 import { useCart } from "@/lib/cart";
 import { getEffectivePrice } from "@/lib/pricing";
-import { trackAddToCart } from "@/lib/fb-pixel";
+import { trackAddToCart } from "@/lib/tracking";
 import { flyToBag } from "@/lib/fly-to-bag";
 import { optimizeCloudinaryImage } from "@/lib/images";
 import { cn } from "@/lib/cn";
@@ -70,7 +70,7 @@ export function ProductCard({ product, index = 0, reveal = true }: ProductCardPr
       onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(true)}
       initial={reveal ? { opacity: 0, y: 24 } : false}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-80px" }}
+      viewport={{ once: true }}
       transition={{
         duration: 0.6,
         delay: Math.min(index * 0.04, 0.3),

@@ -1,14 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, CONTACT_CHANNEL_TYPES } from "@/lib/api";
+import { api, CONTACT_CHANNEL_TYPES, apiErrorMessage } from "@/lib/api";
 import type {
   ContactChannelAdmin,
   ContactChannelInput,
   ContactChannelType,
 } from "@/lib/api";
 import { clearAdminToken, getAdminToken } from "@/lib/admin-token";
-import { Button, Card, FieldLabel, Input, Select } from "@/components/ui";
+import { Button, Card, FieldLabel, Input, Select, Loader } from "@/components/ui";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 // Per-type copy: what the admin should type into "value", and a sensible
@@ -130,7 +130,7 @@ export default function AdminContactPage() {
           router.replace("/admin");
           return;
         }
-        if (!cancelled) setError((err as Error).message);
+        if (!cancelled) setError(apiErrorMessage(err));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -174,7 +174,7 @@ export default function AdminContactPage() {
       setCreating(blank());
       setNotice(`Added ${r.item.label}.`);
     } catch (err) {
-      setNotice(`Could not add the channel: ${(err as Error).message}`);
+      setNotice(`Could not add the channel: ${apiErrorMessage(err)}`);
     } finally {
       setBusy(null);
     }
@@ -198,7 +198,7 @@ export default function AdminContactPage() {
       setDrafts((prev) => ({ ...prev, [id]: toDraft(r.item) }));
       setNotice(`Saved ${r.item.label}.`);
     } catch (err) {
-      setNotice(`Could not save: ${(err as Error).message}`);
+      setNotice(`Could not save: ${apiErrorMessage(err)}`);
     } finally {
       setBusy(null);
     }
@@ -226,7 +226,7 @@ export default function AdminContactPage() {
       });
       setNotice(`Removed ${channel.label}.`);
     } catch (err) {
-      setNotice(`Could not remove: ${(err as Error).message}`);
+      setNotice(`Could not remove: ${apiErrorMessage(err)}`);
     } finally {
       setBusy(null);
     }
@@ -342,9 +342,7 @@ export default function AdminContactPage() {
       </Card>
 
       {loading ? (
-        <Card padding="lg">
-          <p className="text-sm text-fg-muted">Loading…</p>
-        </Card>
+        <Loader />
       ) : items.length === 0 ? (
         <Card padding="lg">
           <p className="text-sm text-fg-muted">

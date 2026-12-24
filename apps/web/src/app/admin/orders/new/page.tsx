@@ -1,13 +1,12 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
-import { Trash2, Plus, X } from "lucide-react";
-import { api } from "@/lib/api";
+import { Trash2, Plus } from "lucide-react";
+import { api, apiErrorMessage } from "@/lib/api";
 import { getAdminToken } from "@/lib/admin-token";
 import { formatBDT } from "@/lib/format";
-import { getEffectivePrice } from "@/lib/pricing";
 import { getOrderDeliveryCharge } from "@/lib/delivery";
 import { allLocation } from "@/static/Location";
 import type { Product } from "@/types/shared";
@@ -19,6 +18,14 @@ import {
   Textarea,
 } from "@/components/ui";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import {
+  addToLines,
+  chooseProduct,
+  LineOptions,
+  ProductSearch,
+  type ProductChoice,
+} from "@/components/admin/OrderProducts";
+import { useAllProducts } from "@/components/admin/useAllProducts";
 import { cn } from "@/lib/cn";
 
 type PaymentMethod = "cod" | "bkash" | "nagad" | "card" | "manual";
@@ -32,13 +39,10 @@ const PAYMENT_OPTIONS: { value: PaymentMethod; label: string }[] = [
   { value: "manual", label: "Manual / other" },
 ];
 
-type Line = {
+type Line = ProductChoice & {
   key: string;
-  productId?: string;
   title: string;
   image?: string;
-  unitPrice: number;
-  originalPrice?: number;
   quantity: number;
   custom?: boolean;
   freeDelivery?: boolean;
@@ -53,8 +57,7 @@ const eyebrow =
 
 export default function CustomOrderPage() {
   const router = useRouter();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [search, setSearch] = useState("");
+  const products = useAllProducts();
   const [showSearch, setShowSearch] = useState(false);
   const [lines, setLines] = useState<Line[]>([]);
   const [discount, setDiscount] = useState(0);
@@ -84,49 +87,17 @@ export default function CustomOrderPage() {
     [selectedDistrict],
   );
 
-  useEffect(() => {
-    api
-      .listProducts({})
-      .then((r) => setProducts(r.items))
-      .catch(() => setProducts([]));
-  }, []);
-
-  const filtered = useMemo(() => {
-    if (!search.trim()) return products.slice(0, 8);
-    const s = search.toLowerCase();
-    return products
-      .filter(
-        (p) =>
-          p.title.toLowerCase().includes(s) ||
-          p.category.toLowerCase().includes(s),
-      )
-      .slice(0, 8);
-  }, [products, search]);
-
   function addProduct(p: Product) {
-    setLines((cur) => {
-      const existing = cur.find((l) => l.productId === p._id);
-      if (existing) {
-        return cur.map((l) =>
-          l.productId === p._id ? { ...l, quantity: l.quantity + 1 } : l,
-        );
-      }
-      return [
-        ...cur,
-        {
-          key: k(),
-          productId: p._id,
-          title: p.title,
-          image: p.images[0],
-          unitPrice: getEffectivePrice(p),
-          originalPrice: p.price,
-          quantity: 1,
-          freeDelivery: p.freeDelivery === true,
-        },
-      ];
-    });
-    setShowSearch(false);
-    setSearch("");
+    setLines((cur) =>
+      addToLines<Line>(cur, {
+        ...chooseProduct(p),
+        key: k(),
+        title: p.title,
+        image: p.images[0],
+        quantity: 1,
+        freeDelivery: p.freeDelivery === true,
+      }),
+    );
   }
 
   function addCustomLine() {
@@ -206,6 +177,8 @@ export default function CustomOrderPage() {
           image: l.image,
           unitPrice: l.unitPrice,
           quantity: l.quantity,
+          selectedVariants: l.selectedVariants,
+          variantSku: l.variantSku,
           custom: l.custom ?? false,
           note: l.note,
         })),
@@ -222,7 +195,7 @@ export default function CustomOrderPage() {
       }, token ?? undefined);
       router.push(`/admin/orders/${r.order._id}`);
     } catch (e) {
-      setError((e as Error).message);
+      setError(apiErrorMessage(e));
     } finally {
       setSubmitting(false);
     }
@@ -284,15 +257,21 @@ export default function CustomOrderPage() {
                         />
                       )}
                     </div>
-                    <Input
-                      className="!w-full min-w-0 flex-1 sm:min-w-[140px]"
-                      value={l.title}
-                      aria-label="Item title"
-                      onChange={(e) =>
-                        update(l.key, { title: e.target.value })
-                      }
-                      readOnly={!l.custom}
-                    />
+                    <div className="min-w-0 flex-1 sm:min-w-[140px]">
+                      <Input
+                        value={l.title}
+                        aria-label="Item title"
+                        onChange={(e) =>
+                          update(l.key, { title: e.target.value })
+                        }
+                        readOnly={!l.custom}
+                      />
+                      <LineOptions
+                        product={products.find((p) => p._id === l.productId)}
+                        selected={l.selectedVariants}
+                        onChange={(choice) => update(l.key, choice)}
+                      />
+                    </div>
                     </div>
                     <div className="mt-2 flex items-end justify-between gap-3 sm:mt-0 sm:contents">
                     <div className="flex flex-col gap-0.5">
@@ -503,77 +482,12 @@ export default function CustomOrderPage() {
         </aside>
       </div>
 
-      <AnimatePresence>
-        {showSearch && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-scrim/40 p-3 py-10 sm:pt-24"
-            onClick={() => setShowSearch(false)}
-          >
-            <motion.div
-              initial={{ opacity: 0, y: -8, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8, scale: 0.98 }}
-              transition={{ duration: 0.25 }}
-              onClick={(e) => e.stopPropagation()}
-              className="glass-strong mx-4 w-full max-w-xl rounded-2xl p-4"
-            >
-              <div className="flex items-center gap-2">
-                <Input
-                  autoFocus
-                  className="flex-1"
-                  placeholder="Search products…"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowSearch(false)}
-                  className="rounded-full p-2 hover:bg-bg-soft"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-              <ul className="mt-3 max-h-80 overflow-y-auto">
-                {filtered.map((p) => (
-                  <li
-                    key={p._id}
-                    className="flex cursor-pointer items-center gap-3 rounded-lg p-2 hover:bg-bg-soft"
-                    onClick={() => addProduct(p)}
-                  >
-                    <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded bg-white">
-                      {p.images[0] && (
-                        <Image
-                          src={p.images[0]}
-                          alt=""
-                          fill
-                          sizes="40px"
-                          className="object-cover"
-                        />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="line-clamp-1 text-sm font-medium">
-                        {p.title}
-                      </div>
-                      <div className="text-xs capitalize text-fg-muted">
-                        {p.category.replace(/-/g, " ")} · {formatBDT(getEffectivePrice(p))}
-                      </div>
-                    </div>
-                  </li>
-                ))}
-                {filtered.length === 0 && (
-                  <li className="p-4 text-center text-sm text-fg-muted">
-                    No products found.
-                  </li>
-                )}
-              </ul>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <ProductSearch
+        open={showSearch}
+        products={products}
+        onPick={addProduct}
+        onClose={() => setShowSearch(false)}
+      />
     </div>
   );
 }

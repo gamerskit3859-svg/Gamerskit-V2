@@ -193,6 +193,15 @@
   html[data-theme="dark"] .nav-glass-dark {
     background: rgba(245, 245, 247, 0.92);
   }
+  @media (max-width: 767.98px) {
+    html[data-theme="dark"] :is(.lg-logo, .lg-inner .lg-icon-btn) {
+      background: linear-gradient(135deg, rgba(52, 52, 58, 0.82), rgba(30, 30, 34, 0.72));
+      border-color: rgba(255, 255, 255, 0.12);
+      box-shadow:
+        0 6px 18px rgba(0, 0, 0, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+  }
   @media (min-width: 768px) {
     html[data-theme="dark"] .lg-navbar .lg-inner {
       background: linear-gradient(135deg, rgba(40, 40, 46, 0.66), rgba(22, 22, 26, 0.56));

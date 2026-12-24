@@ -47,6 +47,11 @@ const PROBLEM_STATUSES = new Set([
   "partial_delivered_approval_pending",
 ]);
 
+/** Not sent yet, and still going ahead. */
+export function canSendToCourier(order: Pick<Order, "courier" | "status">): boolean {
+  return !order.courier && !TERMINAL_ORDER_STATUSES.includes(order.status);
+}
+
 /** The courier brought the parcel (or part of it) back and the order is still open. */
 export function needsSettling(order: Pick<Order, "courier" | "status">): boolean {
   return (

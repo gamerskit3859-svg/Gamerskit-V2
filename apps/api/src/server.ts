@@ -1,13 +1,10 @@
 import { createApp } from "./app.js";
-import { connectDb } from "./db.js";
 import { env } from "./env.js";
-import { ensureAdmin } from "./lib/auth.js";
+import { prepareShop } from "./lib/startup.js";
 
 async function startServer() {
   try {
-    // Connect to DB and run bootstrap logic
-    await connectDb();
-    await ensureAdmin();
+    await prepareShop();
 
     const app = createApp();
 

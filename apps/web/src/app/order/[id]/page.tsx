@@ -15,6 +15,7 @@ import {
 import { formatBDT, formatDateTime } from "@/lib/format";
 import { LinkButton, Card, Section, Pill } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { CLOSED_MESSAGES, CUSTOMER_STATUS_LABELS } from "@/lib/order-status";
 import { TERMINAL_ORDER_STATUSES } from "@/types/shared";
 
 export const dynamic = "force-dynamic";
@@ -85,7 +86,7 @@ export default async function OrderPage({
         </div>
         <Pill tone={statusConfig.tone}>
           <StatusIcon size={12} className="mr-1" />
-          {order!.status}
+          {CUSTOMER_STATUS_LABELS[order!.status] ?? order!.status}
         </Pill>
       </div>
 
@@ -95,6 +96,9 @@ export default async function OrderPage({
           {/* Order Status Timeline */}
           <Card tone="soft" padding="md" className="sm:p-6">
             <h2 className="heading mb-6">Order Status</h2>
+            {CLOSED_MESSAGES[order!.status] ? (
+              <p className="text-sm text-fg-soft">{CLOSED_MESSAGES[order!.status]}</p>
+            ) : (
             <ol className="grid gap-4">
               {STATUSES.map((s, i) => {
                 const reached =
@@ -128,6 +132,7 @@ export default async function OrderPage({
                 );
               })}
             </ol>
+            )}
           </Card>
 
           {/* Order Items */}

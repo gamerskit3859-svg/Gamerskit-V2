@@ -9,9 +9,18 @@ function required(name: string, fallback?: string): string {
   return v;
 }
 
+/** What our own .env examples have held for secrets. */
+export const EXAMPLE_VALUES = [
+  "admin123",
+  "change-me-in-production",
+  "replace-me-with-a-long-random-string",
+  "test-jwt-secret-for-build-only",
+];
+
 function productionSecret(name: string, fallback: string): string {
   const value = required(name, fallback);
-  if (process.env.NODE_ENV === "production" && value === fallback) {
+  // The examples are on GitHub, so whoever reads them could sign in as the admin.
+  if (process.env.NODE_ENV === "production" && [fallback, ...EXAMPLE_VALUES].includes(value)) {
     throw new Error(`[env] ${name} must be set to a strong production value`);
   }
   return value;
@@ -25,16 +34,13 @@ export const env = {
   CORS_ORIGIN: process.env.CORS_ORIGIN ?? "*",
   FB_PIXEL_ID: process.env.FB_PIXEL_ID ?? "649455848240895",
   FB_CAPI_TOKEN: process.env.FB_CAPI_TOKEN ?? "",
-  FB_TEST_EVENT_CODE: process.env.FB_TEST_EVENT_CODE ?? "",
   ADMIN_EMAIL: process.env.ADMIN_EMAIL ?? "admin@gamerskit.local",
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD ?? "admin123",
   GAMERSKIT_LEGACY_API:
     process.env.GAMERSKIT_LEGACY_API ?? "https://gamerskit-server.vercel.app",
-  // OAuth
-  GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID ?? "",
-  GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET ?? "",
-  FACEBOOK_APP_ID: process.env.FACEBOOK_APP_ID ?? "",
-  FACEBOOK_APP_SECRET: process.env.FACEBOOK_APP_SECRET ?? "",
+  // "Continue with Google": the same client id the website is built with.
+  GOOGLE_CLIENT_ID:
+    process.env.GOOGLE_CLIENT_ID || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "",
   STEADFAST_API_KEY: process.env.STEADFAST_API_KEY ?? "",
   STEADFAST_SECRET_KEY: process.env.STEADFAST_SECRET_KEY ?? "",
   STEADFAST_BASE_URL:
@@ -42,6 +48,9 @@ export const env = {
   // Optional. Left empty, the token Steadfast must show us is worked out from
   // JWT_SECRET; either way the admin's Courier page displays it.
   STEADFAST_WEBHOOK_TOKEN: process.env.STEADFAST_WEBHOOK_TOKEN ?? "",
+  // Optional. Where the Claude connector is reached; the live domain by default.
+  CONNECTOR_SITE_URL: process.env.CONNECTOR_SITE_URL ?? "",
+  CONNECTOR_API_URL: process.env.CONNECTOR_API_URL ?? "",
   // Cloudflare R2 (S3-compatible object storage).
   R2_ACCOUNT_ID: process.env.R2_ACCOUNT_ID ?? "",
   R2_ACCESS_KEY_ID: process.env.R2_ACCESS_KEY_ID ?? "",

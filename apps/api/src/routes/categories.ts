@@ -95,7 +95,7 @@ function buildCategoryTree(categories: Array<Record<string, unknown>>): Category
 }
 
 // Get all categories with subcategories
-router.get("/", async (req, res) => {
+router.get("/", async (_req, res) => {
   try {
     const categories = await CategoryModel.find({ active: true })
       .sort({ parentId: 1, order: 1, name: 1 })

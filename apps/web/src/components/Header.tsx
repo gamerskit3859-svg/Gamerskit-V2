@@ -298,7 +298,6 @@ export function Header() {
           "lg-navbar",
           scrolled && "scrolled",
           !navVisible && "nav-hidden",
-          pathname === "/" && "on-dark",
         )}
         aria-label="Primary">
         <div className="lg-inner pt-5 md:backdrop-blur-xl">
@@ -378,9 +377,9 @@ export function Header() {
                       className="absolute left-1/2 top-full z-[70] mt-3 w-64 -translate-x-1/2 rounded-2xl border border-white/70 bg-white/95 p-2 shadow-[0_18px_60px_rgba(0,0,0,0.18)] backdrop-blur-xl">
                       {categoriesLoading ? (
                         <div className="space-y-2 p-2">
-                          <div className="h-8 animate-pulse rounded-xl bg-gray-100" />
-                          <div className="h-8 animate-pulse rounded-xl bg-gray-100" />
-                          <div className="h-8 animate-pulse rounded-xl bg-gray-100" />
+                          <div className="h-8 shimmer rounded-xl bg-gray-100" />
+                          <div className="h-8 shimmer rounded-xl bg-gray-100" />
+                          <div className="h-8 shimmer rounded-xl bg-gray-100" />
                         </div>
                       ) : categories.length === 0 ? (
                         <div className="rounded-xl px-3 py-4 text-center text-sm text-fg-soft">

@@ -1,8 +1,9 @@
 "use client";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import { track } from "@/lib/fb-pixel";
+import { track } from "@/lib/tracking";
 import { getEffectivePrice } from "@/lib/pricing";
+import { priceSelection } from "@/lib/variant-display";
 import type { Product } from "@/types/shared";
 
 export type SelectedVariants = Record<string, string>;
@@ -33,6 +34,8 @@ type CartState = {
   remove: (lineId: string) => void;
   setQty: (lineId: string, qty: number) => void;
   clear: () => void;
+  /** Take over today's price, name and delivery of these products. */
+  update: (products: Product[]) => void;
   subtotal: () => number;
   count: () => number;
 };
@@ -43,6 +46,25 @@ function variantKey(selectedVariants?: SelectedVariants) {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([name, value]) => `${name}:${value}`)
     .join("|");
+}
+
+function trackRemoved(line: CartLine) {
+  track({
+    event: "RemoveFromCart",
+    contentIds: [line.productId],
+    contentName: line.title,
+    value: line.unitPrice * line.quantity,
+    currency: "BDT",
+    items: [
+      {
+        id: line.productId,
+        name: line.title,
+        category: line.category,
+        price: line.unitPrice,
+        quantity: line.quantity,
+      },
+    ],
+  });
 }
 
 export const useCart = create<CartState>()(
@@ -62,6 +84,7 @@ export const useCart = create<CartState>()(
                       ...l,
                       id,
                       quantity: l.quantity + qty,
+                      unitPrice: selection.unitPrice ?? getEffectivePrice(p),
                       freeDelivery: p.freeDelivery === true,
                     }
                   : l,
@@ -79,7 +102,7 @@ export const useCart = create<CartState>()(
                 image: p.images[0] ?? "",
                 unitPrice: selection.unitPrice ?? getEffectivePrice(p),
                 quantity: qty,
-                category: p.category,
+                category: p.categorySlug || p.category,
                 freeDelivery: p.freeDelivery === true,
                 selectedVariants,
                 variantSku: selection.variantSku,
@@ -90,60 +113,34 @@ export const useCart = create<CartState>()(
       remove: (lineId) =>
         set((s) => {
           const line = s.lines.find((l) => (l.id ?? l.productId) === lineId);
-          if (line) {
-            track({
-              event: "RemoveFromCart",
-              contentIds: [line.productId],
-              contentName: line.title,
-              value: line.unitPrice * line.quantity,
-              currency: "BDT",
-              items: [
-                {
-                  id: line.productId,
-                  name: line.title,
-                  category: line.category,
-                  price: line.unitPrice,
-                  quantity: line.quantity,
-                },
-              ],
-            });
-          }
-          return { lines: s.lines.filter((l) => (l.id ?? l.productId) !== lineId) };
+          if (line) trackRemoved(line);
+          return { lines: s.lines.filter((l) => l !== line) };
         }),
-      setQty: (lineId, qty) =>
-        set((s) => {
-          const newQty = Math.max(0, qty);
-          const line = s.lines.find((l) => (l.id ?? l.productId) === lineId);
-          
-          // Track removal if quantity goes to 0
-          if (line && newQty === 0) {
-            track({
-              event: "RemoveFromCart",
-              contentIds: [line.productId],
-              contentName: line.title,
-              value: line.unitPrice * line.quantity,
-              currency: "BDT",
-              items: [
-                {
-                  id: line.productId,
-                  name: line.title,
-                  category: line.category,
-                  price: line.unitPrice,
-                  quantity: line.quantity,
-                },
-              ],
-            });
-          }
-          
-          return {
-            lines: s.lines
-              .map((l) =>
-                (l.id ?? l.productId) === lineId ? { ...l, quantity: newQty } : l,
-              )
-              .filter((l) => l.quantity > 0),
-          };
-        }),
+      setQty: (lineId, qty) => {
+        if (qty <= 0) {
+          get().remove(lineId);
+          return;
+        }
+        set((s) => ({
+          lines: s.lines.map((l) =>
+            (l.id ?? l.productId) === lineId ? { ...l, quantity: qty } : l,
+          ),
+        }));
+      },
       clear: () => set({ lines: [] }),
+      update: (products) =>
+        set((s) => ({
+          lines: s.lines.map((line) => {
+            const product = products.find((p) => p._id === line.productId);
+            if (!product) return line;
+            return {
+              ...line,
+              title: product.title,
+              unitPrice: priceSelection(product, line.selectedVariants ?? {}).unitPrice,
+              freeDelivery: product.freeDelivery === true,
+            };
+          }),
+        })),
       subtotal: () =>
         get().lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0),
       count: () => get().lines.reduce((n, l) => n + l.quantity, 0),

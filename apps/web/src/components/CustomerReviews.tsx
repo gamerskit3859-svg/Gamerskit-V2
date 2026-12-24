@@ -80,7 +80,7 @@ export function CustomerReviews() {
   );
 
   return (
-    <Section spacing="md">
+    <Section spacing="stacked">
       {/* Category Header Section */}
       <SectionHeader eyebrow="Reviews" title="Customer Feedback." />
 

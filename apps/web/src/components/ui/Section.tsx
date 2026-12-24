@@ -2,7 +2,7 @@ import { forwardRef, type HTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
 type Width = "narrow" | "default" | "wide" | "full";
-type Spacing = "none" | "sm" | "md" | "lg";
+type Spacing = "none" | "sm" | "stacked" | "md" | "lg";
 
 const widths: Record<Width, string> = {
   narrow: "max-w-[860px]",
@@ -14,6 +14,8 @@ const widths: Record<Width, string> = {
 const spacings: Record<Spacing, string> = {
   none: "py-0",
   sm: "py-6 md:py-10",
+  /** One of several in a row, as on the home page: two of these meet at each gap. */
+  stacked: "py-7 md:py-10",
   md: "py-10 md:py-16",
   lg: "py-16 md:py-24",
 };

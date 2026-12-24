@@ -10,8 +10,9 @@ import {
 } from "@/lib/courier";
 import { formatBDT, formatDateTime } from "@/lib/format";
 import { TERMINAL_ORDER_STATUSES, type OrderStatus, type PublicOrder } from "@/types/shared";
-import { Button, LinkButton, Card, Section, Input } from "@/components/ui";
+import { Button, LinkButton, Card, Section, Input, Loader } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { CLOSED_MESSAGES, CUSTOMER_STATUS_LABELS } from "@/lib/order-status";
 
 // Two rails, not five: the in-between stages are the courier's, and the live
 // courier status is shown underneath rather than guessed at from order status.
@@ -32,30 +33,9 @@ const TIMELINE_ALIASES: Partial<Record<OrderStatus, OrderStatus>> = {
   exchange: "confirmed",
 };
 
-/** Orders that stopped before delivery: the progress rail does not apply. */
-const CLOSED_STATUSES: OrderStatus[] = ["cancelled", "refunded", "returned"];
-
-const STATUS_LABELS: Record<OrderStatus, string> = {
-  confirmed: "Confirmed",
-  called_confirmed: "Confirmed by phone",
-  called_no_answer: "Awaiting your confirmation",
-  waiting_stock: "Waiting on stock",
-  exchange: "Exchange on the way",
-  delivered: "Delivered",
-  returned: "Returned",
-  cancelled: "Cancelled",
-  refunded: "Refunded",
-};
-
-const CLOSED_MESSAGES: Partial<Record<OrderStatus, string>> = {
-  cancelled: "This order was cancelled, so it was never handed to the courier.",
-  refunded: "This order was refunded.",
-  returned: "This parcel came back to us instead of being delivered.",
-};
-
 function statusPillColor(status: OrderStatus) {
   if (status === "delivered") return "bg-emerald-100 text-emerald-700";
-  if (CLOSED_STATUSES.includes(status)) return "bg-red-100 text-red-700";
+  if (status in CLOSED_MESSAGES) return "bg-red-100 text-red-700";
   return "bg-sky-100 text-sky-700";
 }
 
@@ -202,6 +182,8 @@ export default function TrackPage() {
         </p>
       </form>
 
+      {loading && <Loader />}
+
       {error && (
         <div className="mx-auto mb-8 max-w-md rounded-lg border border-red-200 bg-red-50 p-4 text-center text-red-700">
           {error}
@@ -252,7 +234,7 @@ export default function TrackPage() {
                       statusPillColor(order.status),
                     )}
                   >
-                    {STATUS_LABELS[order.status] ?? order.status}
+                    {CUSTOMER_STATUS_LABELS[order.status] ?? order.status}
                   </div>
                 </div>
               </div>
@@ -353,13 +335,13 @@ function CourierPanel({ order, syncing }: { order: PublicOrder; syncing: boolean
 function StatusTimeline({ status }: { status: OrderStatus }) {
   // A cancelled, refunded or returned order never walks the rest of the rail,
   // and drawing five empty steps for it reads as a broken timeline.
-  if (CLOSED_STATUSES.includes(status)) {
+  if (status in CLOSED_MESSAGES) {
     return (
       <div className="mb-4 rounded-lg border border-line bg-white px-4 py-3 text-sm">
-        <span className="font-medium">{STATUS_LABELS[status]}</span>
+        <span className="font-medium">{CUSTOMER_STATUS_LABELS[status]}</span>
         <span className="text-fg-soft">
           {" "}
-          · {CLOSED_MESSAGES[status] ?? "This order is closed."}
+          · {CLOSED_MESSAGES[status]}
         </span>
       </div>
     );

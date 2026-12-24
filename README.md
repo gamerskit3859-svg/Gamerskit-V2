@@ -9,7 +9,7 @@ Includes:
 
 - Full-screen cinematic landing page with rotating hero
 - Product catalog seeded from the live `gamerskitbd.com` API
-- Cart, 3-step checkout (info → payment → review), public order tracking
+- Bag, one-page checkout with coupons, public order tracking
 - Admin dashboard with **date-range filtering** (Today, 7d, 30d, custom)
 - **Custom order creation** — search products, override unit prices, add ad-hoc
   line items, custom shipping/discount/advance, manual payment methods
@@ -19,18 +19,17 @@ Includes:
 - Rich GA4-style data layer (`view_item`, `add_to_cart`, `begin_checkout`,
   `purchase`) so any tag manager can listen
 - Restricted white / grey / black palette with accent reserved for focus rings
-- Per-page TypeScript-typed REST contracts via the shared `@gamerskit/shared`
-  workspace package
+- Stock with a history of every change, Steadfast courier, and accounting based on
+  what Steadfast really paid out
+- A connector that lets the owner ask about the shop, and change it, from Claude
 
 ## Repo layout
 
 ```
 .
-├── apps/
-│   ├── api/    Express 5 + Mongoose 9 + JWT auth + FB CAPI
-│   └── web/    Next.js 16 App Router (storefront + admin)
-└── packages/
-    └── shared/ Shared TypeScript types & constants
+└── apps/
+    ├── api/    Express 5 + Mongoose 9 + JWT auth
+    └── web/    Next.js 16 App Router (storefront + admin)
 ```
 
 ## Quickstart
@@ -63,9 +62,10 @@ Admins can build manual orders at `/admin/orders/new` with:
 
 - Inline product search (autocomplete on title/category)
 - Editable **per-line unit price** (override default), with original price shown struck-through
+- Size, battery and other options per line
 - Editable quantity per line
 - "Add custom item" rows for products not in inventory
-- Editable shipping fee, discount, advance, payment method
+- Automatic delivery charge, editable discount, advance and payment method
 - Internal notes
 - On save, fires a Pixel `Purchase` event with the overridden value and
   decrements stock only for real products (not ad-hoc lines)
@@ -77,23 +77,26 @@ The admin dashboard, orders list, and reports all respect a shared
 a custom range. The query is forwarded as `?from=YYYY-MM-DD&to=YYYY-MM-DD` to
 the backend, which uses Mongo `$match` on `createdAt` for stats aggregations.
 
-## Facebook Pixel + Conversions API
+## Ad tracking (Facebook, Google, TikTok)
+
+The accounts are set up in the admin under **Marketing** (owner only) and kept in
+the database. Access tokens are stored encrypted with a key made from
+`JWT_SECRET` and never sent back to the browser; changing `JWT_SECRET` means
+pasting them in again.
 
 | Layer | Where | What it does |
 |---|---|---|
-| Browser Pixel | `apps/web/src/lib/fb-pixel.ts` | Fires `fbq()` events with a generated `eventID` |
-| GA4-style data layer | same file | Pushes `view_item` / `add_to_cart` / `begin_checkout` / `purchase` to `window.dataLayer` |
-| Server CAPI | `apps/api/src/lib/fb.ts` | POSTs the same `event_id` to Meta's `/events` endpoint with hashed user data |
+| Shop events | `apps/web/src/lib/tracking.ts` | `track()` and friends: one event id for every platform |
+| Browser tags | `apps/web/src/lib/ad-tags.ts` | Starts the tags that are on (`/api/settings/tags`) and sends each event in their words |
+| Server events | `apps/api/src/lib/shop-events.ts` | Sends the same `event_id` to Meta (`fb.ts`) and TikTok (`tiktok.ts`) with hashed user data |
 | Browser → Server proxy | `/api/fb/event` (Next route) | Forwards browser events to the API so they can be hashed + IP/UA enriched |
 
-Set `FB_PIXEL_ID` and `FB_CAPI_TOKEN` in `apps/api/.env` and
-`NEXT_PUBLIC_FB_PIXEL_ID` in `apps/web/.env.local`. Use `FB_TEST_EVENT_CODE` for
-end-to-end testing in Events Manager.
+`FB_PIXEL_ID` and `FB_CAPI_TOKEN` in `apps/api/.env` are only used until the
+Marketing page is saved for the first time.
 
 ## Deployment
 
-- **Web** — Vercel. Set `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_FB_PIXEL_ID`, optional
-  `NEXT_PUBLIC_GTM_ID` in the project's environment variables.
+- **Web** — Vercel. Set `NEXT_PUBLIC_API_URL`, optional `NEXT_PUBLIC_FB_PIXEL_ID` in the project's environment variables.
 - **API** — Render or any Node host. Set the env vars listed in
   `apps/api/.env.example`. Use a long-lived MongoDB Atlas URI for
   `MONGODB_URI`.
@@ -106,6 +109,8 @@ npm run dev:api   # start API
 npm run build     # build all workspaces
 npm run lint      # lint all workspaces
 npm run seed      # import 34 products from gamerskitbd.com
+npm run test      # run the API tests
+npm run format    # put every file in the same style (Prettier)
 ```
 
 ## License

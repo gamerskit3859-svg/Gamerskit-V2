@@ -9,6 +9,14 @@ export const notFoundHandler: RequestHandler = (req, res) => {
   res.status(404).json({ error: "not found", path: req.path });
 };
 
+/** A mistyped id in an address is "not there", not a crash. */
+function statusOf(err: { status?: unknown; name?: unknown } | undefined): number {
+  if (typeof err?.status === "number") return err.status;
+  if (err?.name === "CastError") return 404;
+  if (err?.name === "ValidationError") return 400;
+  return 500;
+}
+
 /**
  * Centralized error handler. Every thrown error in a route or middleware
  * funnels through here so that:
@@ -21,7 +29,7 @@ export const notFoundHandler: RequestHandler = (req, res) => {
  *      here send 500 + json, with CORS, instead of an empty socket close.
  */
 export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
-  const status = typeof err?.status === "number" ? err.status : 500;
+  const status = statusOf(err);
   const code = typeof err?.code === "string" ? err.code : undefined;
 
   console.error(
@@ -35,7 +43,11 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
     !isProd && err instanceof Error && err.stack ? err.stack.split("\n") : undefined;
 
   res.status(status).json({
-    error: err?.message || "Internal Server Error",
+    // An unforeseen error may name tables or addresses; people only need to
+    // know that it is not their doing.
+    error:
+      (status < 500 || !isProd ? err?.message : "") ||
+      "Something went wrong on our side. Please try again.",
     code,
     stack,
   });

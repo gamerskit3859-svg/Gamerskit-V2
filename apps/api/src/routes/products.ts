@@ -1,9 +1,11 @@
 import { Router } from "express";
 import { isValidObjectId, type SortOrder } from "mongoose";
+import { z } from "zod";
 import { ProductModel } from "../models/Product.js";
 import { CategoryModel } from "../models/Category.js";
 import { adminRequired } from "../lib/auth.js";
 import { setPrivateNoStore } from "../lib/http.js";
+import { recordEditedStock } from "../lib/stock.js";
 import { hasVariants, variantStock, type VariantGroup } from "../lib/variants.js";
 
 const router = Router();
@@ -100,6 +102,45 @@ function normalizeVariants(input: unknown): VariantGroup[] {
 function withComputedStock<T extends { variants?: VariantGroup[]; stock?: number }>(product: T) {
   if (!hasVariants(product)) return product;
   return { ...product, stock: variantStock(product.variants) };
+}
+
+/**
+ * The edit page saves the whole product, stock included, and orders may have
+ * come in since it was opened. `stockSeen` is what the page showed, so only the
+ * difference typed there is applied to what is left now.
+ */
+const stockSeenSchema = z.object({
+  stock: z.number(),
+  /** By "Size|M". */
+  options: z.record(z.string(), z.number()),
+});
+
+function keepOrdersSince(
+  variants: VariantGroup[],
+  stock: number,
+  current: { stock?: number; variants?: VariantGroup[] },
+  body: unknown,
+) {
+  const seen = stockSeenSchema.safeParse(body);
+  if (!seen.success) return { variants, stock };
+  const left = new Map<string, number>(
+    (current.variants ?? []).flatMap((group) =>
+      (group.options ?? []).map((option) => [`${group.name}|${option.value}`, option.stock ?? 0] as const),
+    ),
+  );
+  return {
+    variants: variants.map((group) => ({
+      ...group,
+      options: group.options?.map((option) => {
+        const key = `${group.name}|${option.value}`;
+        const was = seen.data.options[key];
+        const now = left.get(key);
+        if (was === undefined || now === undefined) return option;
+        return { ...option, stock: now + (option.stock ?? 0) - was };
+      }),
+    })),
+    stock: hasVariants(current) ? stock : (current.stock ?? 0) + stock - seen.data.stock,
+  };
 }
 
 /**
@@ -344,6 +385,7 @@ router.post("/", adminRequired, async (req, res) => {
       featured: req.body.isFeatured ?? req.body.featured ?? false,
       isFeatured: req.body.isFeatured ?? req.body.featured ?? false,
     });
+    await recordEditedStock(null, created.toObject(), req.user?.email);
     res.status(201).json({ item: created });
   } catch (err) {
     res.status(400).json({ error: (err as Error).message });
@@ -352,15 +394,22 @@ router.post("/", adminRequired, async (req, res) => {
 
 router.patch("/:id", adminRequired, async (req, res) => {
   try {
-    const variants =
-      req.body.variants !== undefined ? normalizeVariants(req.body.variants) : undefined;
+    const { stockSeen, ...body } = req.body;
+    const current = await ProductModel.findById(req.params.id).select("title stock variants").lean();
+    if (!current) {
+      res.status(404).json({ error: "not found" });
+      return;
+    }
+    const sent = body.variants !== undefined ? normalizeVariants(body.variants) : undefined;
+    const kept = sent && keepOrdersSince(sent, Number(body.stock) || 0, current, stockSeen);
+    const variants = kept?.variants;
     const update = {
-      ...req.body,
+      ...body,
       ...safeSlug(req.body.slug),
       ...(variants !== undefined
         ? {
             variants,
-            stock: variants.length ? variantStock(variants) : Number(req.body.stock) || 0,
+            stock: variants.length ? variantStock(variants) : kept?.stock,
           }
         : {}),
       ...(req.body.isFeatured !== undefined || req.body.featured !== undefined
@@ -376,6 +425,9 @@ router.patch("/:id", adminRequired, async (req, res) => {
     if (!updated) {
       res.status(404).json({ error: "not found" });
       return;
+    }
+    if (variants !== undefined || body.stock !== undefined) {
+      await recordEditedStock(current, updated, req.user?.email);
     }
     res.json({ item: updated });
   } catch (err) {

@@ -1,22 +1,13 @@
 import { Router } from "express";
 import { z } from "zod";
-import { env } from "../env.js";
-import { capiConfigured, firstIp, hashUserData, sendCapiEvent } from "../lib/fb.js";
+import { firstIp } from "../lib/fb.js";
+import { sendShopEvent } from "../lib/shop-events.js";
 
 const router = Router();
 
-/** Quick check that the Conversions API is wired up (no secrets returned). */
-router.get("/status", (_req, res) => {
-  res.json({
-    pixelId: env.FB_PIXEL_ID,
-    capiConfigured: capiConfigured(),
-    testEventCode: Boolean(env.FB_TEST_EVENT_CODE),
-  });
-});
-
 const eventSchema = z.object({
-  event_name: z.string(),
-  event_id: z.string(),
+  event_name: z.string().max(60),
+  event_id: z.string().max(100),
   event_source_url: z.string().optional(),
   user_data: z
     .object({
@@ -28,13 +19,14 @@ const eventSchema = z.object({
       externalId: z.string().optional(),
       fbp: z.string().optional(),
       fbc: z.string().optional(),
+      ttp: z.string().optional(),
+      ttclid: z.string().optional(),
     })
-    .optional(),
+    .default({}),
   custom_data: z
     .object({
       currency: z.string().optional(),
       value: z.number().optional(),
-      content_type: z.string().optional(),
       content_ids: z.array(z.string()).optional(),
       content_name: z.string().optional(),
       content_category: z.string().optional(),
@@ -42,21 +34,21 @@ const eventSchema = z.object({
         .array(
           z.object({
             id: z.string(),
+            name: z.string().optional(),
             quantity: z.number(),
             item_price: z.number().optional(),
           }),
         )
         .optional(),
-      num_items: z.number().optional(),
       order_id: z.string().optional(),
     })
     .optional(),
 });
 
 /**
- * Server-side proxy used by the storefront so we can include hashed user data,
- * IP, and User-Agent. The browser Pixel fires the same event_name with the
- * SAME event_id so Meta dedupes server + browser into a single event.
+ * What the shopper's browser saw, passed on to Facebook and TikTok with hashed
+ * customer data, IP and user agent. The browser tags send the same event with
+ * the SAME event_id, so each platform counts the pair once.
  */
 router.post("/event", async (req, res) => {
   const parsed = eventSchema.safeParse(req.body);
@@ -65,28 +57,27 @@ router.post("/event", async (req, res) => {
     return;
   }
   const { event_name, event_id, event_source_url, user_data, custom_data } = parsed.data;
-  const result = await sendCapiEvent({
-    event_name,
-    event_id,
-    event_source_url,
-    user_data: {
-      ...hashUserData(user_data ?? {}),
-      fbp: user_data?.fbp,
-      fbc: user_data?.fbc,
-      client_ip_address: firstIp(req.headers["x-forwarded-for"]) ?? firstIp(req.ip),
-      client_user_agent: req.headers["user-agent"],
+  await sendShopEvent({
+    name: event_name,
+    id: event_id,
+    fromWebsite: true,
+    url: event_source_url,
+    user: {
+      ...user_data,
+      ip: firstIp(req.headers["x-forwarded-for"]) ?? firstIp(req.ip),
+      userAgent: req.headers["user-agent"],
     },
-    custom_data: custom_data
-      ? {
-          ...custom_data,
-          // Not for searches and logins, which carry no product ids.
-          content_type: custom_data.content_ids?.length
-            ? ((custom_data.content_type as "product" | "product_group" | undefined) ?? "product")
-            : undefined,
-        }
-      : undefined,
+    content: custom_data && {
+      value: custom_data.value,
+      currency: custom_data.currency,
+      ids: custom_data.content_ids,
+      name: custom_data.content_name,
+      category: custom_data.content_category,
+      items: custom_data.contents?.map(({ item_price, ...item }) => ({ ...item, price: item_price })),
+      orderId: custom_data.order_id,
+    },
   });
-  res.json(result);
+  res.json({ ok: true });
 });
 
 export default router;

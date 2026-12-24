@@ -7,7 +7,7 @@ const router = Router();
 const PUBLIC_HERO_FIELDS = "imageUrl mediaUrl mediaType publicId order isActive title subtitle link";
 
 // Get all active hero images sorted by order (public)
-router.get("/", async (req, res) => {
+router.get("/", async (_req, res) => {
   try {
     const images = await HeroImageModel.find({ isActive: true })
       .sort({ order: 1 })
@@ -22,7 +22,7 @@ router.get("/", async (req, res) => {
 });
 
 // Get all hero images including inactive (admin only)
-router.get("/admin/all", adminRequired, async (req, res) => {
+router.get("/admin/all", adminRequired, async (_req, res) => {
   try {
     setPrivateNoStore(res);
     const images = await HeroImageModel.find({})

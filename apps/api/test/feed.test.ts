@@ -2,12 +2,13 @@ import type { AddressInfo } from "node:net";
 import type { Server } from "node:http";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "./helpers/db.js";
-import { signToken } from "../src/lib/auth.js";
+import { tokenOf, usePeople } from "./helpers/people.js";
 import { createApp } from "../src/app.js";
 import { CategoryModel } from "../src/models/Category.js";
 import { ProductModel } from "../src/models/Product.js";
 
 useTestDb();
+usePeople();
 
 let server: Server;
 let origin: string;
@@ -92,7 +93,7 @@ describe("product slugs", () => {
   it("never keeps a character that would break the product page's address", async () => {
     const headers = {
       "content-type": "application/json",
-      authorization: `Bearer ${signToken({ sub: "a", email: "a@test.com", role: "admin" })}`,
+      authorization: `Bearer ${tokenOf("admin")}`,
     };
     const send = (method: string, path: string, body: object) =>
       fetch(`${origin}/api/products${path}`, { method, headers, body: JSON.stringify(body) }).then((res) => res.json());

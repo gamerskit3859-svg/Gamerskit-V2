@@ -8,6 +8,11 @@ const CourierPayoutSchema = new Schema(
     status: { type: String },
     parcels: { type: Number, default: 0 },
     problems: { type: Number, default: 0 },
+    // The money, kept so a month can be added up without asking Steadfast again.
+    amount: { type: Number },
+    paidAt: { type: Date, index: true },
+    cashCollected: { type: Number },
+    charges: { type: Number },
     checkedAt: { type: Date, required: true },
   },
   { timestamps: true },

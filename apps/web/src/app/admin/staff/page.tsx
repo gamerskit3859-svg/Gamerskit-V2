@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { api } from "@/lib/api";
+import { api, apiErrorMessage } from "@/lib/api";
 import { getAdminToken } from "@/lib/admin-token";
 import { formatDateTime } from "@/lib/format";
 import { useDebouncedSearch } from "@/lib/hooks";
@@ -12,6 +12,7 @@ import {
   FieldLabel,
   Input,
   Select,
+  Loader,
 } from "@/components/ui";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
@@ -53,7 +54,7 @@ export default function StaffPage() {
         if (!cancelled) setItems(r.items);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Failed to load users.");
+          setError(apiErrorMessage(err));
           setItems([]);
         }
       } finally {
@@ -73,7 +74,7 @@ export default function StaffPage() {
       const r = await api.updateUser(id, { role: newRole }, token);
       setItems((prev) => prev.map((u) => (u._id === id ? r.item : u)));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to change role.");
+      setError(apiErrorMessage(err));
     }
   }
 
@@ -85,7 +86,7 @@ export default function StaffPage() {
       await api.deleteUser(u._id, token);
       setItems((prev) => prev.filter((x) => x._id !== u._id));
     } catch (err) {
-      alert((err as Error).message);
+      setError(apiErrorMessage(err));
     }
   }
 
@@ -100,7 +101,7 @@ export default function StaffPage() {
       setOpenCreate(false);
       setDraft({ email: "", password: "", name: "", phone: "", role: "staff" });
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -113,8 +114,8 @@ export default function StaffPage() {
       transition={{ duration: 0.4 }}
     >
       <AdminPageHeader
-        title="Staff"
-        description="Manage admin and staff accounts that can sign in to this dashboard."
+        title="Staff & Roles"
+        description="Everyone with an account. Change a role to let someone into this dashboard."
         actions={
           <Button onClick={() => setOpenCreate(true)}>+ Invite member</Button>
         }
@@ -147,7 +148,7 @@ export default function StaffPage() {
 
       <Card tone="soft" padding="none" className="overflow-hidden">
         {loading ? (
-          <div className="p-8 text-sm text-fg-muted">Loading…</div>
+          <Loader />
         ) : items.length === 0 ? (
           <div className="p-8 text-center text-sm text-fg-muted">
             No users.

@@ -38,6 +38,14 @@ export function formatRelativeTime(d: string | Date): string {
 }
 
 /**
+ * The day in the shop's timezone, as "2026-12-31", whichever one the browser
+ * happens to be in.
+ */
+export function dhakaDay(d: string | Date): string {
+  return new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
+}
+
+/**
  * A timestamp read at a glance rather than in full: the clock time alone for
  * something that happened today, the date as well for anything older. Used where
  * a row needs to show *when* without spending a table column on a full date.
@@ -45,10 +53,6 @@ export function formatRelativeTime(d: string | Date): string {
 export function formatSmartDateTime(d: string | Date): string {
   const date = new Date(d);
   if (!Number.isFinite(date.getTime())) return "";
-  // Compared as Dhaka calendar days, so "today" means today in the shop's
-  // timezone and not in whichever one the browser happens to be in.
-  const dhakaDay = (value: Date) =>
-    value.toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
   const sameDay = dhakaDay(date) === dhakaDay(new Date());
   return date.toLocaleString("en-US", {
     timeZone: "Asia/Dhaka",

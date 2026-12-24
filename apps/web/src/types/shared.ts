@@ -1,20 +1,5 @@
 // Shared types & constants for the GK Shop storefront/admin frontend.
-// Local shared frontend/API types so apps/web can build standalone on Vercel.
-// without depending on the local monorepo package. Keep in sync with the API copy.
-
-export const CATEGORIES = [
-  { slug: "rc-car", label: "RC Cars", apiName: "car" },
-  { slug: "f1-jersey", label: "F1 Jerseys", apiName: "F1" },
-  { slug: "esports", label: "E-Sports Jerseys", apiName: "E-sports" },
-  { slug: "tshirt", label: "T-Shirts", apiName: "Tshirt" },
-  { slug: "sleeves", label: "Hand Sleeves", apiName: "Sleeves" },
-  { slug: "mask", label: "Masks", apiName: "Mask" },
-  { slug: "yoyo", label: "YoYo", apiName: "YoYo" },
-  { slug: "pc-accessories", label: "PC Accessories", apiName: "pc" },
-  { slug: "consoles", label: "Consoles", apiName: "Console" },
-] as const;
-
-export type CategorySlug = (typeof CATEGORIES)[number]["slug"];
+// Kept in the web app so it can build on its own. Keep in step with the API.
 
 // Ordered along the real COD lifecycle so the admin status dropdown reads top
 // to bottom as the order progresses. New orders arrive as "confirmed"; the
@@ -107,33 +92,6 @@ export const ORDER_STOCK_OPTIONS = [
 export type OrderStockFilter = (typeof ORDER_STOCK_OPTIONS)[number]["value"];
 
 /**
- * Sort options accepted by the admin product list endpoint. Values must match
- * the PRODUCT_SORTS keys in apps/api/src/routes/products.ts.
- */
-export const PRODUCT_SORT_OPTIONS = [
-  { value: "newest", label: "Newest first" },
-  { value: "oldest", label: "Oldest first" },
-  { value: "title_asc", label: "Title: A to Z" },
-  { value: "title_desc", label: "Title: Z to A" },
-  { value: "price_desc", label: "Price: high to low" },
-  { value: "price_asc", label: "Price: low to high" },
-  { value: "stock_asc", label: "Stock: low to high" },
-  { value: "stock_desc", label: "Stock: high to low" },
-] as const;
-
-export type ProductListSort = (typeof PRODUCT_SORT_OPTIONS)[number]["value"];
-
-/** Storefront-visibility segmentation for the admin product list. */
-export const PRODUCT_ACTIVE_OPTIONS = [
-  { value: "all", label: "All" },
-  { value: "active", label: "Active" },
-  { value: "inactive", label: "Deactivated" },
-] as const;
-
-export type ProductActiveFilter =
-  (typeof PRODUCT_ACTIVE_OPTIONS)[number]["value"];
-
-/**
  * What the courier will be asked to collect. Mirrors resolveCodAmount in
  * apps/api/src/services/steadfast.service.ts — the API is authoritative, this
  * is for showing the admin the number before they send.
@@ -185,10 +143,13 @@ export interface Product {
   slug: string;
   title: string;
   description: string;
-  /** Category ID (Mongo ObjectId) or, for legacy data, a {@link CategorySlug}. */
+  /** Category id or, for legacy data, its slug. */
   category: string;
+  /** Its name in addresses; `category` is the database id. */
+  categorySlug?: string;
   price: number;
-  compareAtPrice?: number;
+  /** The lower price customers pay. Null or 0: no discount. */
+  compareAtPrice?: number | null;
   freeDelivery?: boolean;
   sizeChartUrl?: string;
   cost?: number;
@@ -324,6 +285,20 @@ export interface CourierPayoutParcel {
   problem?: "no_order" | "short";
 }
 
+/** The admin's Claude page: what is connected and what it changed. */
+export interface ConnectorOverview {
+  address: string;
+  connections: Array<{
+    _id: string;
+    name: string;
+    adminEmail: string;
+    access: "full" | "view";
+    connectedAt: string;
+    lastUsedAt: string | null;
+  }>;
+  actions: Array<{ _id: string; at: string; adminEmail?: string; summary: string; ok: boolean }>;
+}
+
 export interface UnpaidParcels {
   items: Array<{
     _id: string;
@@ -369,6 +344,11 @@ export interface Order {
   statusChangedAt?: string;
   /** Append-only status trail, oldest first. Only sent on the detail endpoint. */
   statusHistory?: OrderStatusEntry[];
+  /**
+   * Where the items of a cancelled or returned order went; "waiting" until
+   * someone says. Absent while the order is going ahead.
+   */
+  itemsBack?: "waiting" | "stock" | "damaged";
   source: "storefront" | "manual"; // manual = admin-created custom order
   notes?: string;
   courier?: {
@@ -442,12 +422,7 @@ export type PublicOrder = Pick<
   >;
 };
 
-export interface DateRange {
-  from?: string;
-  to?: string;
-}
-
-// FB Pixel / CAPI shared event helpers
+// What shoppers do, by Meta's names for it
 export type FbEventName =
   | "PageView"
   | "ViewContent"
@@ -469,28 +444,19 @@ export interface FbDataLayerItem {
   brand?: string;
 }
 
-export interface FbDataLayerPayload {
-  event: FbEventName | "page_view" | "purchase" | "view_item" | "add_to_cart" | "begin_checkout";
-  ecommerce?: {
-    currency: string;
-    value: number;
-    items: FbDataLayerItem[];
-    transaction_id?: string;
-  };
-  user_data?: {
-    em?: string; // hashed
-    ph?: string;
-    fn?: string;
-    ln?: string;
-    ct?: string;
-    fbp?: string;
-    fbc?: string;
-    external_id?: string;
-  };
-  event_id?: string;
+/** With a token it also takes events from our server. */
+export interface MarketingPixel {
+  pixelId: string;
+  hasToken: boolean;
+  lastSent: { at: string; ok: boolean; message?: string } | null;
 }
 
-export const CURRENCY = "BDT" as const;
+/** Admin → Marketing. */
+export interface MarketingSettings {
+  facebook: { isOn: boolean; pixels: MarketingPixel[] };
+  google: { isOn: boolean; adsId: string; purchaseLabel: string; analyticsId: string };
+  tiktok: { isOn: boolean; pixels: MarketingPixel[] };
+}
 
 export type UserRole = "customer" | "staff" | "admin";
 
@@ -532,8 +498,8 @@ export interface Coupon {
   minOrder?: number;
   maxRedemptions?: number;
   redeemed: number;
-  startsAt?: string;
-  endsAt?: string;
+  startsAt?: string | null;
+  endsAt?: string | null;
   active: boolean;
   createdAt: string;
   updatedAt: string;
@@ -548,4 +514,76 @@ export interface NotificationItem {
   body: string;
   href?: string;
   at: string;
+}
+
+export type ExpenseType =
+  | "ads"
+  | "salary"
+  | "packaging"
+  | "delivery"
+  | "bills"
+  | "other"
+  | "stock"
+  | "owner";
+
+export interface ExpenseInput {
+  type: ExpenseType;
+  amount: number;
+  /** The Dhaka day it was spent, YYYY-MM-DD. */
+  day: string;
+  note: string;
+}
+
+export interface Expense extends ExpenseInput {
+  _id: string;
+  /** Written by the shop from a monthly expense. */
+  monthly?: boolean;
+}
+
+export interface MonthlyExpense {
+  _id: string;
+  type: ExpenseType;
+  amount: number;
+  note: string;
+  dayOfMonth: number;
+  /** YYYY-MM. */
+  nextMonth: string;
+}
+
+export interface TypeTotal {
+  type: ExpenseType;
+  total: number;
+}
+
+/** Accounting for a period: money counts on the day it arrived. */
+export interface Accounts {
+  moneyIn: { fromSteadfast: number; paidDirectlyByCustomers: number; total: number };
+  steadfast: { payouts: number; cashCollected: number; parcelsToLookAt: number };
+  costOfGoods: number;
+  damagedCost: number;
+  expenses: TypeTotal[];
+  expensesTotal: number;
+  /** Stock bought and money taken home: spent, but it does not lower the profit. */
+  notCosts: TypeTotal[];
+  profit: number;
+  productsWithoutBuyingPrice: string[];
+  /** Empty unless the period spans several months. */
+  months: Array<{ month: string; moneyIn: number; goods: number; expenses: number; profit: number }>;
+  entries: Expense[];
+  monthly: MonthlyExpense[];
+  /** Totals once typed in for a whole year, which its months may already hold. */
+  undecided: Array<{ _id: string; from: string; to: string; total: number }>;
+}
+
+export interface MoneyRow {
+  name: string;
+  amount: number;
+}
+
+export interface MoneyNow {
+  count: { accounts: MoneyRow[]; owed: MoneyRow[]; createdAt: string } | null;
+  sinceCount: { moneyIn: number; moneyOut: number } | null;
+  deliveredNotPaid: { parcels: number; amount: number };
+  outForDelivery: { parcels: number; amount: number };
+  stock: { value: number; units: number; withoutBuyingPrice: number };
 }

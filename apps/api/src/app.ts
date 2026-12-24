@@ -4,26 +4,30 @@ import compression from "compression";
 import morgan from "morgan";
 import cors from "cors";
 import { env } from "./env.js";
-import { connectDb } from "./db.js";
 
 import { errorHandler, notFoundHandler } from "./lib/errors.js";
-import { ensureAdmin } from "./lib/auth.js";
+import { prepareShop } from "./lib/startup.js";
 
 import productsRouter from "./routes/products.js";
 import ordersRouter from "./routes/orders.js";
 import authRouter from "./routes/auth.js";
 import adminRouter from "./routes/admin.js";
-import adminUsersRouter from "./routes/admin-users.js";
+import accountingRouter from "./routes/accounting.js";
+import stockRouter from "./routes/stock.js";
 import couponsRouter from "./routes/coupons.js";
 import categoriesRouter from "./routes/categories.js";
 import heroImagesRouter from "./routes/hero-images.js";
 import settingsRouter from "./routes/settings.js";
+import marketingRouter from "./routes/marketing.js";
 import fbRouter from "./routes/fb.js";
 import steadfastRouter from "./routes/steadfast.js";
 import steadfastWebhookRouter from "./routes/steadfast-webhook.js";
 import feedRouter from "./routes/feed.js";
 import goobliqueRouter from "./routes/gooblique/index.js";
 import aiRouter from "./routes/ai.js";
+import connectorAdminRouter from "./routes/connector-admin.js";
+import connectorRouter, { wellKnownRouter } from "./connector/router.js";
+import { CONNECTOR_MOUNT } from "./connector/urls.js";
 import { CHOTOPAA_MOUNT, createChotopaaRouter } from "./chotopaa/router.js";
 
 const require = createRequire(import.meta.url);
@@ -136,9 +140,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
     crossOriginOpenerPolicy: false,
   }));
 
-  // 3) Body parsing.
+  // 3) Body parsing. JSON only: another website can make a signed-in admin's
+  // browser post a form here, but it cannot send JSON.
   app.use(express.json({ limit: "1mb" }));
-  app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+  app.use("/api/webhooks/", express.urlencoded({ extended: true, limit: "1mb" }));
 
   // 4) Response compression + request logging.
   app.use(compression());
@@ -216,8 +221,13 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use("/api/admin/steadfast", steadfastRouter);
   app.use("/api/webhooks/steadfast", steadfastWebhookRouter);
   app.use("/api/admin/ai", aiRouter);
+  app.use("/api/admin/connector", connectorAdminRouter);
+  app.use(CONNECTOR_MOUNT, connectorRouter);
+  app.use(wellKnownRouter);
+  app.use("/api/admin/stock", stockRouter);
+  app.use("/api/admin/marketing", marketingRouter);
+  app.use("/api/admin/accounting", accountingRouter);
   app.use("/api/admin", adminRouter);
-  app.use("/api/admin/users", adminUsersRouter);
   app.use("/api/fb", fbRouter);
   app.use("/api/feed", feedRouter);
   app.use("/api/v1/gooblique", goobliqueRouter);
@@ -233,10 +243,7 @@ let serverlessInitPromise: Promise<void> | null = null;
 
 async function initializeServerlessApp() {
   if (!serverlessInitPromise) {
-    serverlessInitPromise = (async () => {
-      await connectDb();
-      await ensureAdmin();
-    })().catch((err) => {
+    serverlessInitPromise = prepareShop().catch((err) => {
       serverlessInitPromise = null;
       throw err;
     });

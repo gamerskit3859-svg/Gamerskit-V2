@@ -67,7 +67,7 @@ function sortTiles(tiles: Tile[]): Tile[] {
 function TileSkeleton() {
   return (
     <div
-      className="aspect-[16/10] animate-pulse rounded-[var(--radius-xl)] bg-gray-100"
+      className="aspect-[16/10] shimmer rounded-[var(--radius-xl)] bg-gray-100"
       aria-hidden
     />
   );
@@ -80,7 +80,7 @@ function CategoryTile({ tile, index }: { tile: Tile; index: number }) {
     <motion.div
       initial={{ opacity: 0, y: 30 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-100px" }}
+      viewport={{ once: true }}
       transition={{
         duration: 0.7,
         delay: index * 0.06,
@@ -177,7 +177,7 @@ export function CategoryTiles({
   const displayTiles = tiles.length > 0 ? tiles : FALLBACK_TILES;
 
   return (
-    <Section spacing="md">
+    <Section spacing="stacked">
       <SectionHeader
         eyebrow="Curated"
         title="Category"

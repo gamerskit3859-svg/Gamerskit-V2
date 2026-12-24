@@ -186,3 +186,24 @@ Steadfast can tell the shop when a parcel moves. To switch it on after a deploy:
 
 The token is worked out from `JWT_SECRET`, so changing that secret means pasting
 the new token into Steadfast. Set `STEADFAST_WEBHOOK_TOKEN` to choose your own.
+
+## Claude connector
+
+Lets an admin ask about the shop, and make changes in it, from a Claude chat. It
+needs no settings on `gamerskitbd.com`: after deploying, check that both answer:
+
+```bash
+curl -s https://gamerskitbd.com/.well-known/oauth-protected-resource/api/connector/mcp
+curl -s -o /dev/null -w "%{http_code}\n" -X POST https://gamerskitbd.com/api/connector/mcp   # 401
+```
+
+Then open **Admin → Claude**, copy the address and add it in Claude as a custom
+connector. Only an admin can allow it, it can be disconnected on the same page,
+and every change made from a chat is listed there.
+
+On another domain, set these in `.env.gamerskit`:
+
+```bash
+CONNECTOR_SITE_URL=https://shop.example.com   # where people open the shop
+CONNECTOR_API_URL=https://shop.example.com    # where /api/ answers from outside
+```

@@ -16,9 +16,15 @@ import type {
   OrderListSort,
   OrderStockFilter,
   Product,
-  ProductActiveFilter,
-  ProductListSort,
   PublicOrder,
+  ConnectorOverview,
+  MarketingSettings,
+  Accounts,
+  Expense,
+  ExpenseInput,
+  MoneyNow,
+  MoneyRow,
+  MonthlyExpense,
   UnpaidParcels,
   UserRole,
 } from "@/types/shared";
@@ -72,6 +78,45 @@ function resolveApiBase(): string {
 }
 
 export const API_BASE = resolveApiBase();
+
+/** The product list's rows: everything but the long description. */
+export type StockProduct = Omit<Product, "description">;
+
+/** One countable thing: a product, or one option of it. */
+export interface StockUnitRef {
+  productId: string;
+  /** The option by group name, e.g. { Size: "M" }. */
+  selected?: Record<string, string>;
+}
+
+/** Units per product id, and per option as "Size|M". */
+export type UnitTally = Record<string, { total: number; options: Record<string, number> }>;
+
+export interface StockBoard {
+  items: StockProduct[];
+  /** Ordered in the last 30 days, cancelled and returned orders left out. */
+  sold: UnitTally;
+  /** Ordered but not handed to the courier yet. */
+  notSent: UnitTally;
+  /** Orders that came back and nobody has said where the items went. */
+  returns: Array<Pick<Order, "_id" | "orderNumber" | "status" | "items"> & { customer?: { name?: string } }>;
+}
+
+export interface StockMove {
+  _id: string;
+  productId: string;
+  title: string;
+  option: string;
+  change: number;
+  after: number;
+  reason: string;
+  note?: string;
+  orderId?: string;
+  orderNumber?: string;
+  unitCost?: number;
+  byEmail?: string;
+  createdAt: string;
+}
 
 export interface CategoryItem {
   _id: string;
@@ -150,14 +195,47 @@ export type ContactChannelInput = {
   isActive?: boolean;
 };
 
-export interface ShopBannerItem {
+export type OfferPosition =
+  | "after-categories"
+  | "after-featured"
+  | "after-tiles"
+  | "after-new-arrivals"
+  | "after-best-sellers";
+
+/** A horizontal offer banner. Banners saved before links existed lack the optional parts. */
+export interface OfferBannerItem {
   _id: string;
   imageUrl: string;
   publicId: string;
+  mobileImageUrl?: string;
+  mobilePublicId?: string;
+  title?: string;
+  link?: string;
   order: number;
   isActive: boolean;
-  createdAt?: string;
-  updatedAt?: string;
+}
+
+export type OfferBannerInput = Omit<OfferBannerItem, "_id" | "order" | "isActive"> & {
+  isActive?: boolean;
+};
+
+export type PopupFrequency = "always" | "visit" | "day" | "week";
+
+export interface PopupBannerSettings {
+  isActive: boolean;
+  imageUrl: string;
+  publicId: string;
+  title: string;
+  link: string;
+  delaySeconds: number;
+  frequency: PopupFrequency;
+}
+
+export interface HomeMedia {
+  offers: OfferBannerItem[];
+  offerPosition: OfferPosition;
+  /** Null on the storefront while the popup is off. */
+  popup: PopupBannerSettings | null;
 }
 
 /** Portfolio CMS (hidden /admin/gooblique section). */
@@ -216,13 +294,6 @@ type ShopProductListParams = ProductListParams & {
   freeDelivery?: boolean;
 };
 
-type AdminProductListParams = ProductListParams & {
-  stock?: "low" | "out";
-  sort?: ProductListSort;
-  /** Storefront visibility. Omitted or "all" returns both sides. */
-  active?: ProductActiveFilter;
-};
-
 async function request<T>(
   path: string,
   init?: RequestInit & {
@@ -268,11 +339,12 @@ async function request<T>(
     if (timeoutId) clearTimeout(timeoutId);
   }
   if (!res.ok) {
-    let body: unknown = null;
+    const text = await res.text().catch(() => "");
+    let body: unknown = text;
     try {
-      body = await res.json();
+      body = JSON.parse(text);
     } catch {
-      body = await res.text().catch(() => null);
+      // A proxy's own error page, for one, is not JSON.
     }
     const message = `[api] ${init?.method ?? "GET"} ${path} → ${res.status}`;
     if (process.env.NODE_ENV !== "production") {
@@ -291,6 +363,16 @@ async function request<T>(
 export function apiErrorMessage(err: unknown): string {
   const { status, body } = err as { status?: number; body?: { error?: unknown } | null };
   if (typeof body?.error === "string") return body.error;
+  // What the server's form check says, field by field: the first one will do.
+  if (body?.error && typeof body.error === "object") {
+    const { formErrors = [], fieldErrors = {} } = body.error as {
+      formErrors?: string[];
+      fieldErrors?: Record<string, string[] | undefined>;
+    };
+    const [field, messages] = Object.entries(fieldErrors)[0] ?? [];
+    const first = formErrors[0] ?? (messages?.[0] && `${field}: ${messages[0]}`);
+    if (first) return first;
+  }
   return status
     ? "Something went wrong on our side. Please try again."
     : "We couldn’t reach the shop. Check your connection and try again.";
@@ -390,15 +472,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ email, password }),
     }),
-  loginGoogle: (body: { email: string; name: string; avatar?: string; providerId: string }) =>
+  loginGoogle: (accessToken: string) =>
     request<{ token: string; user: AuthUser }>(`/api/auth/oauth/google`, {
       method: "POST",
-      body: JSON.stringify(body),
-    }),
-  loginFacebook: (body: { email: string; name: string; avatar?: string; providerId: string }) =>
-    request<{ token: string; user: AuthUser }>(`/api/auth/oauth/facebook`, {
-      method: "POST",
-      body: JSON.stringify(body),
+      body: JSON.stringify({ accessToken }),
+      timeoutMs: 25_000,
     }),
   me: (token?: string | null) => {
     void token;
@@ -523,6 +601,38 @@ export const api = {
       `/api/admin/steadfast/payouts/${encodeURIComponent(id)}/check`,
       { method: "POST", body: JSON.stringify({ status }), token, timeoutMs: 30_000 },
     ),
+  getMarketing: () => request<MarketingSettings>(`/api/admin/marketing`),
+  /** `token` left out keeps the saved one, null takes it away. */
+  saveMarketingPixels: (
+    platform: "facebook" | "tiktok",
+    body: { isOn: boolean; pixels: Array<{ pixelId: string; token?: string | null }> },
+  ) =>
+    request<MarketingSettings>(`/api/admin/marketing/${platform}`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  saveMarketingGoogle: (body: MarketingSettings["google"]) =>
+    request<MarketingSettings>(`/api/admin/marketing/google`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+  testMarketingPixel: (platform: "facebook" | "tiktok", pixelId: string, testCode: string) =>
+    request<{ ok: boolean; message?: string }>(`/api/admin/marketing/${platform}/test`, {
+      method: "POST",
+      body: JSON.stringify({ pixelId, testCode }),
+    }),
+  getConnector: () => request<ConnectorOverview>(`/api/admin/connector`),
+  disconnectClaude: (id: string) =>
+    request<{ ok: boolean }>(`/api/admin/connector/connections/${id}`, { method: "DELETE" }),
+  getConnectRequest: (request_: string) =>
+    request<{ clientName: string; sendsTo: string; thisComputer: boolean }>(
+      `/api/admin/connector/requests/${encodeURIComponent(request_)}`,
+    ),
+  answerConnectRequest: (request_: string, access: "full" | "view" | null) =>
+    request<{ redirectTo: string }>(
+      `/api/admin/connector/requests/${encodeURIComponent(request_)}/${access ? "allow" : "deny"}`,
+      { method: "POST", body: JSON.stringify(access ? { access } : {}) },
+    ),
   getSteadfastWebhook: (token: string) =>
     request<{ token: string; lastMessageAt: string | null }>(
       `/api/admin/steadfast/webhook`,
@@ -599,70 +709,45 @@ export const api = {
         orders: number;
       }>;
     }>(`/api/admin/delivered-products${qs(params)}`, { token }),
-  reports: (params: { from?: string; to?: string }, token: string) =>
-    request<{
-      byCategory: Array<{ _id: string; qty: number; revenue: number }>;
-      byPayment: Array<{ _id: string; count: number; revenue: number }>;
-      bySource: Array<{ _id: string; count: number; revenue: number }>;
-      aov: number;
-      orderCount: number;
-      repeatBuyers: number;
-      grossRevenue: number;
-      discounts: number;
-      grossCost: number;
-      grossProfit: number;
-      grossMargin: number;
-      damagedQuantity: number;
-      damagedCost: number;
-      transactions: Array<{
-        _id: string;
-        orderNumber: string;
-        total: number;
-        status: string;
-        paymentMethod: string;
-        customer?: { name?: string };
-        createdAt: string;
-      }>;
-    }>(`/api/admin/reports${qs(params)}`, { token }),
-  getAccounting: (params: { from: string; to: string }, token: string) =>
-    request<{
-      item: {
-        rangeKey: string;
-        shippingCharged: number;
-        refunds: number;
-        shippingExpense: number;
-        ads: number;
-        salaries: number;
-        other: number;
-        customExpenses: Array<{ id: string; label: string; value: number }>;
-        notes: string;
-        updatedAt: string | null;
-      };
-    }>(`/api/admin/accounting${qs(params)}`, { token }),
-  saveAccounting: (
-    params: { from: string; to: string },
-    body: Partial<{
-      shippingCharged: number;
-      refunds: number;
-      shippingExpense: number;
-      ads: number;
-      salaries: number;
-      other: number;
-      customExpenses: Array<{ id: string; label: string; value: number }>;
-      notes: string;
-    }>,
-    token: string,
-  ) =>
-    request<{ item: unknown }>(`/api/admin/accounting${qs(params)}`, {
-      method: "PUT",
+  /** The shop's accounts between two days, YYYY-MM-DD, both included. */
+  getAccounts: (params: { from: string; to: string }) =>
+    request<Accounts>(`/api/admin/accounting${qs(params)}`),
+  getMoneyNow: () => request<MoneyNow>(`/api/admin/accounting/money`),
+  saveMoneyCount: (body: { accounts: MoneyRow[]; owed: MoneyRow[] }) =>
+    request<MoneyNow>(`/api/admin/accounting/money`, {
+      method: "POST",
       body: JSON.stringify(body),
-      token,
+    }),
+  addExpense: (body: ExpenseInput & { everyMonth: boolean }) =>
+    request<{ item: Expense }>(`/api/admin/accounting/expenses`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  saveExpense: (id: string, body: ExpenseInput) =>
+    request<{ item: Expense }>(`/api/admin/accounting/expenses/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  deleteExpense: (id: string) =>
+    request<{ item: Expense }>(`/api/admin/accounting/expenses/${id}`, { method: "DELETE" }),
+  saveMonthlyExpense: (id: string, amount: number) =>
+    request<{ item: MonthlyExpense }>(`/api/admin/accounting/monthly/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ amount }),
+    }),
+  deleteMonthlyExpense: (id: string) =>
+    request<{ item: MonthlyExpense }>(`/api/admin/accounting/monthly/${id}`, { method: "DELETE" }),
+  /** An old total for a whole year: put it in the list, or leave it out. */
+  settleOldExpense: (id: string, add: boolean) =>
+    request<{ settled: boolean }>(`/api/admin/accounting/undecided/${id}`, {
+      method: "POST",
+      body: JSON.stringify({ add }),
     }),
   recentOrders: (token: string) =>
     request<{ items: Order[] }>(`/api/admin/recent-orders`, { token }),
   notifications: (token: string) =>
     request<{ items: NotificationItem[] }>(`/api/admin/notifications`, { token }),
-  listProductsAdmin: (params: AdminProductListParams, token: string) =>
+  listProductsAdmin: (params: { page?: number; limit?: number }, token: string) =>
     request<{ items: Product[]; total: number; page: number; limit: number; totalPages: number; hasMore: boolean }>(
       `/api/products/admin/all${qs(params)}`,
       { token, cache: "no-store" },
@@ -672,22 +757,45 @@ export const api = {
       token,
       cache: "no-store",
     }),
-  inventorySummary: (token: string) =>
-    request<{ total: number; low: number; out: number; stockValue: number }>(
-      `/api/admin/inventory-summary`,
-      { token },
-    ),
-
   // Inventory
-  adjustStock: (id: string, delta: number, token: string) =>
-    request<{ item: Product }>(`/api/admin/products/${id}/stock`, {
+  /** Every product with its stock, sales and what still has to be sent. */
+  stockBoard: (token: string) =>
+    request<StockBoard>(`/api/admin/stock`, { token, cache: "no-store" }),
+  adjustStock: (
+    body: StockUnitRef & ({ change: number } | { to: number }),
+    token: string,
+  ) =>
+    request<{ item: StockProduct }>(`/api/admin/stock/adjust`, {
       method: "POST",
-      body: JSON.stringify({ delta }),
+      body: JSON.stringify(body),
       token,
+    }),
+  stockArrived: (
+    body: {
+      lines: Array<StockUnitRef & { quantity: number; buyingPrice?: number }>;
+      note?: string;
+    },
+    token: string,
+  ) =>
+    request<{ units: number }>(`/api/admin/stock/arrived`, {
+      method: "POST",
+      body: JSON.stringify(body),
+      token,
+    }),
+  stockCounted: (lines: Array<StockUnitRef & { counted: number }>, token: string) =>
+    request<{ counted: number; changed: number }>(`/api/admin/stock/count`, {
+      method: "POST",
+      body: JSON.stringify({ lines }),
+      token,
+    }),
+  stockHistory: (params: { product?: string; page: number }, token: string) =>
+    request<{ items: StockMove[]; hasMore: boolean }>(`/api/admin/stock/history${qs(params)}`, {
+      token,
+      cache: "no-store",
     }),
   markDamaged: (
     id: string,
-    body: { quantity: number; reason?: string },
+    body: { quantity: number; reason?: string; selected?: Record<string, string> },
     token: string,
   ) =>
     request<{
@@ -722,7 +830,14 @@ export const api = {
       cost: number;
       entries: number;
     }>(`/api/admin/damaged${qs(params)}`, { token }),
-  updateProduct: (id: string, body: Partial<Product>, token: string) =>
+  updateProduct: (
+    id: string,
+    body: Partial<Product> & {
+      /** The stock the form was opened with, so orders since then are kept. */
+      stockSeen?: { stock: number; options: Record<string, number> };
+    },
+    token: string,
+  ) =>
     request<{ item: Product }>(`/api/products/${id}`, {
       method: "PATCH",
       body: JSON.stringify(body),
@@ -836,43 +951,48 @@ export const api = {
       method: "DELETE",
       token,
     }),
-  getShopBanners: () =>
-    request<{ items: ShopBannerItem[] }>(`/api/settings/shop-banners`, {
-      cache: "no-store",
-    }),
-  listShopBannersAdmin: (token: string) =>
-    request<{ items: ShopBannerItem[] }>(`/api/settings/shop-banners/admin/all`, {
+  getHomeMedia: () =>
+    request<HomeMedia>(`/api/settings/home-media`, { cache: "no-store" }),
+  getHomeMediaAdmin: (token: string) =>
+    request<HomeMedia>(`/api/settings/home-media/admin`, { token }),
+  saveOfferPosition: (offerPosition: OfferPosition, token: string) =>
+    request<{ offerPosition: OfferPosition }>(`/api/settings/offer-position`, {
+      method: "PUT",
+      body: JSON.stringify({ offerPosition }),
       token,
     }),
-  createShopBanner: (
-    body: { imageUrl: string; publicId: string; order?: number; isActive?: boolean },
-    token: string,
-  ) =>
-    request<{ item: ShopBannerItem }>(`/api/settings/shop-banners`, {
+  savePopup: (body: PopupBannerSettings, token: string) =>
+    request<{ popup: PopupBannerSettings }>(`/api/settings/popup`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+      token,
+    }),
+  createOfferBanner: (body: OfferBannerInput, token: string) =>
+    request<{ item: OfferBannerItem }>(`/api/settings/shop-banners`, {
       method: "POST",
       body: JSON.stringify(body),
       token,
     }),
-  updateShopBanner: (
+  updateOfferBanner: (
     id: string,
-    body: Partial<{ imageUrl: string; publicId: string; order: number; isActive: boolean }>,
+    body: Partial<OfferBannerInput>,
     token: string,
   ) =>
-    request<{ item: ShopBannerItem }>(`/api/settings/shop-banners/${id}`, {
+    request<{ item: OfferBannerItem }>(`/api/settings/shop-banners/${id}`, {
       method: "PATCH",
       body: JSON.stringify(body),
       token,
     }),
-  deleteShopBanner: (id: string, token: string) =>
+  deleteOfferBanner: (id: string, token: string) =>
     request<void>(`/api/settings/shop-banners/${id}`, {
       method: "DELETE",
       token,
     }),
-  reorderShopBanners: (
+  reorderOfferBanners: (
     order: Array<{ id: string; order: number }>,
     token: string,
   ) =>
-    request<{ items: ShopBannerItem[] }>(`/api/settings/shop-banners/reorder`, {
+    request<{ items: OfferBannerItem[] }>(`/api/settings/shop-banners/reorder`, {
       method: "POST",
       body: JSON.stringify({ order }),
       token,

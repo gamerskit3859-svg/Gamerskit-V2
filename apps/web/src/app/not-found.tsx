@@ -1,6 +1,9 @@
 import { LinkButton } from "@/components/ui";
 
-export const metadata = { title: "Page not found" };
+export const metadata = {
+  title: "Page not found",
+  robots: { index: false, follow: true },
+};
 
 /** Ours rather than Next's, whose colours follow the device and not our theme. */
 export default function NotFound() {

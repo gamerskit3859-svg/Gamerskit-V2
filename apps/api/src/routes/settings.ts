@@ -1,8 +1,13 @@
 import { Router } from "express";
 import { z } from "zod";
 import { adminRequired } from "../lib/auth.js";
-import { SiteSettingsModel } from "../models/SiteSettings.js";
+import {
+  OFFER_POSITIONS,
+  POPUP_FREQUENCIES,
+  SiteSettingsModel,
+} from "../models/SiteSettings.js";
 import { setPrivateNoStore } from "../lib/http.js";
+import { getMarketing, type PixelAccount } from "../lib/marketing.js";
 
 const router = Router();
 const SETTINGS_KEY = "global";
@@ -11,17 +16,52 @@ type ShopBanner = {
   _id?: unknown;
   imageUrl: string;
   publicId: string;
+  mobileImageUrl?: string;
+  title?: string;
+  link?: string;
   order?: number;
   isActive?: boolean;
   createdAt?: Date;
 };
 
+/**
+ * Where a banner sends the shopper: a page of this site ("/shop") or a full
+ * web address. Anything else, `javascript:` above all, is refused.
+ */
+const linkSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .refine((link) => !link || /^(\/(?![\/\\])|https?:\/\/)/i.test(link), {
+    message: "The link must start with / or https://",
+  });
+const imageSchema = z.string().trim().url().max(1000);
+const imageOrNone = z.union([z.literal(""), imageSchema]);
+
 const shopBannerSchema = z.object({
-  imageUrl: z.string().trim().url(),
-  publicId: z.string().trim().max(240).default(""),
+  imageUrl: imageSchema,
+  publicId: z.string().trim().max(240).optional(),
+  mobileImageUrl: imageOrNone.optional(),
+  mobilePublicId: z.string().trim().max(240).optional(),
+  title: z.string().trim().max(120).optional(),
+  link: linkSchema.optional(),
   order: z.number().int().min(0).optional(),
   isActive: z.boolean().optional(),
 });
+
+const popupSchema = z
+  .object({
+    isActive: z.boolean(),
+    imageUrl: imageOrNone,
+    publicId: z.string().trim().max(240).default(""),
+    title: z.string().trim().max(120).default(""),
+    link: linkSchema.default(""),
+    delaySeconds: z.number().int().min(0).max(60),
+    frequency: z.enum(POPUP_FREQUENCIES),
+  })
+  .refine((popup) => !popup.isActive || popup.imageUrl, {
+    message: "Add a picture before turning the popup on",
+  });
 
 export const CONTACT_CHANNEL_TYPES = [
   "whatsapp",
@@ -111,6 +151,26 @@ function sortBanners<T extends { order?: number; createdAt?: Date }>(items: T[])
   );
 }
 
+const idsOf = ({ isOn, pixels }: PixelAccount) =>
+  isOn && pixels.length > 0 ? { pixelIds: pixels.map((pixel) => pixel.pixelId) } : null;
+
+/** The ids the shop's ad tags start with (Admin → Marketing). Never the tokens. */
+router.get("/tags", async (_req, res) => {
+  const { facebook, google, tiktok } = await getMarketing();
+  res.set("Cache-Control", "public, max-age=60");
+  res.json({
+    facebook: idsOf(facebook),
+    google: google.isOn
+      ? {
+          adsId: google.adsId,
+          purchaseLabel: google.purchaseLabel,
+          analyticsId: google.analyticsId,
+        }
+      : null,
+    tiktok: idsOf(tiktok),
+  });
+});
+
 router.get("/contact-channels", async (_req, res) => {
   const settings = await readSettings();
   const items = sortBanners(
@@ -191,21 +251,60 @@ router.delete("/contact-channels/:id", adminRequired, async (req, res) => {
   res.status(204).end();
 });
 
-router.get("/shop-banners", async (_req, res) => {
-  const settings = await readSettings();
-  const items = sortBanners(
+function liveBanners(settings: { shopBanners?: unknown } | null) {
+  return sortBanners(
     ((settings?.shopBanners ?? []) as ShopBanner[]).filter(
       (banner) => banner.isActive && banner.imageUrl,
     ),
   );
+}
+
+type Popup = { isActive?: boolean; imageUrl?: string };
+
+/** The offer banners and popup, as the home page shows them. */
+router.get("/home-media", async (_req, res) => {
+  const settings = await readSettings();
+  const popup = settings?.popup as Popup | undefined;
   setPrivateNoStore(res);
-  res.json({ items });
+  res.json({
+    offers: liveBanners(settings),
+    offerPosition: settings?.offerPosition ?? "after-featured",
+    popup: popup?.isActive && popup.imageUrl ? popup : null,
+  });
 });
 
-router.get("/shop-banners/admin/all", adminRequired, async (_req, res) => {
+router.get("/home-media/admin", adminRequired, async (_req, res) => {
   setPrivateNoStore(res);
   const settings = await getSettings();
-  res.json({ items: sortBanners(settings.shopBanners as ShopBanner[]) });
+  res.json({
+    offers: sortBanners(settings.shopBanners as ShopBanner[]),
+    offerPosition: settings.offerPosition,
+    popup: settings.popup,
+  });
+});
+
+router.put("/offer-position", adminRequired, async (req, res) => {
+  const parsed = z.object({ offerPosition: z.enum(OFFER_POSITIONS) }).safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+  const settings = await getSettings();
+  settings.offerPosition = parsed.data.offerPosition;
+  await settings.save();
+  res.json({ offerPosition: settings.offerPosition });
+});
+
+router.put("/popup", adminRequired, async (req, res) => {
+  const parsed = popupSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.flatten() });
+    return;
+  }
+  const settings = await getSettings();
+  settings.popup = parsed.data;
+  await settings.save();
+  res.json({ popup: settings.popup });
 });
 
 router.post("/shop-banners", adminRequired, async (req, res) => {
@@ -221,8 +320,7 @@ router.post("/shop-banners", adminRequired, async (req, res) => {
     -1,
   );
   settings.shopBanners.push({
-    imageUrl: parsed.data.imageUrl,
-    publicId: parsed.data.publicId,
+    ...parsed.data,
     order: parsed.data.order ?? maxOrder + 1,
     isActive: parsed.data.isActive ?? true,
   });

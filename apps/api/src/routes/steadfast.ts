@@ -428,7 +428,7 @@ router.post("/payouts/check-new", adminOnlyRequired, async (_req, res) => {
 router.post("/payouts/:id/check", adminOnlyRequired, async (req, res) => {
   try {
     const status = typeof req.body?.status === "string" ? req.body.status : undefined;
-    res.json(await checkPayout(String(req.params.id), status));
+    res.json(await checkPayout(String(req.params.id), { status }));
   } catch (err) {
     sendSteadfastError(res, err);
   }

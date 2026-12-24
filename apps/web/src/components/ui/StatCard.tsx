@@ -51,7 +51,11 @@ export function StatCard({
           tone === "positive" && "text-emerald-600",
         )}
       >
-        {loading ? "…" : value}
+        {loading ? (
+          <span className="shimmer my-1 block h-[1em] w-24 max-w-full rounded-md bg-line" />
+        ) : (
+          value
+        )}
       </p>
       {hint && <p className="text-xs text-fg-muted">{hint}</p>}
     </Card>

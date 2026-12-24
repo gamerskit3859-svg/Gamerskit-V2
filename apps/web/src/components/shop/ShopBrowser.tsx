@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
 import type { CategoryItem } from "@/lib/api";
-import { track } from "@/lib/fb-pixel";
+import { searchTitle } from "@/lib/seo";
+import { track } from "@/lib/tracking";
 import { useInfiniteScroll } from "@/lib/hooks";
 import {
   loadMoreShopResults,
@@ -49,12 +50,10 @@ const productCount = (n: number) => `${n} product${n === 1 ? "" : "s"}`;
 export function ShopBrowser({
   categories,
   initial,
-  banner,
 }: {
   categories: CategoryItem[];
   /** The first results, already rendered by the server for this address. */
   initial?: { key: string; result: ShopResult };
-  banner?: ReactNode;
 }) {
   const params = useSearchParams();
   const query = parseShopQuery((name) => params.get(name));
@@ -93,7 +92,7 @@ export function ShopBrowser({
   }, [key]);
 
   useEffect(() => {
-    document.title = `${category ? `Shop ${category.name}` : SHOP_TITLE} | GK Shop`;
+    document.title = category ? searchTitle(category.name) : `${SHOP_TITLE} | GK Shop`;
   }, [category]);
 
   useEffect(() => {
@@ -229,7 +228,6 @@ export function ShopBrowser({
           <div className="mt-3 empty:hidden">
             <ActiveFilters query={query} onRefine={refine} />
           </div>
-          {!category && !refined && banner}
 
           <div className="mt-5">
             {result ? (
@@ -278,7 +276,7 @@ function GridSkeleton({ count }: { count: number }) {
   return (
     <div className={GRID} aria-hidden>
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="animate-pulse overflow-hidden rounded-lg border border-line">
+        <div key={i} className="shimmer overflow-hidden rounded-lg border border-line">
           <div className="aspect-square bg-bg-soft" />
           <div className="space-y-2 p-3 md:p-4">
             <div className="h-3.5 w-4/5 rounded-full bg-bg-soft" />

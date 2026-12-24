@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronDown, Copy, Hourglass, Wallet } from "lucide-react";
+import { ChevronDown, Hourglass, Wallet } from "lucide-react";
 import { API_BASE, api, apiErrorMessage } from "@/lib/api";
 import { getAdminToken } from "@/lib/admin-token";
 import { formatCourierStatus, getBalanceAmount } from "@/lib/courier";
@@ -11,8 +11,9 @@ import type {
   CourierPayoutParcel,
   UnpaidParcels,
 } from "@/types/shared";
-import { Button, Card, Pill, StatCard } from "@/components/ui";
+import { Button, Card, Pill, StatCard, Loader } from "@/components/ui";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { CopyRow } from "@/components/admin/CopyRow";
 import { cn } from "@/lib/cn";
 
 /** Unpaid parcels shown before "Show all". */
@@ -149,7 +150,7 @@ export default function CourierPage() {
               </p>
             )}
             {loading ? (
-              <p className="py-6 text-sm text-fg-muted">Loading…</p>
+              <Loader />
             ) : payoutError ? (
               <p className="py-6 text-sm text-red-600">{payoutError}</p>
             ) : payouts.length === 0 ? (
@@ -192,10 +193,10 @@ export default function CourierPage() {
                 Parcels leave this list as their payouts are checked.
               </p>
             )}
-            {!unpaid ? (
-              <p className="py-4 text-sm text-fg-muted">
-                {loading ? "Loading…" : "Could not load this list."}
-              </p>
+            {!unpaid && loading ? (
+              <Loader />
+            ) : !unpaid ? (
+              <p className="py-4 text-sm text-fg-muted">Could not load this list.</p>
             ) : unpaid.items.length === 0 ? (
               <p className="py-4 text-sm text-fg-muted">
                 Every delivered cash parcel has been paid.
@@ -428,7 +429,7 @@ function AutomaticUpdates() {
       {failed ? (
         <p className="py-4 text-sm text-red-600">Could not load the setup details.</p>
       ) : !setup ? (
-        <p className="py-4 text-sm text-fg-muted">Loading…</p>
+        <Loader />
       ) : (
         <>
           <p className="text-xs text-fg-muted">
@@ -447,41 +448,5 @@ function AutomaticUpdates() {
         </>
       )}
     </Block>
-  );
-}
-
-function CopyRow({ label, value, secret }: { label: string; value: string; secret?: boolean }) {
-  const [copied, setCopied] = useState(false);
-  const [shown, setShown] = useState(!secret);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // No clipboard access: show it, so it can be copied by hand.
-      setShown(true);
-    }
-  };
-
-  return (
-    <div className="mt-3">
-      <p className="text-xs text-fg-soft">{label}</p>
-      <div className="mt-1 flex items-center gap-2">
-        <code className="min-w-0 flex-1 break-all rounded-lg bg-bg-soft px-3 py-2 text-xs">
-          {shown ? value : "•".repeat(16)}
-        </code>
-        {secret && (
-          <Button size="sm" variant="ghost" className="!px-3" onClick={() => setShown(!shown)}>
-            {shown ? "Hide" : "Show"}
-          </Button>
-        )}
-        <Button size="sm" variant="secondary" className="!px-3" onClick={copy}>
-          <Copy size={14} />
-          {copied ? "Copied" : "Copy"}
-        </Button>
-      </div>
-    </div>
   );
 }

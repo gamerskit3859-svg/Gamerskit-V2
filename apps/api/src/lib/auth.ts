@@ -1,7 +1,8 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import type { NextFunction, Request, Response } from "express";
-import { env } from "../env.js";
+import type { NextFunction, Request, RequestHandler, Response } from "express";
+import mongoose from "mongoose";
+import { env, EXAMPLE_VALUES } from "../env.js";
 import { UserModel } from "../models/User.js";
 
 export type JwtPayload = {
@@ -12,6 +13,15 @@ export type JwtPayload = {
 
 const AUTH_COOKIE = "gk_session";
 
+/** Other scripts' cookies may hold a bare "%", which must not fail the request. */
+function decode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 function parseCookies(header = ""): Record<string, string> {
   return Object.fromEntries(
     header
@@ -21,10 +31,7 @@ function parseCookies(header = ""): Record<string, string> {
       .map((part) => {
         const index = part.indexOf("=");
         if (index === -1) return [part, ""];
-        return [
-          decodeURIComponent(part.slice(0, index)),
-          decodeURIComponent(part.slice(index + 1)),
-        ];
+        return [decode(part.slice(0, index)), decode(part.slice(index + 1))];
       }),
   );
 }
@@ -103,47 +110,45 @@ export function authRequired(req: Request, res: Response, next: NextFunction): v
   next();
 }
 
-export function adminRequired(req: Request, res: Response, next: NextFunction): void {
-  authRequired(req, res, () => {
-    if (req.user?.role !== "admin" && req.user?.role !== "staff") {
-      res.status(403).json({ error: "admin only" });
-      return;
-    }
-    next();
-  });
+type Role = JwtPayload["role"];
+
+/**
+ * The signed-in person when they have one of these roles. Their role is read
+ * from the database each time: a session lasts 30 days, and someone taken off
+ * the staff must lose the dashboard at once, not when it runs out.
+ */
+export async function userWithRole(req: Request, roles: Role[]): Promise<JwtPayload | null> {
+  const payload = authPayloadFromRequest(req);
+  if (!payload || !mongoose.isValidObjectId(payload.sub)) return null;
+  const user = await UserModel.findById(payload.sub)
+    .select("email role")
+    .lean<{ email: string; role: Role }>();
+  return user && roles.includes(user.role)
+    ? { sub: payload.sub, email: user.email, role: user.role }
+    : null;
 }
 
-export function staffRequired(req: Request, res: Response, next: NextFunction): void {
-  authRequired(req, res, () => {
-    if (req.user?.role !== "staff") {
-      res.status(403).json({ error: "staff only" });
-      return;
-    }
-    next();
-  });
-}
-
-export function adminOnlyRequired(req: Request, res: Response, next: NextFunction): void {
-  authRequired(req, res, () => {
-    if (req.user?.role !== "admin") {
-      res.status(403).json({ error: "admin only" });
-      return;
-    }
-    next();
-  });
-}
-
-export function roleRequired(allowedRoles: Array<"customer" | "staff" | "admin">) {
-  return (req: Request, res: Response, next: NextFunction): void => {
-    authRequired(req, res, () => {
-      if (!req.user?.role || !allowedRoles.includes(req.user.role)) {
-        res.status(403).json({ error: "insufficient permissions" });
-        return;
+function requireRole(roles: Role[]): RequestHandler {
+  return (req, res, next) =>
+    authRequired(req, res, async () => {
+      try {
+        const user = await userWithRole(req, roles);
+        if (!user) {
+          res.status(403).json({ error: "admin only" });
+          return;
+        }
+        req.user = user;
+        next();
+      } catch (err) {
+        next(err);
       }
-      next();
     });
-  };
 }
+
+/** The owner and staff. */
+export const adminRequired = requireRole(["admin", "staff"]);
+/** The owner alone. */
+export const adminOnlyRequired = requireRole(["admin"]);
 
 /**
  * Bootstrap admin user on first start using ADMIN_EMAIL / ADMIN_PASSWORD env vars.
@@ -156,6 +161,10 @@ export async function ensureAdmin(): Promise<void> {
     $or: [{ email: env.ADMIN_EMAIL }, { role: "admin" }],
   });
   if (existing) return;
+  if (env.NODE_ENV === "production" && EXAMPLE_VALUES.includes(env.ADMIN_PASSWORD)) {
+    console.error("[auth] No admin created: set ADMIN_PASSWORD to something of your own first.");
+    return;
+  }
   const passwordHash = await hashPassword(env.ADMIN_PASSWORD);
   await UserModel.create({
     email: env.ADMIN_EMAIL,

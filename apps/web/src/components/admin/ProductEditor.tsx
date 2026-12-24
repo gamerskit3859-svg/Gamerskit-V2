@@ -13,12 +13,14 @@ import type {
   CloudinaryUploadWidgetResults,
 } from "next-cloudinary";
 import { Upload, X, AlertCircle, CheckCircle2 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, apiErrorMessage } from "@/lib/api";
+import { flattenCategories } from "@/lib/categories";
 import { getAdminToken } from "@/lib/admin-token";
+import { markScrollRestore } from "@/lib/hooks";
 import { formatBDT } from "@/lib/format";
 import { getDiscountAmount, getOptionEffectivePrice } from "@/lib/pricing";
 import type { Product } from "@/types/shared";
-import { Button, Card, FieldLabel, Input, Select, Textarea } from "@/components/ui";
+import { Button, Card, FieldLabel, Input, Select, Textarea, Loader } from "@/components/ui";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AddOnPicker } from "@/components/admin/AddOnPicker";
 
@@ -26,7 +28,8 @@ interface Category {
   _id: string;
   slug: string;
   name: string;
-  parentId?: string | null;
+  /** How deep in the tree it sits; 0 at the top. */
+  depth: number;
 }
 
 export type ProductCategory =
@@ -151,19 +154,17 @@ export function ProductEditor({ productId }: { productId?: string }) {
         if (!token) throw new Error("Admin token not found. Please login again.");
 
         const [categoryResult, productResult] = await Promise.all([
-          api.listCategoriesFresh(),
+          api.listCategoriesAdmin(token),
           productId ? api.getProductAdmin(productId, token) : null,
         ]);
         if (cancelled) return;
 
-        const topLevel = (categoryResult.items as Category[]).filter(
-          (c) => !c.parentId,
-        );
+        const all = flattenCategories(categoryResult.items);
         const initial = productResult
-          ? fromProduct(productResult.item, topLevel)
-          : blank(topLevel[0]?.slug ?? "");
+          ? fromProduct(productResult.item, all)
+          : blank(all[0]?.slug ?? "");
 
-        setCategories(topLevel);
+        setCategories(all);
         setEditing(productResult?.item ?? null);
         setDraft(initial);
         setSavedDraft(JSON.stringify(initial));
@@ -175,7 +176,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
               ? "This product doesn't exist or was deleted."
               : status === 401 || status === 403
                 ? "Your admin session has expired. Please sign in again."
-                : `Couldn't load the product. ${(err as Error).message}`,
+                : `Couldn't load the product. ${apiErrorMessage(err)}`,
           );
         }
       } finally {
@@ -200,6 +201,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
 
   function leave() {
     if (dirty && !window.confirm("Discard your unsaved changes?")) return;
+    markScrollRestore("/admin/products");
     router.push("/admin/products");
   }
 
@@ -269,10 +271,11 @@ export function ProductEditor({ productId }: { productId?: string }) {
         draft.title.trim().toLowerCase().replace(/\s+/g, "-"),
       category: selectedCategory._id,
       price: Number(draft.price),
-      compareAtPrice: draft.compareAtPrice > 0 ? Number(draft.compareAtPrice) : undefined,
+      // Null, not left out: that is what takes an old discount off.
+      compareAtPrice: draft.compareAtPrice > 0 ? Number(draft.compareAtPrice) : null,
       buyingPrice: Number(draft.buyingPrice) || 0,
       stock: Number(draft.stock),
-      sizeChartUrl: draft.sizeChartUrl.trim() || undefined,
+      sizeChartUrl: draft.sizeChartUrl.trim(),
       description: draft.description,
       images: draft.images,
       variants: draft.variants,
@@ -288,16 +291,27 @@ export function ProductEditor({ productId }: { productId?: string }) {
 
     try {
       if (editing) {
-        await api.updateProduct(editing._id, body, token);
+        // Orders may have come in while this page was open. Sending what it
+        // showed lets the server keep them.
+        const stockSeen = {
+          stock: editing.stock,
+          options: Object.fromEntries(
+            (editing.variants ?? []).flatMap((group) =>
+              group.options.map((option) => [`${group.name}|${option.value}`, option.stock]),
+            ),
+          ),
+        };
+        await api.updateProduct(editing._id, { ...body, stockSeen }, token);
       } else {
         await api.createProduct(body, token);
       }
 
       // Saved: back to the list, which reloads and shows the change.
       setSavedDraft(JSON.stringify(draft));
+      markScrollRestore("/admin/products");
       router.push("/admin/products");
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -435,10 +449,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
   if (loading || loadError) {
     return (
       <div>
-        <AdminPageHeader
-          title={productId ? "Edit product" : "New product"}
-          description={loading ? "Loading…" : undefined}
-        >
+        <AdminPageHeader title={productId ? "Edit product" : "New product"}>
           <Link
             href="/admin/products"
             className="mt-1 inline-block text-sm text-fg-soft hover:text-foreground"
@@ -446,6 +457,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
             ← All products
           </Link>
         </AdminPageHeader>
+        {loading && <Loader page />}
         {loadError && (
           <Card tone="soft" padding="lg" className="mt-4 max-w-3xl text-center">
             <p className="text-sm text-red-600">{loadError}</p>
@@ -538,6 +550,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
 
                       {categories.map((c) => (
                         <option key={c._id} value={c.slug}>
+                          {"– ".repeat(c.depth)}
                           {c.name}
                         </option>
                       ))}

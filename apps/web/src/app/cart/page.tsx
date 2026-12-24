@@ -4,11 +4,13 @@ import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import { AnimatedPrice } from "@/components/AnimatedPrice";
 import { useCart } from "@/lib/cart";
+import { useFreshCart } from "@/lib/use-fresh-cart";
 import { DELIVERY_FEE_RANGE } from "@/lib/delivery";
 import { CartAddOns } from "@/components/AddOns";
 import { LinkButton, Card, Section } from "@/components/ui";
 
 export default function CartPage() {
+  useFreshCart();
   const lines = useCart((s) => s.lines);
   const setQty = useCart((s) => s.setQty);
   const remove = useCart((s) => s.remove);

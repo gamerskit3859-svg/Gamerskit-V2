@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { ProductModel } from "../models/Product.js";
+import { escapeRegex } from "../lib/escape-regex.js";
 import { getEffectivePrice, getOptionEffectivePrice } from "../lib/pricing.js";
 import { hasVariants, variantStock, type VariantGroup } from "../lib/variants.js";
 
@@ -69,10 +70,6 @@ function toSummary(product: LeanProduct): ProductSummary {
     hasVariants: variants,
     isActive: product.isActive !== false,
   };
-}
-
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /**

@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useCart } from "@/lib/cart";
-import { trackAddToCart } from "@/lib/fb-pixel";
+import { trackAddToCart } from "@/lib/tracking";
 import { formatBDT } from "@/lib/format";
 import { optimizeCloudinaryImage } from "@/lib/images";
 import {

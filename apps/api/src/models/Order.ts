@@ -51,6 +51,9 @@ const LineItemSchema = new Schema(
     variantPrice: { type: Number, min: 0 },
     custom: { type: Boolean, default: false },
     note: { type: String },
+    // What the shop paid for one when it sold. For staff only: never sent to
+    // customers. See lib/costs.ts.
+    unitCost: { type: Number, min: 0 },
   },
   { _id: false },
 );
@@ -209,6 +212,9 @@ const OrderSchema = new Schema(
     // readers fall back to createdAt rather than inventing a time.
     statusChangedAt: { type: Date },
     statusHistory: { type: [StatusEntrySchema], default: [] },
+    // Where the items of a cancelled or returned order went. See ItemsBack in
+    // lib/stock.ts.
+    itemsBack: { type: String, enum: ["waiting", "stock", "damaged"] },
     source: {
       type: String,
       enum: ["storefront", "manual"],
@@ -242,6 +248,7 @@ OrderSchema.index({ orderNumber: 1, createdAt: -1 });
 OrderSchema.index({ "customer.name": 1 });
 // Backs the admin order list's "filter by product" option.
 OrderSchema.index({ "items.productId": 1, createdAt: -1 });
+OrderSchema.index({ itemsBack: 1 }, { sparse: true });
 // Backs sorting the admin order list by order value.
 OrderSchema.index({ total: -1, createdAt: -1 });
 // Backs "parcels that need you" on the admin order list.

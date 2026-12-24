@@ -24,9 +24,11 @@ import { api, apiErrorMessage } from "@/lib/api";
 import { CustomerCheck } from "@/components/admin/CustomerCheck";
 import { OrderEditForm } from "@/components/admin/OrderEditForm";
 import { ParcelReturn } from "@/components/admin/ParcelReturn";
+import { ItemsBackButtons } from "@/components/admin/stock/ItemsBackButtons";
 import { getAdminToken } from "@/lib/admin-token";
 import { markScrollRestore } from "@/lib/hooks";
 import {
+  canSendToCourier,
   formatCourierStatus,
   getCourierStatusText,
   getCourierTrackUrl,
@@ -55,6 +57,7 @@ import {
   Pill,
   Select,
   Textarea,
+  Loader,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
@@ -155,7 +158,7 @@ export default function AdminOrderDetailsPage({
             : String(result.order.courierCodAmount),
         );
       } catch (err) {
-        setError((err as Error).message);
+        setError(apiErrorMessage(err));
       } finally {
         setLoading(false);
       }
@@ -171,10 +174,11 @@ export default function AdminOrderDetailsPage({
       const token = getAdminToken();
       if (!token) return;
 
+      setNotice(null);
       const result = await api.updateOrder(order._id, { status: newStatus }, token);
       setOrder(result.order);
     } catch (err) {
-      setError((err as Error).message);
+      setNotice(`Could not change the status: ${apiErrorMessage(err)}`);
     }
   };
 
@@ -190,7 +194,7 @@ export default function AdminOrderDetailsPage({
       setNoteDraft(result.order.notes ?? "");
       setNotice("Note saved.");
     } catch (err) {
-      setNotice(`Could not save the note: ${(err as Error).message}`);
+      setNotice(`Could not save the note: ${apiErrorMessage(err)}`);
     } finally {
       setNoteSaving(false);
     }
@@ -216,7 +220,7 @@ export default function AdminOrderDetailsPage({
           : `Courier will collect ${formatBDT(next)}.`,
       );
     } catch (err) {
-      setNotice(`Could not set the amount: ${(err as Error).message}`);
+      setNotice(`Could not set the amount: ${apiErrorMessage(err)}`);
     } finally {
       setCodSaving(false);
     }
@@ -234,12 +238,12 @@ export default function AdminOrderDetailsPage({
       );
       setOrder(result.order);
     } catch (err) {
-      setError((err as Error).message);
+      setNotice(`Could not change the payment status: ${apiErrorMessage(err)}`);
     }
   };
 
   const sendToSteadfast = async () => {
-    if (!order || order.courier) return;
+    if (!order || !canSendToCourier(order)) return;
     const token = getAdminToken();
     if (!token) return;
     setCourierLoading("send");
@@ -279,14 +283,7 @@ export default function AdminOrderDetailsPage({
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center py-16">
-        <div className="text-center">
-          <div className="mx-auto mb-3 h-7 w-7 animate-spin rounded-full border-b-2 border-black" />
-          <p className="text-sm text-fg-muted">Loading order…</p>
-        </div>
-      </div>
-    );
+    return <Loader page />;
   }
 
   if (error || !order) {
@@ -410,7 +407,7 @@ export default function AdminOrderDetailsPage({
         ) : (
           <Button
             size="sm"
-            disabled={courierLoading === "send"}
+            disabled={courierLoading === "send" || !canSendToCourier(order)}
             onClick={sendToSteadfast}
           >
             {courierLoading === "send" ? "Sending…" : "Send to Steadfast"}
@@ -488,6 +485,25 @@ export default function AdminOrderDetailsPage({
           </div>
         </div>
       </Card>
+
+      {order.itemsBack && (
+        <div
+          className={
+            order.itemsBack === "waiting"
+              ? "mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-700"
+              : "mb-3 rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-fg-soft"
+          }
+        >
+          <p className="mb-2">
+            {order.itemsBack === "waiting"
+              ? "Where did the items go when this parcel came back?"
+              : order.itemsBack === "stock"
+                ? "The items are back in stock."
+                : "The items came back damaged. Their buying price counts as a loss."}
+          </p>
+          <ItemsBackButtons orderId={order._id} chosen={order.itemsBack} onDone={setOrder} />
+        </div>
+      )}
 
       {needsSettling(order) && (
         <div className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">

@@ -46,6 +46,8 @@ export function PopPanel({
           panel?.style.setProperty("--panel-top", `${at.bottom + window.scrollY + 8}px`);
           panel?.style.setProperty("--panel-left", `${Math.max(16, Math.min(at.left, right))}px`);
           panel?.showModal();
+          // A form can name the field to start typing in.
+          panel?.querySelector<HTMLElement>("[data-start]")?.focus();
         }}>
         {button}
       </button>

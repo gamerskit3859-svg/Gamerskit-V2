@@ -272,18 +272,13 @@ body {
     padding: 8px 16px;
   }
 }
-/* Phones: the menu is at the bottom (BottomNav), so the top is only the logo
- * and plain icons. Scrolling back up brings it over the page's content, where
- * it gets a plain white strip to stay readable. */
+/* Phones: the menu is at the bottom (BottomNav), so only the logo and round
+ * buttons float up here, each on glass like that menu's. */
 @media (max-width: 767.98px) {
   .lg-navbar,
   .lg-navbar.scrolled {
-    padding: 0 8px 0 20px;
+    padding: 0 20px;
     transition: transform 0.22s ease;
-  }
-  .lg-navbar.scrolled {
-    background: var(--bg);
-    border-bottom: 1px solid var(--line);
   }
   .lg-inner,
   .lg-navbar.scrolled .lg-inner {
@@ -294,26 +289,38 @@ body {
     box-shadow: none;
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    /* Otherwise the glass on the logo and buttons cannot see the page behind it. */
+    will-change: auto;
+    /* What scrolls between the logo and the buttons can be tapped. */
+    pointer-events: none;
   }
   .lg-inner::before { display: none; }
-  .lg-logo { height: 44px; }
-  .lg-actions { gap: 0; }
+  .lg-logo {
+    height: 44px;
+    padding: 0 16px 0 12px;
+    border-radius: 999px;
+  }
   .lg-inner .lg-icon-btn,
   .lg-inner .lg-icon-btn:hover {
     width: 44px;
     height: 44px;
-    background: none;
-    border: 0;
-    box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
     transform: none;
   }
-  .lg-inner .lg-icon-btn svg { width: 22px; height: 22px; }
+  .lg-logo,
+  .lg-inner .lg-icon-btn,
+  .lg-inner .lg-icon-btn:hover {
+    pointer-events: auto;
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.66));
+    -webkit-backdrop-filter: blur(24px) saturate(200%);
+    backdrop-filter: blur(24px) saturate(200%);
+    box-shadow:
+      0 0 0 1px rgba(0, 0, 0, 0.05),
+      0 6px 18px rgba(0, 0, 0, 0.1),
+      inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  }
+  .lg-inner .lg-icon-btn svg { width: 20px; height: 20px; }
   .lg-inner .lg-cart-badge { top: 2px; right: 1px; }
-  /* Over the home page's dark banner. */
-  .lg-navbar.on-dark:not(.scrolled) :is(.lg-logo, .lg-icon-btn) { color: #fff; }
-  .lg-navbar.on-dark:not(.scrolled) .lg-logo img { filter: brightness(0) invert(1); }
 }
 
 /* Phones' bottom menu: the same glass as the desktop navbar, a little
@@ -497,67 +504,63 @@ html:has(dialog[data-shop-filters][open]) {
 /* ────────────────────────────────────────────────────────────────────────────
  * Print — /admin/reports → Download PDF
  * ──────────────────────────────────────────────────────────────────────────── */
-/* Global app-router loading screen */
-.gk-loader-shell {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 132px;
-  height: 132px;
-  animation: gk-loader-fade 0.28s ease-out both;
+/* The loading sign (components/ui/Loader). The ring is drawn and then wiped the
+ * same way round; the arrow comes in behind it and leaves ahead of it. */
+.gk-loader { animation: gk-loader-in 0.25s ease-out 0.12s both; }
+.gk-loader-ring {
+  stroke-dasharray: 100 100;
+  animation: gk-loader-ring 1.7s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
-.gk-loader-logo {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 96px;
-  height: 96px;
-  border-radius: 28px;
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.45));
-  border: 1px solid rgba(255, 255, 255, 0.72);
-  box-shadow:
-    0 18px 48px rgba(0, 0, 0, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  animation:
-    gk-loader-zoom 1.8s ease-in-out infinite,
-    gk-loader-pulse 1.8s ease-in-out infinite;
+.gk-loader-arrow { animation: gk-loader-arrow 1.7s infinite; }
+@keyframes gk-loader-in {
+  from { opacity: 0; }
 }
-.gk-loader-glow {
-  position: absolute;
-  inset: 14px;
-  border-radius: 999px;
-  background:
-    radial-gradient(circle, rgba(0, 113, 227, 0.26), transparent 62%),
-    radial-gradient(circle, rgba(34, 211, 238, 0.18), transparent 70%);
-  filter: blur(16px);
-  animation: gk-loader-glow 1.8s ease-in-out infinite;
+@keyframes gk-loader-ring {
+  0% { stroke-dashoffset: 100; }
+  50%, 58% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -100; }
+}
+@keyframes gk-loader-arrow {
+  0%, 8% {
+    opacity: 0;
+    transform: translateX(-90px);
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  42%, 66% {
+    opacity: 1;
+    transform: none;
+    animation-timing-function: cubic-bezier(0.7, 0, 0.84, 0);
+  }
+  94%, 100% {
+    opacity: 0;
+    transform: translateX(90px);
+  }
 }
 
-@keyframes gk-loader-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
+/* Light passing over grey stand-in blocks. It moves with transform alone, which
+ * phones do without repainting. */
+@utility shimmer {
+  position: relative;
+  overflow: hidden;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 20%, var(--shimmer) 50%, transparent 80%);
+    transform: translateX(-100%);
+    animation: shimmer 1.5s ease-in-out infinite;
+  }
 }
-@keyframes gk-loader-zoom {
-  0%, 100% { transform: scale(0.96); }
-  50% { transform: scale(1.05); }
-}
-@keyframes gk-loader-pulse {
-  0%, 100% { opacity: 0.82; }
-  50% { opacity: 1; }
-}
-@keyframes gk-loader-glow {
-  0%, 100% { transform: scale(0.92); opacity: 0.55; }
-  50% { transform: scale(1.14); opacity: 0.95; }
+:root { --shimmer: rgba(255, 255, 255, 0.8); }
+html[data-theme="dark"] { --shimmer: rgba(255, 255, 255, 0.09); }
+@keyframes shimmer {
+  to { transform: translateX(100%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .gk-loader-shell,
-  .gk-loader-logo,
-  .gk-loader-glow {
-    animation: none;
-  }
+  .gk-loader-ring,
+  .gk-loader-arrow,
+  .shimmer::after { animation: none; }
 }
 
 /* Bars at the bottom of phone screens: the menu (BottomNav sets

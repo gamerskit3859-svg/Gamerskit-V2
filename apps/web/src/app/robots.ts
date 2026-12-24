@@ -11,6 +11,7 @@ export default function robots(): MetadataRoute.Robots {
           "/admin",
           "/admin/",
           "/account",
+          "/connect",
           "/checkout",
           "/cart",
           "/order",

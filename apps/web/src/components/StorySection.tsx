@@ -2,7 +2,7 @@ import { LinkButton, Section, Card } from "@/components/ui";
 
 export function StorySection() {
   return (
-    <Section spacing="md" className="px-4 sm:px-6">
+    <Section spacing="stacked" className="px-4 sm:px-6">
       <Card
         tone="soft"
         padding="none" // Managed via responsive padding in className for precision

@@ -57,7 +57,13 @@ export async function getGrossProfit(range?: DateRangeFilter): Promise<GrossProf
       },
       {
         $addFields: {
-          buyingPrice: { $ifNull: [{ $arrayElemAt: ["$product.buyingPrice", 0] }, 0] },
+          // What it cost when it sold; older orders fall back to today's price.
+          buyingPrice: {
+            $ifNull: [
+              "$items.unitCost",
+              { $ifNull: [{ $arrayElemAt: ["$product.buyingPrice", 0] }, 0] },
+            ],
+          },
         },
       },
       {

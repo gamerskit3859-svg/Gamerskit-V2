@@ -5,7 +5,7 @@ import { CheckCircle2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { AUTH_TOKEN_STORAGE_KEY, COOKIE_SESSION, useAuth } from "@/lib/auth";
 import type { AuthUser } from "@/types/shared";
-import { Button, Card, FieldLabel, Input } from "@/components/ui";
+import { Button, Card, FieldLabel, Input, Loader } from "@/components/ui";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 /** The API's own words for a refused change, e.g. "Your current password is incorrect." */
@@ -67,9 +67,7 @@ export default function AdminProfilePage() {
         </Card>
       )}
 
-      {!user && !loadError && (
-        <p className="mt-6 text-sm text-fg-muted">Loading…</p>
-      )}
+      {!user && !loadError && <Loader />}
 
       {user && (
         <div className="mt-4 grid max-w-2xl gap-4">

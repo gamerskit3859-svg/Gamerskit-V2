@@ -1,8 +1,6 @@
-import { Suspense } from "react";
-import { ShopBanner, ShopBannerLoading } from "@/components/ShopBanner";
 import { api } from "@/lib/api";
 import { ShopBrowser } from "@/components/shop/ShopBrowser";
-import { createMetadata, truncateDescription } from "@/lib/seo";
+import { createMetadata, searchDescription, searchTitle } from "@/lib/seo";
 import { parseShopQuery, SHOP_TITLE, shopApiParams, shopHref } from "@/lib/shop-query";
 
 export const dynamic = "force-dynamic";
@@ -22,14 +20,10 @@ export async function generateMetadata({
   if (categorySlug) {
     try {
       const { item } = await api.getCategoryFresh(categorySlug);
-      const description = truncateDescription(
-        item.description ||
-          `Shop ${item.name} at GK Shop with cash on delivery across Bangladesh.`,
-      );
-
       return createMetadata({
-        title: `Shop ${item.name}`,
-        description,
+        title: searchTitle(item.name),
+        exactTitle: true,
+        description: searchDescription(item.name, item.description),
         path: `/shop?category=${encodeURIComponent(item.slug)}`,
         keywords: [item.name, `${item.name} Bangladesh`, "GK Shop category"],
         image: item.image || "/brand/logo.png",
@@ -75,15 +69,5 @@ export default async function ShopPage({
       .catch(() => undefined),
   ]);
 
-  return (
-    <ShopBrowser
-      categories={categories}
-      initial={initial}
-      banner={
-        <Suspense key="banner" fallback={<ShopBannerLoading />}>
-          <ShopBanner />
-        </Suspense>
-      }
-    />
-  );
+  return <ShopBrowser categories={categories} initial={initial} />;
 }

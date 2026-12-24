@@ -1,17 +1,24 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
-import { Trash2, Plus, X } from "lucide-react";
-import { api } from "@/lib/api";
+import { Trash2, Plus } from "lucide-react";
+import { api, apiErrorMessage } from "@/lib/api";
 import { getAdminToken } from "@/lib/admin-token";
 import { formatBDT } from "@/lib/format";
-import { getEffectivePrice } from "@/lib/pricing";
 import { getOrderDeliveryCharge } from "@/lib/delivery";
 import { allLocation } from "@/static/Location";
 import { PAYMENT_METHODS } from "@/types/shared";
 import type { Order, OrderLineItem, PaymentMethod, Product } from "@/types/shared";
 import { Button, Card, Input, Select, Textarea } from "@/components/ui";
+import {
+  addToLines,
+  chooseProduct,
+  LineOptions,
+  ProductSearch,
+  type ProductChoice,
+} from "@/components/admin/OrderProducts";
+import { useAllProducts } from "@/components/admin/useAllProducts";
 import { cn } from "@/lib/cn";
 
 type PaymentType = "full" | "partial";
@@ -30,18 +37,16 @@ const PAYMENT_LABELS: Record<PaymentMethod, string> = {
  * (productId + selected variants), so rewriting them would strand the original
  * decrement on a different variant option.
  */
-type Line = {
+type Line = ProductChoice & {
   key: string;
-  productId?: string;
   title: string;
   image?: string;
-  unitPrice: number;
   quantity: number;
   custom: boolean;
   note?: string;
-  selectedVariants?: Record<string, string>;
-  variantSku?: string;
   variantPrice?: number;
+  /** Added while editing, so its options can still be chosen. */
+  isNew?: boolean;
 };
 
 let nextKey = 1;
@@ -74,8 +79,7 @@ export function OrderEditForm({
   onCancel: () => void;
   onSaved: (order: Order) => void;
 }) {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [search, setSearch] = useState("");
+  const products = useAllProducts();
   const [showSearch, setShowSearch] = useState(false);
   const [lines, setLines] = useState<Line[]>(() => toLines(order.items));
   const [shippingFee, setShippingFee] = useState(Number(order.shippingFee ?? 0));
@@ -112,28 +116,10 @@ export function OrderEditForm({
     [locations, customer.district],
   );
 
-  useEffect(() => {
-    api
-      .listProducts({ limit: 200 })
-      .then((r) => setProducts(r.items))
-      .catch(() => setProducts([]));
-  }, []);
-
   const productById = useMemo(
     () => new Map(products.map((p) => [p._id, p])),
     [products],
   );
-
-  const filtered = useMemo(() => {
-    if (!search.trim()) return products.slice(0, 8);
-    const s = search.toLowerCase();
-    return products
-      .filter(
-        (p) =>
-          p.title.toLowerCase().includes(s) || p.category.toLowerCase().includes(s),
-      )
-      .slice(0, 8);
-  }, [products, search]);
 
   const subtotal = lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
   const total = Math.max(0, subtotal + shippingFee - discount);
@@ -153,35 +139,17 @@ export function OrderEditForm({
   );
 
   function addProduct(p: Product) {
-    setLines((cur) => {
-      // Only merge into a plain (variant-less) line for the same product;
-      // variant lines stay separate so their stock keys don't collide.
-      const existing = cur.find(
-        (l) =>
-          l.productId === p._id &&
-          !l.custom &&
-          Object.keys(l.selectedVariants ?? {}).length === 0,
-      );
-      if (existing) {
-        return cur.map((l) =>
-          l.key === existing.key ? { ...l, quantity: l.quantity + 1 } : l,
-        );
-      }
-      return [
-        ...cur,
-        {
-          key: newKey(),
-          productId: p._id,
-          title: p.title,
-          image: p.images[0],
-          unitPrice: getEffectivePrice(p),
-          quantity: 1,
-          custom: false,
-        },
-      ];
-    });
-    setShowSearch(false);
-    setSearch("");
+    setLines((cur) =>
+      addToLines<Line>(cur, {
+        ...chooseProduct(p),
+        key: newKey(),
+        title: p.title,
+        image: p.images[0],
+        quantity: 1,
+        custom: false,
+        isNew: true,
+      }),
+    );
   }
 
   function addCustomLine() {
@@ -263,10 +231,7 @@ export function OrderEditForm({
       );
       onSaved(result.order);
     } catch (err) {
-      const body = (err as { body?: { error?: unknown } }).body;
-      setError(
-        typeof body?.error === "string" ? body.error : (err as Error).message,
-      );
+      setError(apiErrorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -319,7 +284,14 @@ export function OrderEditForm({
                       onChange={(e) => update(l.key, { title: e.target.value })}
                       readOnly={!l.custom}
                     />
-                    {l.selectedVariants && Object.keys(l.selectedVariants).length > 0 && (
+                    {l.isNew && (
+                      <LineOptions
+                        product={productById.get(l.productId ?? "")}
+                        selected={l.selectedVariants}
+                        onChange={(choice) => update(l.key, choice)}
+                      />
+                    )}
+                    {!l.isNew && l.selectedVariants && Object.keys(l.selectedVariants).length > 0 && (
                       <p className="mt-1 text-[10px] text-fg-muted">
                         {Object.entries(l.selectedVariants)
                           .map(([name, value]) => `${name}: ${value}`)
@@ -528,69 +500,12 @@ export function OrderEditForm({
         </div>
       </aside>
 
-      <AnimatePresence>
-        {showSearch && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-scrim/40 p-3 py-10 sm:pt-24"
-            onClick={() => setShowSearch(false)}
-          >
-            <motion.div
-              initial={{ opacity: 0, y: -8, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -8, scale: 0.98 }}
-              transition={{ duration: 0.25 }}
-              onClick={(e) => e.stopPropagation()}
-              className="glass-strong mx-4 w-full max-w-xl rounded-2xl p-4"
-            >
-              <div className="flex items-center gap-2">
-                <Input
-                  autoFocus
-                  className="flex-1"
-                  placeholder="Search products…"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowSearch(false)}
-                  className="rounded-full p-2 hover:bg-bg-soft"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-              <ul className="mt-3 max-h-80 overflow-y-auto">
-                {filtered.map((p) => (
-                  <li
-                    key={p._id}
-                    className="flex cursor-pointer items-center gap-3 rounded-lg p-2 hover:bg-bg-soft"
-                    onClick={() => addProduct(p)}
-                  >
-                    <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded bg-white">
-                      {p.images[0] && (
-                        <Image src={p.images[0]} alt="" fill sizes="40px" className="object-cover" />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="line-clamp-1 text-sm font-medium">{p.title}</div>
-                      <div className="text-xs capitalize text-fg-muted">
-                        {p.category.replace(/-/g, " ")} · {formatBDT(getEffectivePrice(p))}
-                      </div>
-                    </div>
-                  </li>
-                ))}
-                {filtered.length === 0 && (
-                  <li className="p-4 text-center text-sm text-fg-muted">
-                    No products found.
-                  </li>
-                )}
-              </ul>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <ProductSearch
+        open={showSearch}
+        products={products}
+        onPick={addProduct}
+        onClose={() => setShowSearch(false)}
+      />
     </div>
   );
 }

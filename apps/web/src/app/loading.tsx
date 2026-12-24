@@ -1,5 +1,5 @@
-import { GlobalLoader } from "@/components/GlobalLoader";
+import { Loader } from "@/components/ui";
 
 export default function Loading() {
-  return <GlobalLoader />;
+  return <Loader page />;
 }
