@@ -36,13 +36,7 @@ const rounded: Record<NonNullable<CardProps["rounded"]>, string> = {
  * combinations and the legacy `.card-soft` class.
  */
 export const Card = forwardRef<HTMLDivElement, CardProps>(function Card(
-  {
-    tone = "default",
-    padding = "md",
-    rounded: r = "lg",
-    className,
-    ...rest
-  },
+  { tone = "default", padding = "md", rounded: r = "lg", className, ...rest },
   ref,
 ) {
   return (

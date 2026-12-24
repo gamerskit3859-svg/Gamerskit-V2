@@ -26,18 +26,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
 
 export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement>;
 
-export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
-  function Textarea({ className, rows = 4, ...rest }, ref) {
-    return (
-      <textarea
-        ref={ref}
-        rows={rows}
-        className={cn(base, "resize-y", className)}
-        {...rest}
-      />
-    );
-  },
-);
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea(
+  { className, rows = 4, ...rest },
+  ref,
+) {
+  return <textarea ref={ref} rows={rows} className={cn(base, "resize-y", className)} {...rest} />;
+});
 
 export type SelectProps = SelectHTMLAttributes<HTMLSelectElement>;
 
@@ -57,8 +51,7 @@ interface FieldLabelProps {
   className?: string;
 }
 
-const labelClasses =
-  "block text-xs font-medium tracking-wide text-fg-soft uppercase mb-1.5";
+const labelClasses = "block text-xs font-medium tracking-wide text-fg-soft uppercase mb-1.5";
 
 /**
  * Pairs with `Input`/`Textarea`/`Select` to give consistent label styling.
@@ -86,11 +79,7 @@ export function FieldLabel({
         <span className={labelClasses}>
           {label}
           {required && <span className="ml-0.5 text-red-600">*</span>}
-          {hint && (
-            <span className="ml-2 normal-case tracking-normal text-fg-muted">
-              ({hint})
-            </span>
-          )}
+          {hint && <span className="ml-2 normal-case tracking-normal text-fg-muted">({hint})</span>}
         </span>
         {children}
       </label>
@@ -101,11 +90,7 @@ export function FieldLabel({
     <label htmlFor={htmlFor} className={cn(labelClasses, className)}>
       {children}
       {required && <span className="ml-0.5 text-red-600">*</span>}
-      {hint && (
-        <span className="ml-2 normal-case tracking-normal text-fg-muted">
-          ({hint})
-        </span>
-      )}
+      {hint && <span className="ml-2 normal-case tracking-normal text-fg-muted">({hint})</span>}
     </label>
   );
 }

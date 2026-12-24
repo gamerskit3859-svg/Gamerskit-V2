@@ -1,7 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { api, type CategoryItem, type PopupBannerSettings, type PopupFrequency, apiErrorMessage } from "@/lib/api";
+import {
+  api,
+  type CategoryItem,
+  type PopupBannerSettings,
+  type PopupFrequency,
+  apiErrorMessage,
+} from "@/lib/api";
 import { getAdminToken } from "@/lib/admin-token";
 import { Button, Card, FieldLabel, Input, Select } from "@/components/ui";
 import { PopupDialog } from "@/components/PopupBanner";
@@ -82,7 +88,9 @@ export function PopupEditor({
               disabled={!popup.imageUrl}
               onChange={(e) => change({ isActive: e.target.checked })}
             />
-            {popup.imageUrl ? "Show the popup on the home page" : "Add a picture to turn the popup on"}
+            {popup.imageUrl
+              ? "Show the popup on the home page"
+              : "Add a picture to turn the popup on"}
           </label>
           <LinkPicker
             value={popup.link}
@@ -101,7 +109,8 @@ export function PopupEditor({
             <FieldLabel label="Opens after">
               <Select
                 value={popup.delaySeconds}
-                onChange={(e) => change({ delaySeconds: Number(e.target.value) })}>
+                onChange={(e) => change({ delaySeconds: Number(e.target.value) })}
+              >
                 {DELAYS.map((seconds) => (
                   <option key={seconds} value={seconds}>
                     {seconds === 0 ? "Straight away" : `${seconds} seconds`}
@@ -112,7 +121,8 @@ export function PopupEditor({
             <FieldLabel label="Each shopper sees it">
               <Select
                 value={popup.frequency}
-                onChange={(e) => change({ frequency: e.target.value as PopupFrequency })}>
+                onChange={(e) => change({ frequency: e.target.value as PopupFrequency })}
+              >
                 {FREQUENCIES.map(({ value, name }) => (
                   <option key={value} value={value}>
                     {name}
@@ -127,7 +137,8 @@ export function PopupEditor({
               type="button"
               variant="secondary"
               disabled={!popup.imageUrl || previewing}
-              onClick={() => setPreviewing(true)}>
+              onClick={() => setPreviewing(true)}
+            >
               Preview
             </Button>
             <Button type="submit" disabled={saving}>

@@ -6,11 +6,7 @@ import { API_BASE, api, apiErrorMessage } from "@/lib/api";
 import { getAdminToken } from "@/lib/admin-token";
 import { formatCourierStatus, getBalanceAmount } from "@/lib/courier";
 import { formatBDT, formatDate, formatRelativeTime } from "@/lib/format";
-import type {
-  CourierPayout,
-  CourierPayoutParcel,
-  UnpaidParcels,
-} from "@/types/shared";
+import type { CourierPayout, CourierPayoutParcel, UnpaidParcels } from "@/types/shared";
 import { Button, Card, Pill, StatCard, Loader } from "@/components/ui";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { CopyRow } from "@/components/admin/CopyRow";
@@ -397,9 +393,7 @@ function PayoutRow({
 
 /** What to paste into Steadfast's panel, and whether messages are arriving. */
 function AutomaticUpdates() {
-  const [setup, setSetup] = useState<{ token: string; lastMessageAt: string | null } | null>(
-    null,
-  );
+  const [setup, setSetup] = useState<{ token: string; lastMessageAt: string | null } | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -441,8 +435,8 @@ function AutomaticUpdates() {
           <CopyRow label="Auth token (Bearer)" value={setup.token} secret />
           {local && (
             <p className="mt-3 text-xs text-amber-700">
-              This is a preview on your computer. Copy these from the live site instead:
-              Steadfast can’t reach this address.
+              This is a preview on your computer. Copy these from the live site instead: Steadfast
+              can’t reach this address.
             </p>
           )}
         </>

@@ -53,9 +53,7 @@ export function ParcelReturn({
         <div className="flex items-start justify-between gap-2 text-xs">
           <div className="min-w-0">
             <p className="text-fg-muted">Return request</p>
-            <p className="mt-0.5 font-medium">
-              {RETURN_LABELS[request.status] ?? request.status}
-            </p>
+            <p className="mt-0.5 font-medium">{RETURN_LABELS[request.status] ?? request.status}</p>
             <p className="mt-0.5 break-words text-[11px] text-fg-muted">
               {request.createdAt && `Asked ${formatSmartDateTime(request.createdAt)}`}
               {request.reason && ` · ${request.reason}`}

@@ -74,5 +74,4 @@ ProductSchema.index({ readyStock: 1 });
 // Every storefront listing filters on this, so it leads the compound index.
 ProductSchema.index({ isActive: 1, createdAt: -1 });
 
-export const ProductModel =
-  mongoose.models.Product ?? mongoose.model("Product", ProductSchema);
+export const ProductModel = mongoose.models.Product ?? mongoose.model("Product", ProductSchema);

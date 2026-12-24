@@ -5,11 +5,7 @@ import { setPrivateNoStore } from "../lib/http.js";
 import { UserModel } from "../models/User.js";
 import { AI_AUDIT_RESULTS, AiAuditLogModel } from "../models/AiAuditLog.js";
 import { isAiConfigured, runAssistant, type ChatTurn } from "../ai/assistant.service.js";
-import {
-  cancelAction,
-  confirmAction,
-  expireOverdueActions,
-} from "../ai/pendingAction.service.js";
+import { cancelAction, confirmAction, expireOverdueActions } from "../ai/pendingAction.service.js";
 
 const router = Router();
 

@@ -4,12 +4,9 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const format = url.searchParams.get("format") || "meta";
   try {
-    const response = await fetch(
-      `${API_BASE}/api/feed?format=${encodeURIComponent(format)}`,
-      {
-        cache: "no-store",
-      },
-    );
+    const response = await fetch(`${API_BASE}/api/feed?format=${encodeURIComponent(format)}`, {
+      cache: "no-store",
+    });
     const body = await response.text();
     return new Response(body, {
       status: response.status,
@@ -25,9 +22,6 @@ export async function GET(req: Request) {
       },
     });
   } catch {
-    return Response.json(
-      { error: "Product feed is temporarily unavailable." },
-      { status: 502 },
-    );
+    return Response.json({ error: "Product feed is temporarily unavailable." }, { status: 502 });
   }
 }

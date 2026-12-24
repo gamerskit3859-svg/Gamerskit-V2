@@ -13,16 +13,44 @@ useTestDb();
 beforeEach(async () => {
   const mice = await CategoryModel.create({ slug: "mice", name: "Mice" });
   await ProductModel.create([
-    { slug: "logitech-g102-lightsync", title: "Logitech G102 Lightsync", category: mice._id, price: 2600, stock: 5 },
-    { slug: "logitech-g102", title: "Logitech G102", category: mice._id, price: 2300, compareAtPrice: 2100, stock: 1 },
-    { slug: "razer-viper", title: "Razer Viper", category: mice._id, price: 5000, stock: 0, isActive: false },
+    {
+      slug: "logitech-g102-lightsync",
+      title: "Logitech G102 Lightsync",
+      category: mice._id,
+      price: 2600,
+      stock: 5,
+    },
+    {
+      slug: "logitech-g102",
+      title: "Logitech G102",
+      category: mice._id,
+      price: 2300,
+      compareAtPrice: 2100,
+      stock: 1,
+    },
+    {
+      slug: "razer-viper",
+      title: "Razer Viper",
+      category: mice._id,
+      price: 5000,
+      stock: 0,
+      isActive: false,
+    },
     {
       slug: "gk-mousepad",
       title: "GamersKit Mousepad",
       category: mice._id,
       price: 800,
       stock: 3,
-      variants: [{ name: "Size", options: [{ value: "L", stock: 2, sku: "PAD-L" }, { value: "XL", stock: 1, sku: "PAD-XL" }] }],
+      variants: [
+        {
+          name: "Size",
+          options: [
+            { value: "L", stock: 2, sku: "PAD-L" },
+            { value: "XL", stock: 1, sku: "PAD-XL" },
+          ],
+        },
+      ],
     },
   ]);
 });
@@ -37,7 +65,12 @@ describe("searchProducts", () => {
 
   it("reports discount and effective price", async () => {
     const { items } = await searchProducts("Logitech G102", { limit: 1 });
-    expect(items[0]).toMatchObject({ price: 2300, discountPrice: 2100, effectivePrice: 2100, category: "Mice" });
+    expect(items[0]).toMatchObject({
+      price: 2300,
+      discountPrice: 2100,
+      effectivePrice: 2100,
+      category: "Mice",
+    });
   });
 
   it("finds variant SKUs and computes variant stock", async () => {

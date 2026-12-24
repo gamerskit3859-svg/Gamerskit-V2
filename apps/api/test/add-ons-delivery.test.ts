@@ -41,13 +41,23 @@ describe("GET /api/products/add-ons", () => {
     const cars = await CategoryModel.create({ slug: "cars", name: "Cars" });
     const drift = await CategoryModel.create({ slug: "drift", name: "Drift", parentId: cars._id });
     const make = (slug: string, more = {}) =>
-      ProductModel.create({ slug, title: slug, category: drift._id, price: 100, stock: 5, ...more });
+      ProductModel.create({
+        slug,
+        title: slug,
+        category: drift._id,
+        price: 100,
+        stock: 5,
+        ...more,
+      });
     const [battery, charger, hidden] = await Promise.all([
       make("battery"),
       make("charger"),
       make("hidden", { isActive: false }),
     ]);
-    await CategoryModel.updateOne({ _id: cars._id }, { addOns: [charger._id, battery._id, hidden._id] });
+    await CategoryModel.updateOne(
+      { _id: cars._id },
+      { addOns: [charger._id, battery._id, hidden._id] },
+    );
     const plain = await make("plain-car");
     const special = await make("special-car", { addOns: [battery._id] });
     return { battery, charger, plain, special };

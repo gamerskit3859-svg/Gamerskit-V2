@@ -132,7 +132,11 @@ export function scoreProduct(product: RankableProduct, signals: Signals, seed: n
 }
 
 /** Product ids in recommended order; `_id` breaks ties so the order is total. */
-export function rankProducts(products: RankableProduct[], signals: Signals, seed: number): string[] {
+export function rankProducts(
+  products: RankableProduct[],
+  signals: Signals,
+  seed: number,
+): string[] {
   return products
     .map((product) => ({
       id: String(product._id),

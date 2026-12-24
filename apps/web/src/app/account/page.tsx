@@ -56,9 +56,7 @@ export default function AccountPage() {
             <span className="block text-xs font-medium uppercase tracking-[0.18em] text-fg-soft">
               Account
             </span>
-            <h1 className="heading mt-2 text-4xl">
-              Hi {user.name || user.email}.
-            </h1>
+            <h1 className="heading mt-2 text-4xl">Hi {user.name || user.email}.</h1>
             <p className="mt-1 text-sm text-fg-soft">{user.email}</p>
           </div>
           <Button
@@ -79,9 +77,7 @@ export default function AccountPage() {
             <Loader />
           ) : orders.length === 0 ? (
             <Card tone="soft" padding="lg" className="text-center">
-              <p className="text-fg-soft">
-                You haven&rsquo;t placed any orders yet.
-              </p>
+              <p className="text-fg-soft">You haven&rsquo;t placed any orders yet.</p>
               <LinkButton href="/shop" className="mt-4">
                 Start shopping
               </LinkButton>
@@ -89,45 +85,41 @@ export default function AccountPage() {
           ) : (
             <Card tone="soft" padding="none" className="overflow-hidden">
               <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-sm">
-                <thead className="bg-white text-left text-xs text-fg-soft">
-                  <tr>
-                    <th className="px-4 py-3">Order</th>
-                    <th className="px-4 py-3">Items</th>
-                    <th className="px-4 py-3">Total</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Placed</th>
-                    <th className="px-4 py-3"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {orders.map((o) => (
-                    <tr key={o._id} className="border-t border-line bg-white">
-                      <td className="px-4 py-3 font-mono text-xs">
-                        {o.orderNumber}
-                      </td>
-                      <td className="px-4 py-3">{o.items.length}</td>
-                      <td className="px-4 py-3 font-medium">
-                        {formatBDT(o.total)}
-                      </td>
-                      <td className="px-4 py-3">
-                        {CUSTOMER_STATUS_LABELS[o.status] ?? o.status}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-fg-muted">
-                        {formatDateTime(o.createdAt)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <Link
-                          href={`/order/${o.orderNumber}`}
-                          className="text-xs underline underline-offset-4"
-                        >
-                          Track
-                        </Link>
-                      </td>
+                <table className="w-full min-w-[640px] text-sm">
+                  <thead className="bg-white text-left text-xs text-fg-soft">
+                    <tr>
+                      <th className="px-4 py-3">Order</th>
+                      <th className="px-4 py-3">Items</th>
+                      <th className="px-4 py-3">Total</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Placed</th>
+                      <th className="px-4 py-3"></th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {orders.map((o) => (
+                      <tr key={o._id} className="border-t border-line bg-white">
+                        <td className="px-4 py-3 font-mono text-xs">{o.orderNumber}</td>
+                        <td className="px-4 py-3">{o.items.length}</td>
+                        <td className="px-4 py-3 font-medium">{formatBDT(o.total)}</td>
+                        <td className="px-4 py-3">
+                          {CUSTOMER_STATUS_LABELS[o.status] ?? o.status}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-fg-muted">
+                          {formatDateTime(o.createdAt)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Link
+                            href={`/order/${o.orderNumber}`}
+                            className="text-xs underline underline-offset-4"
+                          >
+                            Track
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </Card>
           )}

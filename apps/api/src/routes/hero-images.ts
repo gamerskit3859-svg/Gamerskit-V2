@@ -4,7 +4,8 @@ import { adminRequired } from "../lib/auth.js";
 import { setPrivateNoStore } from "../lib/http.js";
 
 const router = Router();
-const PUBLIC_HERO_FIELDS = "imageUrl mediaUrl mediaType publicId order isActive title subtitle link";
+const PUBLIC_HERO_FIELDS =
+  "imageUrl mediaUrl mediaType publicId order isActive title subtitle link";
 
 // Get all active hero images sorted by order (public)
 router.get("/", async (_req, res) => {
@@ -25,9 +26,7 @@ router.get("/", async (_req, res) => {
 router.get("/admin/all", adminRequired, async (_req, res) => {
   try {
     setPrivateNoStore(res);
-    const images = await HeroImageModel.find({})
-      .sort({ order: 1 })
-      .lean();
+    const images = await HeroImageModel.find({}).sort({ order: 1 }).lean();
 
     res.json({ items: images });
   } catch (err) {
@@ -108,11 +107,9 @@ router.patch("/:id", adminRequired, async (req, res) => {
     if (subtitle !== undefined) updateData.subtitle = subtitle;
     if (link !== undefined) updateData.link = link;
 
-    const image = await HeroImageModel.findByIdAndUpdate(
-      req.params.id,
-      updateData,
-      { new: true },
-    ).lean();
+    const image = await HeroImageModel.findByIdAndUpdate(req.params.id, updateData, {
+      new: true,
+    }).lean();
 
     if (!image) {
       res.status(404).json({ error: "not found" });
@@ -153,11 +150,7 @@ router.post("/reorder", adminRequired, async (req, res) => {
 
     const updates = await Promise.all(
       order.map((item) =>
-        HeroImageModel.findByIdAndUpdate(
-          item.id,
-          { order: item.order },
-          { new: true },
-        ),
+        HeroImageModel.findByIdAndUpdate(item.id, { order: item.order }, { new: true }),
       ),
     );
 

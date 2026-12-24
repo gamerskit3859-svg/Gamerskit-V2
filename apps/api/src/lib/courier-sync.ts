@@ -1,12 +1,5 @@
-import {
-  OrderModel,
-  TERMINAL_ORDER_STATUSES,
-  type OrderStatus,
-} from "../models/Order.js";
-import {
-  steadfastService,
-  type SteadfastJson,
-} from "../services/steadfast.service.js";
+import { OrderModel, TERMINAL_ORDER_STATUSES, type OrderStatus } from "../models/Order.js";
+import { steadfastService, type SteadfastJson } from "../services/steadfast.service.js";
 
 /**
  * Courier status plumbing shared by the admin sync endpoints and the public
@@ -16,25 +9,17 @@ import {
  */
 
 export function getRecord(value: unknown): Record<string, unknown> {
-  return typeof value === "object" && value !== null
-    ? (value as Record<string, unknown>)
-    : {};
+  return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
 }
 
-export function nestedRecord(
-  value: unknown,
-  key: string,
-): Record<string, unknown> | null {
+export function nestedRecord(value: unknown, key: string): Record<string, unknown> | null {
   const nested = getRecord(value)[key];
   if (typeof nested !== "object" || nested === null) return null;
   const record = nested as Record<string, unknown>;
   return Object.keys(record).length > 0 ? record : null;
 }
 
-export function pickString(
-  record: Record<string, unknown>,
-  keys: string[],
-): string | undefined {
+export function pickString(record: Record<string, unknown>, keys: string[]): string | undefined {
   for (const key of keys) {
     const value = record[key];
     if (typeof value === "string" && value.trim()) return value;
@@ -51,9 +36,7 @@ export function pickString(
  * is preferred and any all-digits value is rejected outright — otherwise every
  * sync would persist "200" as the courier status.
  */
-export function extractDeliveryStatus(
-  response: SteadfastJson,
-): string | undefined {
+export function extractDeliveryStatus(response: SteadfastJson): string | undefined {
   const root = getRecord(response);
   const nested =
     nestedRecord(response, "data") ??
@@ -62,11 +45,7 @@ export function extractDeliveryStatus(
 
   for (const candidate of [nested, root]) {
     if (!candidate) continue;
-    const value = pickString(candidate, [
-      "delivery_status",
-      "current_status",
-      "status",
-    ]);
+    const value = pickString(candidate, ["delivery_status", "current_status", "status"]);
     if (value && !/^\d+$/.test(value.trim())) return value.trim();
   }
   return undefined;
@@ -88,9 +67,7 @@ export function hasCourierIdentifier(order: CourierIdentifiers): boolean {
 }
 
 /** Fetch the live status for one order, using whichever identifier it carries. */
-export async function fetchCourierStatus(
-  order: CourierIdentifiers,
-): Promise<SteadfastJson> {
+export async function fetchCourierStatus(order: CourierIdentifiers): Promise<SteadfastJson> {
   const courier = order.courier;
   if (courier?.consignmentId) {
     return steadfastService.getStatusByConsignmentId(String(courier.consignmentId));
@@ -106,7 +83,12 @@ export async function fetchCourierStatus(
 /** "Partial Delivered" and "partial_delivered" are the same Steadfast status. */
 export function normalizeCourierStatus(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
-  return value.trim().toLowerCase().replace(/[\s-]+/g, "_") || undefined;
+  return (
+    value
+      .trim()
+      .toLowerCase()
+      .replace(/[\s-]+/g, "_") || undefined
+  );
 }
 
 /**
@@ -255,9 +237,7 @@ export async function applyCourierMessage(body: unknown): Promise<boolean> {
               "courier.createdAt": at,
             }),
         ...(consignmentId ? { "courier.consignmentId": consignmentId } : {}),
-        ...(accepted
-          ? { "courier.status": accepted, "courier.statusEventAt": at }
-          : {}),
+        ...(accepted ? { "courier.status": accepted, "courier.statusEventAt": at } : {}),
         ...(collected !== undefined ? { "courier.collectedAmount": collected } : {}),
         ...(charge !== undefined ? { "courier.deliveryCharge": charge } : {}),
       },

@@ -48,7 +48,8 @@ export function OrderFilterFields({
         className={labelled ? "h-12" : "h-11 min-w-[120px] flex-1 !pr-1.5"}
         aria-label={labelled ? undefined : name}
         value={value}
-        onChange={(e) => onChange(pick(e.target.value))}>
+        onChange={(e) => onChange(pick(e.target.value))}
+      >
         {options}
       </Select>
     );
@@ -70,8 +71,18 @@ export function OrderFilterFields({
 
   return (
     <>
-      {field("Stock", filters.readyStock, (v) => ({ readyStock: v as OrderStockFilter }), list(ORDER_STOCK_OPTIONS))}
-      {field("Sort by", filters.sort, (v) => ({ sort: v as OrderListSort }), list(ORDER_SORT_OPTIONS))}
+      {field(
+        "Stock",
+        filters.readyStock,
+        (v) => ({ readyStock: v as OrderStockFilter }),
+        list(ORDER_STOCK_OPTIONS),
+      )}
+      {field(
+        "Sort by",
+        filters.sort,
+        (v) => ({ sort: v as OrderListSort }),
+        list(ORDER_SORT_OPTIONS),
+      )}
       {products.length > 0 &&
         field(
           "Product",

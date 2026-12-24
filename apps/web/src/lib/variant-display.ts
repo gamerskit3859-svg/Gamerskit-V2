@@ -50,9 +50,7 @@ export function parseSizeOption(value: string): SizeDetail | null {
 
 /** The short name for a chosen option: "M" rather than the whole size line. */
 export function optionLabel(group: ProductVariant, value: string) {
-  return swatchKind(group) === "size-detail"
-    ? (parseSizeOption(value)?.code ?? value)
-    : value;
+  return swatchKind(group) === "size-detail" ? (parseSizeOption(value)?.code ?? value) : value;
 }
 
 /** The group's name without a colon typed at the end; the page adds its own. */

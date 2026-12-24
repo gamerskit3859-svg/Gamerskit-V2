@@ -35,7 +35,7 @@
   /* Shadow */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.06);
-  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.10);
+  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.1);
 }
 
 /* Storefront headings and product names: Archivo bold capitals, slightly wide. It sets weight and
@@ -66,8 +66,8 @@
 
   /* Fonts */
   --font-sans:
-    -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter",
-    "Segoe UI", Helvetica, Arial, sans-serif;
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI",
+    Helvetica, Arial, sans-serif;
 
   /* Animations */
   --animate-marquee: marquee 40s linear infinite;
@@ -75,17 +75,36 @@
   --animate-pop: pop 0.32s ease-out both;
 
   @keyframes marquee {
-    from { transform: translateX(0); }
-    to   { transform: translateX(-50%); }
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
   }
   @keyframes fade-up {
-    from { opacity: 0; transform: translateY(8px); }
-    to   { opacity: 1; transform: translateY(0); }
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
   @keyframes pop {
-    from { opacity: 0; transform: scale(0.5); }
-    60%  { opacity: 1; transform: scale(1.2); }
-    to   { opacity: 1; transform: scale(1); }
+    from {
+      opacity: 0;
+      transform: scale(0.5);
+    }
+    60% {
+      opacity: 1;
+      transform: scale(1.2);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
   }
 }
 
@@ -155,7 +174,9 @@ body {
   will-change: transform;
   isolation: isolate;
 }
-.lg-navbar.scrolled { padding: 8px 16px; }
+.lg-navbar.scrolled {
+  padding: 8px 16px;
+}
 .lg-navbar.nav-hidden {
   transform: translateY(-100%);
 }
@@ -173,11 +194,7 @@ body {
   padding: 0 16px;
   border-radius: 999px;
   overflow: visible;
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.40),
-    rgba(255, 255, 255, 0.25)
-  );
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.25));
   border: 1px solid rgba(255, 255, 255, 0.35);
   backdrop-filter: blur(60px) saturate(250%) brightness(1.15);
   -webkit-backdrop-filter: blur(60px) saturate(250%) brightness(1.15);
@@ -194,11 +211,7 @@ body {
 }
 .lg-navbar.scrolled .lg-inner {
   height: 52px;
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.48),
-    rgba(255, 255, 255, 0.32)
-  );
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.48), rgba(255, 255, 255, 0.32));
   backdrop-filter: blur(70px) saturate(260%) brightness(1.18);
   -webkit-backdrop-filter: blur(70px) saturate(260%) brightness(1.18);
   box-shadow:
@@ -294,7 +307,9 @@ body {
     /* What scrolls between the logo and the buttons can be tapped. */
     pointer-events: none;
   }
-  .lg-inner::before { display: none; }
+  .lg-inner::before {
+    display: none;
+  }
   .lg-logo {
     height: 44px;
     padding: 0 16px 0 12px;
@@ -319,8 +334,14 @@ body {
       0 6px 18px rgba(0, 0, 0, 0.1),
       inset 0 1px 0 rgba(255, 255, 255, 0.8);
   }
-  .lg-inner .lg-icon-btn svg { width: 20px; height: 20px; }
-  .lg-inner .lg-cart-badge { top: 2px; right: 1px; }
+  .lg-inner .lg-icon-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+  .lg-inner .lg-cart-badge {
+    top: 2px;
+    right: 1px;
+  }
 }
 
 /* Phones' bottom menu: the same glass as the desktop navbar, a little
@@ -332,11 +353,7 @@ body {
   backdrop-filter: blur(24px) saturate(200%);
 }
 .nav-glass {
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.72),
-    rgba(255, 255, 255, 0.46)
-  );
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.46));
   border: 1px solid rgba(255, 255, 255, 0.6);
   box-shadow:
     0 0 0 1px rgba(0, 0, 0, 0.05),
@@ -351,7 +368,9 @@ body {
     inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 .lg-links a:hover,
-.lg-nav-trigger:hover { color: #111827; }
+.lg-nav-trigger:hover {
+  color: #111827;
+}
 
 .lg-pill {
   position: absolute;
@@ -361,7 +380,9 @@ body {
   opacity: 0;
   pointer-events: none;
 }
-.lg-pill.visible { opacity: 1; }
+.lg-pill.visible {
+  opacity: 1;
+}
 
 .lg-actions {
   position: relative;
@@ -430,11 +451,7 @@ body {
   gap: 10px;
   padding: 76px 22px 24px;
   border-radius: 30px;
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.9),
-    rgba(255, 255, 255, 0.58)
-  );
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.58));
   border: 1px solid rgba(255, 255, 255, 0.65);
   backdrop-filter: blur(34px) saturate(190%);
   -webkit-backdrop-filter: blur(34px) saturate(190%);
@@ -468,7 +485,10 @@ body {
  * Scrollbar — subtle macOS-style. (Tailwind cannot style ::-webkit-scrollbar
  * via utilities.)
  * ──────────────────────────────────────────────────────────────────────────── */
-::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
 ::-webkit-scrollbar-thumb {
   background: rgba(0, 0, 0, 0.18);
   border-radius: 999px;
@@ -506,32 +526,48 @@ html:has(dialog[data-shop-filters][open]) {
  * ──────────────────────────────────────────────────────────────────────────── */
 /* The loading sign (components/ui/Loader). The ring is drawn and then wiped the
  * same way round; the arrow comes in behind it and leaves ahead of it. */
-.gk-loader { animation: gk-loader-in 0.25s ease-out 0.12s both; }
+.gk-loader {
+  animation: gk-loader-in 0.25s ease-out 0.12s both;
+}
 .gk-loader-ring {
   stroke-dasharray: 100 100;
   animation: gk-loader-ring 1.7s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
-.gk-loader-arrow { animation: gk-loader-arrow 1.7s infinite; }
+.gk-loader-arrow {
+  animation: gk-loader-arrow 1.7s infinite;
+}
 @keyframes gk-loader-in {
-  from { opacity: 0; }
+  from {
+    opacity: 0;
+  }
 }
 @keyframes gk-loader-ring {
-  0% { stroke-dashoffset: 100; }
-  50%, 58% { stroke-dashoffset: 0; }
-  100% { stroke-dashoffset: -100; }
+  0% {
+    stroke-dashoffset: 100;
+  }
+  50%,
+  58% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -100;
+  }
 }
 @keyframes gk-loader-arrow {
-  0%, 8% {
+  0%,
+  8% {
     opacity: 0;
     transform: translateX(-90px);
     animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
   }
-  42%, 66% {
+  42%,
+  66% {
     opacity: 1;
     transform: none;
     animation-timing-function: cubic-bezier(0.7, 0, 0.84, 0);
   }
-  94%, 100% {
+  94%,
+  100% {
     opacity: 0;
     transform: translateX(90px);
   }
@@ -551,16 +587,24 @@ html:has(dialog[data-shop-filters][open]) {
     animation: shimmer 1.5s ease-in-out infinite;
   }
 }
-:root { --shimmer: rgba(255, 255, 255, 0.8); }
-html[data-theme="dark"] { --shimmer: rgba(255, 255, 255, 0.09); }
+:root {
+  --shimmer: rgba(255, 255, 255, 0.8);
+}
+html[data-theme="dark"] {
+  --shimmer: rgba(255, 255, 255, 0.09);
+}
 @keyframes shimmer {
-  to { transform: translateX(100%); }
+  to {
+    transform: translateX(100%);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .gk-loader-ring,
   .gk-loader-arrow,
-  .shimmer::after { animation: none; }
+  .shimmer::after {
+    animation: none;
+  }
 }
 
 /* Bars at the bottom of phone screens: the menu (BottomNav sets
@@ -588,10 +632,22 @@ html[data-theme="dark"] { --shimmer: rgba(255, 255, 255, 0.09); }
 }
 
 @media print {
-  @page { margin: 12mm 10mm; size: A4; }
-  html, body { background: #fff !important; color: #000 !important; }
-  body * { visibility: hidden; }
-  .print-area, .print-area * { visibility: visible; }
+  @page {
+    margin: 12mm 10mm;
+    size: A4;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
   .print-area {
     position: absolute;
     inset: 0;
@@ -605,5 +661,8 @@ html[data-theme="dark"] { --shimmer: rgba(255, 255, 255, 0.09); }
     padding: 0 !important;
     box-shadow: none !important;
   }
-  .no-print, .no-print * { display: none !important; }
+  .no-print,
+  .no-print * {
+    display: none !important;
+  }
 }

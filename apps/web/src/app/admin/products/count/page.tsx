@@ -42,7 +42,9 @@ export default function AdminStockCountPage() {
   const lines = (rows ?? []).flatMap(({ product, units }) =>
     units.flatMap((unit) => {
       const text = counted[unitId(product._id, unit)];
-      return text ? [{ productId: product._id, selected: unit.selected, counted: Number(text) }] : [];
+      return text
+        ? [{ productId: product._id, selected: unit.selected, counted: Number(text) }]
+        : [];
     }),
   );
   const shown = q.trim() ? rows?.filter((row) => matches(row, q)) : rows;
@@ -68,15 +70,19 @@ export default function AdminStockCountPage() {
       description="Type how many are on your shelf. Leave a box empty to keep its number."
     >
       <p className="mb-3 rounded-lg border border-line bg-bg-soft px-3 py-2.5 text-xs text-fg-soft">
-        Count everything you can see, also what is packed for a customer. Orders that are not sent yet are
-        taken off for you, so first{" "}
+        Count everything you can see, also what is packed for a customer. Orders that are not sent
+        yet are taken off for you, so first{" "}
         <Link href="/admin/orders" className="underline underline-offset-2">
           close old orders
         </Link>{" "}
         that were already delivered or cancelled.
       </p>
       <div className="relative mb-3">
-        <Search size={16} aria-hidden className="absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-muted" />
+        <Search
+          size={16}
+          aria-hidden
+          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-muted"
+        />
         <Input
           type="search"
           className="!pl-10"
@@ -87,7 +93,11 @@ export default function AdminStockCountPage() {
         />
       </div>
       {!shown ? (
-        loadError ? <p className="text-sm text-red-600">{loadError}</p> : <Loader />
+        loadError ? (
+          <p className="text-sm text-red-600">{loadError}</p>
+        ) : (
+          <Loader />
+        )
       ) : (
         <ul className="divide-y divide-line rounded-[var(--radius-lg)] border border-line bg-white px-3 md:px-4">
           {shown.map(({ product, units }) => (
@@ -101,7 +111,11 @@ export default function AdminStockCountPage() {
                   return (
                     <label key={id} className="mt-1.5 flex items-center justify-between gap-3">
                       <span className="min-w-0 text-xs text-fg-soft">
-                        {unit.label && <span className="block truncate text-sm text-foreground">{unit.label}</span>}
+                        {unit.label && (
+                          <span className="block truncate text-sm text-foreground">
+                            {unit.label}
+                          </span>
+                        )}
                         {text
                           ? unit.notSent > 0
                             ? `${text} − ${unit.notSent} to send = ${Number(text) - unit.notSent}`
@@ -114,7 +128,9 @@ export default function AdminStockCountPage() {
                         placeholder="–"
                         aria-label={`On the shelf: ${product.title} ${unit.label}`}
                         value={text}
-                        onChange={(e) => setCounted((prev) => ({ ...prev, [id]: digits(e.target.value) }))}
+                        onChange={(e) =>
+                          setCounted((prev) => ({ ...prev, [id]: digits(e.target.value) }))
+                        }
                       />
                     </label>
                   );
@@ -122,7 +138,9 @@ export default function AdminStockCountPage() {
               </div>
             </li>
           ))}
-          {shown.length === 0 && <li className="py-6 text-center text-sm text-fg-muted">No product with that name.</li>}
+          {shown.length === 0 && (
+            <li className="py-6 text-center text-sm text-fg-muted">No product with that name.</li>
+          )}
         </ul>
       )}
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}

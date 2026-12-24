@@ -7,13 +7,7 @@ import { AnalyticsTracker } from "@/components/AnalyticsTracker";
 import { SiteChrome } from "@/components/SiteChrome";
 import { TAGS_SCRIPT } from "@/lib/ad-tags-script";
 import { THEME_SCRIPT } from "@/lib/theme-script";
-import {
-  DEFAULT_DESCRIPTION,
-  DEFAULT_KEYWORDS,
-  SITE_NAME,
-  SITE_URL,
-  absoluteUrl,
-} from "@/lib/seo";
+import { DEFAULT_DESCRIPTION, DEFAULT_KEYWORDS, SITE_NAME, SITE_URL, absoluteUrl } from "@/lib/seo";
 
 /** Headings only (the `heading` utility in globals.css); all else is --font-sans. */
 const archivo = Archivo({
@@ -103,7 +97,8 @@ export default function RootLayout({
       lang="en"
       className={`h-full ${archivo.variable}`}
       // THEME_SCRIPT may add data-theme before React starts.
-      suppressHydrationWarning>
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: TAGS_SCRIPT }} />

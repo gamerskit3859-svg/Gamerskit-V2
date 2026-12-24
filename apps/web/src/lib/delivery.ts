@@ -10,7 +10,11 @@ type DistrictZone = "dhaka" | "dhaka-suburban" | "chattogram" | "other";
 function classifyDistrict(district?: string | null): DistrictZone {
   const normalized = (district ?? "").trim().toLowerCase();
   if (!normalized) return "other";
-  if (normalized.startsWith("dhaka sub") || normalized.includes("sub-urban") || normalized.includes("suburban")) {
+  if (
+    normalized.startsWith("dhaka sub") ||
+    normalized.includes("sub-urban") ||
+    normalized.includes("suburban")
+  ) {
     return "dhaka-suburban";
   }
   if (normalized.startsWith("dhaka")) return "dhaka";

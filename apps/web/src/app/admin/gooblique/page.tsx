@@ -260,9 +260,7 @@ export default function AdminPortfolioCms() {
       if (editingVideo) {
         const result = await api.updateDemoVideo(editingVideo._id, body, token);
         setVideos((prev) =>
-          prev.map((video) =>
-            video._id === editingVideo._id ? result.item : video,
-          ),
+          prev.map((video) => (video._id === editingVideo._id ? result.item : video)),
         );
         setSuccess("Demo video updated.");
       } else {
@@ -324,9 +322,7 @@ export default function AdminPortfolioCms() {
   async function deleteVideo(video: DemoVideoItem) {
     if (!token) return;
     if (
-      !confirm(
-        "Are you sure you want to delete this demo video?\n\nThis action cannot be undone.",
-      )
+      !confirm("Are you sure you want to delete this demo video?\n\nThis action cannot be undone.")
     ) {
       return;
     }
@@ -350,9 +346,7 @@ export default function AdminPortfolioCms() {
     <div className="min-h-screen pb-20">
       <AdminPageHeader
         title="Portfolio CMS"
-        description={
-          <>Manage the portfolio site&apos;s hero copy and demo showreel videos.</>
-        }
+        description={<>Manage the portfolio site&apos;s hero copy and demo showreel videos.</>}
       />
 
       {error && (
@@ -373,9 +367,7 @@ export default function AdminPortfolioCms() {
       <Card padding="lg" className="mb-6">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-lg font-semibold tracking-tight">
-              Hero Content
-            </h2>
+            <h2 className="text-lg font-semibold tracking-tight">Hero Content</h2>
             <p className="mt-1 text-sm text-fg-soft">
               The title and subtitle shown at the top of the portfolio site.
             </p>
@@ -390,7 +382,8 @@ export default function AdminPortfolioCms() {
                 setError(null);
                 setEditingHero(true);
               }}
-              disabled={loading}>
+              disabled={loading}
+            >
               <Pencil size={16} />
               Edit
             </Button>
@@ -407,9 +400,7 @@ export default function AdminPortfolioCms() {
             <FieldLabel label="Title" required>
               <Input
                 value={heroDraft.title}
-                onChange={(e) =>
-                  setHeroDraft({ ...heroDraft, title: e.target.value })
-                }
+                onChange={(e) => setHeroDraft({ ...heroDraft, title: e.target.value })}
                 placeholder="Level up your setup"
                 minLength={3}
                 maxLength={120}
@@ -419,9 +410,7 @@ export default function AdminPortfolioCms() {
             <FieldLabel label="Subtitle" required>
               <Textarea
                 value={heroDraft.subtitle}
-                onChange={(e) =>
-                  setHeroDraft({ ...heroDraft, subtitle: e.target.value })
-                }
+                onChange={(e) => setHeroDraft({ ...heroDraft, subtitle: e.target.value })}
                 placeholder="A short line describing the portfolio."
                 minLength={5}
                 maxLength={300}
@@ -431,7 +420,8 @@ export default function AdminPortfolioCms() {
             </FieldLabel>
             <FieldLabel
               label="Hero media"
-              hint="Image (jpg, png, webp, gif) or video (mp4, mov, webm) · max 100MB">
+              hint="Image (jpg, png, webp, gif) or video (mp4, mov, webm) · max 100MB"
+            >
               <Input
                 ref={heroFileInputRef}
                 type="file"
@@ -443,7 +433,8 @@ export default function AdminPortfolioCms() {
 
             {(heroMediaPreview || hero.media) && (
               <div className="overflow-hidden rounded-lg border border-line bg-scrim">
-                {(heroMediaFile ? heroMediaTypeFromFile(heroMediaFile) : hero.media?.type) === "image" ? (
+                {(heroMediaFile ? heroMediaTypeFromFile(heroMediaFile) : hero.media?.type) ===
+                "image" ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={heroMediaPreview ?? hero.media!.url}
@@ -473,11 +464,7 @@ export default function AdminPortfolioCms() {
                 <Save size={16} />
                 {savingHero ? "Saving..." : "Save Changes"}
               </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={cancelEditHero}
-                disabled={savingHero}>
+              <Button type="button" variant="ghost" onClick={cancelEditHero} disabled={savingHero}>
                 Cancel
               </Button>
             </div>
@@ -485,23 +472,15 @@ export default function AdminPortfolioCms() {
         ) : (
           <dl className="grid gap-4">
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-fg-soft">
-                Title
-              </dt>
+              <dt className="text-xs font-medium uppercase tracking-wide text-fg-soft">Title</dt>
               <dd className="mt-1 text-base font-medium">
-                {hero.title || (
-                  <span className="text-fg-muted">Not set yet</span>
-                )}
+                {hero.title || <span className="text-fg-muted">Not set yet</span>}
               </dd>
             </div>
             <div>
-              <dt className="text-xs font-medium uppercase tracking-wide text-fg-soft">
-                Subtitle
-              </dt>
+              <dt className="text-xs font-medium uppercase tracking-wide text-fg-soft">Subtitle</dt>
               <dd className="mt-1 text-sm text-fg-soft">
-                {hero.subtitle || (
-                  <span className="text-fg-muted">Not set yet</span>
-                )}
+                {hero.subtitle || <span className="text-fg-muted">Not set yet</span>}
               </dd>
             </div>
             <div>
@@ -542,16 +521,12 @@ export default function AdminPortfolioCms() {
           <div>
             <h2 className="text-lg font-semibold tracking-tight">Demo Videos</h2>
             <p className="mt-1 text-sm text-fg-soft">
-              Showreel clips displayed on the portfolio site. mp4, mov or webm,
-              up to 100MB each.
+              Showreel clips displayed on the portfolio site. mp4, mov or webm, up to 100MB each.
             </p>
             {videos.length > 1 && (
               <p className="mt-1 text-xs text-fg-muted">
-                Drag the cards to reorder — the first card shows first on the
-                site.
-                {savingOrder && (
-                  <span className="ml-1 text-fg-soft">Saving order…</span>
-                )}
+                Drag the cards to reorder — the first card shows first on the site.
+                {savingOrder && <span className="ml-1 text-fg-soft">Saving order…</span>}
               </p>
             )}
           </div>
@@ -564,9 +539,7 @@ export default function AdminPortfolioCms() {
         {loading ? (
           <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {[0, 1, 2].map((key) => (
-              <div
-                key={key}
-                className="overflow-hidden rounded-lg border border-line">
+              <div key={key} className="overflow-hidden rounded-lg border border-line">
                 <div className="aspect-video shimmer bg-bg-soft" />
                 <div className="space-y-2 p-4">
                   <div className="h-4 w-2/3 shimmer rounded bg-bg-soft" />
@@ -582,11 +555,7 @@ export default function AdminPortfolioCms() {
             <p className="mt-1 text-sm text-fg-soft">
               Upload your first showreel clip to see it here.
             </p>
-            <Button
-              type="button"
-              variant="secondary"
-              className="mt-5"
-              onClick={startCreateVideo}>
+            <Button type="button" variant="secondary" className="mt-5" onClick={startCreateVideo}>
               <Plus size={16} />
               Upload Video
             </Button>
@@ -606,7 +575,8 @@ export default function AdminPortfolioCms() {
                 className={cn(
                   "flex min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-white transition-colors",
                   draggedFrom === index && "opacity-40 ring-2 ring-blue-400",
-                )}>
+                )}
+              >
                 <div className="relative">
                   <video
                     controls
@@ -634,7 +604,8 @@ export default function AdminPortfolioCms() {
                   <div className="flex items-start gap-2">
                     <span
                       className="mt-0.5 cursor-grab text-fg-muted active:cursor-grabbing"
-                      title="Drag to reorder">
+                      title="Drag to reorder"
+                    >
                       <GripVertical size={16} />
                     </span>
                     <div className="min-w-0 flex-1">
@@ -647,9 +618,7 @@ export default function AdminPortfolioCms() {
                             ? "Landscape 16:9"
                             : "Short 9:16"}
                         </span>
-                        <span className="text-xs text-fg-muted">
-                          {formatDate(video.createdAt)}
-                        </span>
+                        <span className="text-xs text-fg-muted">{formatDate(video.createdAt)}</span>
                       </div>
                     </div>
                   </div>
@@ -658,7 +627,8 @@ export default function AdminPortfolioCms() {
                       type="button"
                       variant="secondary"
                       size="sm"
-                      onClick={() => startEditVideo(video)}>
+                      onClick={() => startEditVideo(video)}
+                    >
                       <Pencil size={14} />
                       Edit
                     </Button>
@@ -668,7 +638,8 @@ export default function AdminPortfolioCms() {
                       size="sm"
                       className="text-red-600 hover:bg-red-50 hover:text-red-700"
                       onClick={() => void deleteVideo(video)}
-                      disabled={deletingId === video._id}>
+                      disabled={deletingId === video._id}
+                    >
                       <Trash2 size={14} />
                       {deletingId === video._id ? "Deleting..." : "Delete"}
                     </Button>
@@ -688,14 +659,16 @@ export default function AdminPortfolioCms() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-scrim/30 p-3 py-6 backdrop-blur-sm sm:p-4"
-            onClick={closeVideoModal}>
+            onClick={closeVideoModal}
+          >
             <motion.div
               initial={{ y: 20, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 20, opacity: 0 }}
               transition={{ type: "spring", damping: 24 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg rounded-2xl bg-white p-4 shadow-xl sm:p-6">
+              className="w-full max-w-lg rounded-2xl bg-white p-4 shadow-xl sm:p-6"
+            >
               <div className="mb-4 flex items-start justify-between gap-4">
                 <h2 className="text-xl font-semibold">
                   {editingVideo ? "Edit demo video" : "Upload demo video"}
@@ -705,7 +678,8 @@ export default function AdminPortfolioCms() {
                   onClick={closeVideoModal}
                   disabled={savingVideo}
                   className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white text-fg-soft transition hover:bg-bg-soft disabled:opacity-50"
-                  aria-label="Close">
+                  aria-label="Close"
+                >
                   <X size={16} />
                 </button>
               </div>
@@ -714,9 +688,7 @@ export default function AdminPortfolioCms() {
                 <FieldLabel label="Title" required>
                   <Input
                     value={videoDraft.title}
-                    onChange={(e) =>
-                      setVideoDraft({ ...videoDraft, title: e.target.value })
-                    }
+                    onChange={(e) => setVideoDraft({ ...videoDraft, title: e.target.value })}
                     placeholder="Showreel 2026"
                     maxLength={100}
                     required
@@ -725,7 +697,8 @@ export default function AdminPortfolioCms() {
 
                 <FieldLabel
                   label="Orientation"
-                  hint="Controls the card shape on the portfolio site">
+                  hint="Controls the card shape on the portfolio site"
+                >
                   <div className="grid grid-cols-2 gap-2">
                     {(
                       [
@@ -749,7 +722,8 @@ export default function AdminPortfolioCms() {
                             active
                               ? "border-neutral-900 bg-neutral-50 ring-1 ring-neutral-900"
                               : "border-line hover:border-neutral-400",
-                          )}>
+                          )}
+                        >
                           <span
                             className={cn(
                               "flex-shrink-0 rounded border-2",
@@ -774,7 +748,8 @@ export default function AdminPortfolioCms() {
                     editingVideo
                       ? "optional — leave empty to keep the current video"
                       : "mp4, mov or webm · max 100MB"
-                  }>
+                  }
+                >
                   <Input
                     ref={fileInputRef}
                     type="file"
@@ -792,17 +767,14 @@ export default function AdminPortfolioCms() {
 
                 <div className="flex flex-wrap gap-3 pt-1">
                   <Button type="submit" disabled={savingVideo}>
-                    {savingVideo
-                      ? "Uploading..."
-                      : editingVideo
-                        ? "Save Changes"
-                        : "Upload Video"}
+                    {savingVideo ? "Uploading..." : editingVideo ? "Save Changes" : "Upload Video"}
                   </Button>
                   <Button
                     type="button"
                     variant="ghost"
                     onClick={closeVideoModal}
-                    disabled={savingVideo}>
+                    disabled={savingVideo}
+                  >
                     Cancel
                   </Button>
                 </div>

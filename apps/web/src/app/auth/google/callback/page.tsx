@@ -18,9 +18,7 @@ export default function GoogleCallbackPage() {
     async function finishGoogleSignIn() {
       try {
         const params = new URLSearchParams(
-          window.location.hash
-            ? window.location.hash.slice(1)
-            : window.location.search.slice(1),
+          window.location.hash ? window.location.hash.slice(1) : window.location.search.slice(1),
         );
         const error = params.get("error");
         if (error) {

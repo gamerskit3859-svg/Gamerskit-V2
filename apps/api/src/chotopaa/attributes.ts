@@ -86,15 +86,16 @@ export function parseSizeParam(raw: unknown): number[] {
     ...new Set(
       values
         .map((value) => Number(String(value).trim()))
-        .filter(
-          (value) => Number.isFinite(value) && value >= EU_SIZE_MIN && value <= EU_SIZE_MAX,
-        ),
+        .filter((value) => Number.isFinite(value) && value >= EU_SIZE_MIN && value <= EU_SIZE_MAX),
     ),
   ];
 }
 
 /** The chart that applies to a product: its own override, else the global one. */
-export function resolveSizeChart<T>(product: { sizeChart?: unknown } | null, globalChart: T[] = []): T[] {
+export function resolveSizeChart<T>(
+  product: { sizeChart?: unknown } | null,
+  globalChart: T[] = [],
+): T[] {
   const own = product?.sizeChart;
   return Array.isArray(own) && own.length ? (own as T[]) : globalChart;
 }

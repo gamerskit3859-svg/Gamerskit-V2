@@ -50,32 +50,32 @@ docker push nasi07/gamerskit-web:latest
 
 Compare it with `.env.gamerskit.example` and add any new variables. Core:
 
-| Variable | What to put |
-|---|---|
-| `MONGODB_URI` | GamersKit Atlas connection string |
-| `JWT_SECRET` | `openssl rand -hex 32` |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Bootstrap admin account |
-| `CORS_ORIGIN` | `https://gamerskitbd.com,https://www.gamerskitbd.com` |
+| Variable                         | What to put                                           |
+| -------------------------------- | ----------------------------------------------------- |
+| `MONGODB_URI`                    | GamersKit Atlas connection string                     |
+| `JWT_SECRET`                     | `openssl rand -hex 32`                                |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Bootstrap admin account                               |
+| `CORS_ORIGIN`                    | `https://gamerskitbd.com,https://www.gamerskitbd.com` |
 
 Admin AI assistant — while the key is blank, `/api/admin/ai` returns `503`:
 
-| Variable | What to put |
-|---|---|
-| `ANTHROPIC_API_KEY` | Key from console.anthropic.com |
-| `AI_MODEL` | Model id (default `claude-sonnet-5`) |
+| Variable            | What to put                          |
+| ------------------- | ------------------------------------ |
+| `ANTHROPIC_API_KEY` | Key from console.anthropic.com       |
+| `AI_MODEL`          | Model id (default `claude-sonnet-5`) |
 
 ChotoPaa read API (`/api/chotopaa/v1`) — while `CHOTOPAA_MONGODB_URI` is blank,
 those routes return `503`; GamersKit itself is unaffected:
 
-| Variable | What to put |
-|---|---|
-| `CHOTOPAA_MONGODB_URI` | ChotoPaa's Atlas cluster, user with only the `read` role |
-| `CHOTOPAA_DB_NAME` | `chotopaa` |
-| `CHOTOPAA_CORS_ORIGINS` | `https://chotopaa.com,https://www.chotopaa.com` |
-| `CHOTOPAA_STOCK_ENFORCEMENT` | Same as `STOCK_ENFORCEMENT` on ChotoPaa's backend |
-| `CHOTOPAA_BKASH_NUMBER` | Same as `BKASH_NUMBER` on ChotoPaa's backend |
-| `CHOTOPAA_CACHE_TTL_SECONDS` | `60` |
-| `CHOTOPAA_PURGE_SECRET` | Same as `READ_API_PURGE_SECRET` on ChotoPaa's backend |
+| Variable                     | What to put                                              |
+| ---------------------------- | -------------------------------------------------------- |
+| `CHOTOPAA_MONGODB_URI`       | ChotoPaa's Atlas cluster, user with only the `read` role |
+| `CHOTOPAA_DB_NAME`           | `chotopaa`                                               |
+| `CHOTOPAA_CORS_ORIGINS`      | `https://chotopaa.com,https://www.chotopaa.com`          |
+| `CHOTOPAA_STOCK_ENFORCEMENT` | Same as `STOCK_ENFORCEMENT` on ChotoPaa's backend        |
+| `CHOTOPAA_BKASH_NUMBER`      | Same as `BKASH_NUMBER` on ChotoPaa's backend             |
+| `CHOTOPAA_CACHE_TTL_SECONDS` | `60`                                                     |
+| `CHOTOPAA_PURGE_SECRET`      | Same as `READ_API_PURGE_SECRET` on ChotoPaa's backend    |
 
 Demo video uploads (`/api/v1/gooblique/demo-videos`) — all five required, else `503`:
 `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_URL`.
@@ -121,13 +121,13 @@ docker compose build && docker compose up -d
 
 ## Useful operations
 
-| Task | Command |
-|---|---|
-| View live logs | `docker compose -f docker-compose.gamerskit.yml logs -f` |
-| Tail a single service | `... logs -f web` or `... logs -f api` |
-| Restart a service | `... restart api` |
-| Pull updates + redeploy | `... pull && ... up -d` |
-| Stop everything | `... down` |
+| Task                    | Command                                                  |
+| ----------------------- | -------------------------------------------------------- |
+| View live logs          | `docker compose -f docker-compose.gamerskit.yml logs -f` |
+| Tail a single service   | `... logs -f web` or `... logs -f api`                   |
+| Restart a service       | `... restart api`                                        |
+| Pull updates + redeploy | `... pull && ... up -d`                                  |
+| Stop everything         | `... down`                                               |
 
 ---
 

@@ -59,13 +59,17 @@ function matchOptions(product: StockedProduct, selected: Selection) {
     const option = group.options?.find(
       (entry) => String(entry.value) === selected[String(group.name ?? "")],
     );
-    return option ? [{ group: String(group.name), value: String(option.value), stock: option.stock ?? 0 }] : [];
+    return option
+      ? [{ group: String(group.name), value: String(option.value), stock: option.stock ?? 0 }]
+      : [];
   });
 }
 
 /** "Size: M". A size saved as "M = Chest 38, Length 27" is known to people as "M". */
 export function optionText(options: Array<{ group: string; value: string }>): string {
-  return options.map(({ group, value }) => `${group.replace(/[\s:]+$/, "")}: ${value.split("=")[0].trim()}`).join(", ");
+  return options
+    .map(({ group, value }) => `${group.replace(/[\s:]+$/, "")}: ${value.split("=")[0].trim()}`)
+    .join(", ");
 }
 
 /**
@@ -150,7 +154,10 @@ export async function recordEditedStock(
     if (!hasVariants(product)) return units.set("", product.stock ?? 0);
     for (const group of product.variants ?? []) {
       for (const option of group.options ?? []) {
-        units.set(optionText([{ group: String(group.name), value: String(option.value) }]), option.stock ?? 0);
+        units.set(
+          optionText([{ group: String(group.name), value: String(option.value) }]),
+          option.stock ?? 0,
+        );
       }
     }
     return units;
@@ -160,16 +167,18 @@ export async function recordEditedStock(
   const moves = [...new Set([...old.keys(), ...now.keys()])].flatMap((option) => {
     const change = (now.get(option) ?? 0) - (old.get(option) ?? 0);
     if (change === 0) return [];
-    return [{
-      productId: after._id,
-      title: after.title,
-      option,
-      change,
-      after: now.get(option) ?? 0,
-      reason: "edited" as const,
-      note: before ? undefined : "New product",
-      byEmail,
-    }];
+    return [
+      {
+        productId: after._id,
+        title: after.title,
+        option,
+        change,
+        after: now.get(option) ?? 0,
+        reason: "edited" as const,
+        note: before ? undefined : "New product",
+        byEmail,
+      },
+    ];
   });
   if (moves.length > 0) await StockMoveModel.insertMany(moves);
 }
@@ -192,7 +201,12 @@ export function orderStockLines(items: OrderLine[], sign: 1 | -1): StockLine[] {
  */
 export type ItemsBack = "waiting" | "stock" | "damaged";
 
-type EndedOrder = { _id: unknown; orderNumber: string; items: OrderLine[]; itemsBack?: ItemsBack | null };
+type EndedOrder = {
+  _id: unknown;
+  orderNumber: string;
+  items: OrderLine[];
+  itemsBack?: ItemsBack | null;
+};
 
 /**
  * Carries out a change of `itemsBack` that has already been saved on the order,
@@ -228,7 +242,9 @@ export async function settleOrderItems(
     const byId = new Map(products.map((product) => [String(product._id), product]));
     const lost = lines.flatMap((line) => {
       const product = byId.get(line.productId);
-      return product ? [{ line, product, option: optionText(matchOptions(product, line.selected)) }] : [];
+      return product
+        ? [{ line, product, option: optionText(matchOptions(product, line.selected)) }]
+        : [];
     });
     await DamagedItemModel.insertMany(
       lost.map(({ line, product, option }) => ({

@@ -49,7 +49,9 @@ const unitSchema = z.object({
 const amount = z.number().int().min(-100_000).max(100_000);
 
 async function findUnits(ids: string[]) {
-  const products = await ProductModel.find({ _id: { $in: ids } }).select(LIST_FIELDS).lean<Row[]>();
+  const products = await ProductModel.find({ _id: { $in: ids } })
+    .select(LIST_FIELDS)
+    .lean<Row[]>();
   return new Map(products.map((product) => [String(product._id), product]));
 }
 
@@ -122,7 +124,8 @@ router.post("/arrived", async (req, res) => {
   }
   const newPrices = new Map(
     lines.flatMap((line) =>
-      line.buyingPrice !== undefined && line.buyingPrice !== products.get(line.productId)!.buyingPrice
+      line.buyingPrice !== undefined &&
+      line.buyingPrice !== products.get(line.productId)!.buyingPrice
         ? [[line.productId, line.buyingPrice] as const]
         : [],
     ),
@@ -137,7 +140,9 @@ router.post("/arrived", async (req, res) => {
     { reason: "arrived", note: note || undefined, byEmail: req.user?.email },
   );
   await Promise.all(
-    [...newPrices].map(([id, buyingPrice]) => ProductModel.updateOne({ _id: id }, { $set: { buyingPrice } })),
+    [...newPrices].map(([id, buyingPrice]) =>
+      ProductModel.updateOne({ _id: id }, { $set: { buyingPrice } }),
+    ),
   );
   res.status(201).json({ units: lines.reduce((sum, line) => sum + line.quantity, 0) });
 });
@@ -188,7 +193,10 @@ router.post("/count", async (req, res) => {
 
 /** The stock history, newest first: of one product, or of everything. */
 router.get("/history", async (req, res) => {
-  const product = z.string().regex(/^[0-9a-f]{24}$/i).safeParse(req.query.product);
+  const product = z
+    .string()
+    .regex(/^[0-9a-f]{24}$/i)
+    .safeParse(req.query.product);
   if (req.query.product !== undefined && !product.success) {
     res.status(400).json({ error: "Unknown product." });
     return;

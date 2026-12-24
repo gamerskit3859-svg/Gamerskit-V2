@@ -37,15 +37,7 @@ const ContactChannelSchema = new Schema(
     // Drives the icon and colour, and how value becomes a link.
     type: {
       type: String,
-      enum: [
-        "whatsapp",
-        "messenger",
-        "telegram",
-        "instagram",
-        "phone",
-        "email",
-        "custom",
-      ],
+      enum: ["whatsapp", "messenger", "telegram", "instagram", "phone", "email", "custom"],
       default: "custom",
     },
     label: { type: String, default: "" },
@@ -94,5 +86,4 @@ SiteSettingsSchema.index({
 });
 
 export const SiteSettingsModel =
-  mongoose.models.SiteSettings ??
-  mongoose.model("SiteSettings", SiteSettingsSchema);
+  mongoose.models.SiteSettings ?? mongoose.model("SiteSettings", SiteSettingsSchema);

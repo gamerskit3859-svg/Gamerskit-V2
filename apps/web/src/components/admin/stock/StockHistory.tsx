@@ -68,7 +68,11 @@ export function StockHistory({ productId }: { productId?: string }) {
             <span
               className={cn(
                 "w-12 shrink-0 text-right font-semibold tabular-nums",
-                move.change > 0 ? "text-emerald-700" : move.change < 0 ? "text-red-600" : "text-fg-muted",
+                move.change > 0
+                  ? "text-emerald-700"
+                  : move.change < 0
+                    ? "text-red-600"
+                    : "text-fg-muted",
               )}
             >
               {move.change > 0 ? "+" : move.change < 0 ? "−" : ""}
@@ -81,16 +85,23 @@ export function StockHistory({ productId }: { productId?: string }) {
                 {move.option && ` · ${move.option}`}
               </p>
               <p className="mt-0.5 break-words text-xs text-fg-muted">
-                <span title={formatDateTime(move.createdAt)}>{formatSmartDateTime(move.createdAt)}</span>
+                <span title={formatDateTime(move.createdAt)}>
+                  {formatSmartDateTime(move.createdAt)}
+                </span>
                 {move.orderId && (
                   <>
                     {" · "}
-                    <Link href={`/admin/orders/${move.orderId}`} className="underline underline-offset-2">
+                    <Link
+                      href={`/admin/orders/${move.orderId}`}
+                      className="underline underline-offset-2"
+                    >
                       {move.orderNumber}
                     </Link>
                   </>
                 )}
-                {move.reason === "arrived" && move.unitCost ? ` · ${formatBDT(move.unitCost)} each` : ""}
+                {move.reason === "arrived" && move.unitCost
+                  ? ` · ${formatBDT(move.unitCost)} each`
+                  : ""}
                 {move.note && ` · ${move.note}`}
                 {move.byEmail && ` · ${move.byEmail.split("@")[0]}`}
               </p>

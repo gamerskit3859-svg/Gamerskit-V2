@@ -195,10 +195,7 @@ export function trackAddToCart(
   });
 }
 
-export function trackInitiateCheckout(
-  lines: CartLikeLine[],
-  user?: TrackPayload["user"],
-) {
+export function trackInitiateCheckout(lines: CartLikeLine[], user?: TrackPayload["user"]) {
   return track({
     event: "InitiateCheckout",
     currency: "BDT",

@@ -5,14 +5,7 @@ import { api, apiErrorMessage } from "@/lib/api";
 import { getAdminToken } from "@/lib/admin-token";
 import { dhakaDay, formatBDT, formatDate } from "@/lib/format";
 import type { Coupon } from "@/types/shared";
-import {
-  Button,
-  Card,
-  FieldLabel,
-  Input,
-  Select,
-  Loader,
-} from "@/components/ui";
+import { Button, Card, FieldLabel, Input, Select, Loader } from "@/components/ui";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { cn } from "@/lib/cn";
 
@@ -112,9 +105,7 @@ export default function CouponsPage() {
     try {
       if (editing) {
         const r = await api.updateCoupon(editing._id, body, token);
-        setItems((prev) =>
-          prev.map((c) => (c._id === editing._id ? r.item : c)),
-        );
+        setItems((prev) => prev.map((c) => (c._id === editing._id ? r.item : c)));
       } else {
         const r = await api.createCoupon(body, token);
         setItems((prev) => [r.item, ...prev]);
@@ -186,13 +177,9 @@ export default function CouponsPage() {
                 <li key={c._id} className="bg-white p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate font-mono text-sm font-medium">
-                        {c.code}
-                      </p>
+                      <p className="truncate font-mono text-sm font-medium">{c.code}</p>
                       <p className="text-xs text-fg-soft">
-                        {c.type === "percent"
-                          ? `${c.value}% off`
-                          : `${formatBDT(c.value)} off`}
+                        {c.type === "percent" ? `${c.value}% off` : `${formatBDT(c.value)} off`}
                         {c.minOrder ? ` · min ${formatBDT(c.minOrder)}` : ""}
                       </p>
                     </div>
@@ -201,9 +188,7 @@ export default function CouponsPage() {
                       onClick={() => toggleActive(c)}
                       className={cn(
                         "shrink-0 rounded-full px-2 py-0.5 text-xs",
-                        c.active
-                          ? "bg-black text-white"
-                          : "bg-bg-soft text-fg-soft",
+                        c.active ? "bg-black text-white" : "bg-bg-soft text-fg-soft",
                       )}
                     >
                       {c.active ? "Active" : "Inactive"}
@@ -237,75 +222,66 @@ export default function CouponsPage() {
             </ul>
 
             <div className="hidden overflow-x-auto md:block">
-            <table className="min-w-[820px] w-full text-sm">
-              <thead className="bg-white text-left text-xs text-fg-soft">
-                <tr>
-                  <th className="px-4 py-3">Code</th>
-                  <th className="px-4 py-3">Discount</th>
-                  <th className="px-4 py-3">Min order</th>
-                  <th className="px-4 py-3">Redeemed</th>
-                  <th className="px-4 py-3">Window</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((c) => (
-                  <tr
-                    key={c._id}
-                    className="border-t border-line bg-white"
-                  >
-                    <td className="px-4 py-3 font-mono">{c.code}</td>
-                    <td className="px-4 py-3">
-                      {c.type === "percent"
-                        ? `${c.value}%`
-                        : formatBDT(c.value)}
-                    </td>
-                    <td className="px-4 py-3">
-                      {c.minOrder ? formatBDT(c.minOrder) : "—"}
-                    </td>
-                    <td className="px-4 py-3">
-                      {c.redeemed}
-                      {c.maxRedemptions ? ` / ${c.maxRedemptions}` : ""}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-fg-muted">
-                      {c.startsAt ? formatDate(c.startsAt) : "any"} →{" "}
-                      {c.endsAt ? formatDate(c.endsAt) : "any"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <button
-                        type="button"
-                        onClick={() => toggleActive(c)}
-                        className={cn(
-                          "rounded-full px-2 py-0.5 text-xs",
-                          c.active
-                            ? "bg-black text-white"
-                            : "bg-bg-soft text-fg-soft",
-                        )}
-                      >
-                        {c.active ? "Active" : "Inactive"}
-                      </button>
-                    </td>
-                    <td className="space-x-3 px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => startEdit(c)}
-                        className="text-xs underline"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => remove(c)}
-                        className="text-xs text-red-600 underline"
-                      >
-                        Delete
-                      </button>
-                    </td>
+              <table className="min-w-[820px] w-full text-sm">
+                <thead className="bg-white text-left text-xs text-fg-soft">
+                  <tr>
+                    <th className="px-4 py-3">Code</th>
+                    <th className="px-4 py-3">Discount</th>
+                    <th className="px-4 py-3">Min order</th>
+                    <th className="px-4 py-3">Redeemed</th>
+                    <th className="px-4 py-3">Window</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {items.map((c) => (
+                    <tr key={c._id} className="border-t border-line bg-white">
+                      <td className="px-4 py-3 font-mono">{c.code}</td>
+                      <td className="px-4 py-3">
+                        {c.type === "percent" ? `${c.value}%` : formatBDT(c.value)}
+                      </td>
+                      <td className="px-4 py-3">{c.minOrder ? formatBDT(c.minOrder) : "—"}</td>
+                      <td className="px-4 py-3">
+                        {c.redeemed}
+                        {c.maxRedemptions ? ` / ${c.maxRedemptions}` : ""}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-fg-muted">
+                        {c.startsAt ? formatDate(c.startsAt) : "any"} →{" "}
+                        {c.endsAt ? formatDate(c.endsAt) : "any"}
+                      </td>
+                      <td className="px-4 py-3">
+                        <button
+                          type="button"
+                          onClick={() => toggleActive(c)}
+                          className={cn(
+                            "rounded-full px-2 py-0.5 text-xs",
+                            c.active ? "bg-black text-white" : "bg-bg-soft text-fg-soft",
+                          )}
+                        >
+                          {c.active ? "Active" : "Inactive"}
+                        </button>
+                      </td>
+                      <td className="space-x-3 px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => startEdit(c)}
+                          className="text-xs underline"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => remove(c)}
+                          className="text-xs text-red-600 underline"
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </>
         )}
@@ -336,9 +312,7 @@ export default function CouponsPage() {
                   <Input
                     className="uppercase"
                     value={draft.code}
-                    onChange={(e) =>
-                      setDraft({ ...draft, code: e.target.value })
-                    }
+                    onChange={(e) => setDraft({ ...draft, code: e.target.value })}
                     placeholder="WELCOME10"
                   />
                 </FieldLabel>
@@ -357,17 +331,11 @@ export default function CouponsPage() {
                       <option value="fixed">Fixed amount</option>
                     </Select>
                   </FieldLabel>
-                  <FieldLabel
-                    label={
-                      draft.type === "percent" ? "Percent off" : "Amount (৳)"
-                    }
-                  >
+                  <FieldLabel label={draft.type === "percent" ? "Percent off" : "Amount (৳)"}>
                     <Input
                       type="number"
                       value={draft.value}
-                      onChange={(e) =>
-                        setDraft({ ...draft, value: Number(e.target.value) })
-                      }
+                      onChange={(e) => setDraft({ ...draft, value: Number(e.target.value) })}
                     />
                   </FieldLabel>
                 </div>
@@ -403,18 +371,14 @@ export default function CouponsPage() {
                     <Input
                       type="date"
                       value={draft.startsAt}
-                      onChange={(e) =>
-                        setDraft({ ...draft, startsAt: e.target.value })
-                      }
+                      onChange={(e) => setDraft({ ...draft, startsAt: e.target.value })}
                     />
                   </FieldLabel>
                   <FieldLabel label="Ends">
                     <Input
                       type="date"
                       value={draft.endsAt}
-                      onChange={(e) =>
-                        setDraft({ ...draft, endsAt: e.target.value })
-                      }
+                      onChange={(e) => setDraft({ ...draft, endsAt: e.target.value })}
                     />
                   </FieldLabel>
                 </div>
@@ -422,28 +386,18 @@ export default function CouponsPage() {
                   <input
                     type="checkbox"
                     checked={draft.active}
-                    onChange={(e) =>
-                      setDraft({ ...draft, active: e.target.checked })
-                    }
+                    onChange={(e) => setDraft({ ...draft, active: e.target.checked })}
                   />
                   Active
                 </label>
                 {error && <p className="text-sm text-red-600">{error}</p>}
               </div>
               <div className="mt-6 flex justify-end gap-2">
-                <Button
-                  variant="ghost"
-                  onClick={() => setOpenCreate(false)}
-                  disabled={busy}
-                >
+                <Button variant="ghost" onClick={() => setOpenCreate(false)} disabled={busy}>
                   Cancel
                 </Button>
                 <Button onClick={save} disabled={busy || !draft.code}>
-                  {busy
-                    ? "Saving…"
-                    : editing
-                      ? "Save changes"
-                      : "Create coupon"}
+                  {busy ? "Saving…" : editing ? "Save changes" : "Create coupon"}
                 </Button>
               </div>
             </motion.div>

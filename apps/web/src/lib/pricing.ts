@@ -27,9 +27,6 @@ export function getDiscountAmount(product: PricedProduct): number {
  * the same taka amount: ৳2,500 → ৳2,200 is ৳300 off, so a ৳2,600 option sells
  * for ৳2,300. Never below ৳0. Without a discount it is the override.
  */
-export function getOptionEffectivePrice(
-  product: PricedProduct,
-  optionPrice: number,
-): number {
+export function getOptionEffectivePrice(product: PricedProduct, optionPrice: number): number {
   return Math.max(0, optionPrice - getDiscountAmount(product));
 }

@@ -14,7 +14,8 @@ export function PriceFields({
   onSave: (prices: Partial<ProductPrices>) => Promise<void>;
 }) {
   const [error, setError] = useState<string | null>(null);
-  const sale = product.compareAtPrice && product.compareAtPrice > 0 ? product.compareAtPrice : undefined;
+  const sale =
+    product.compareAtPrice && product.compareAtPrice > 0 ? product.compareAtPrice : undefined;
 
   const check = (price: number, discounted: number | undefined) =>
     discounted !== undefined && discounted >= price

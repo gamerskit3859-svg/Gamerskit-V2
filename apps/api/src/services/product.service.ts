@@ -116,7 +116,10 @@ export async function searchProducts(
     return 2;
   };
   const items = candidates
-    .sort((a, b) => rank(a) - rank(b) || a.title.length - b.title.length || a.title.localeCompare(b.title))
+    .sort(
+      (a, b) =>
+        rank(a) - rank(b) || a.title.length - b.title.length || a.title.localeCompare(b.title),
+    )
     .slice(0, options.limit)
     .map(toSummary);
 
@@ -176,9 +179,7 @@ export async function getProductDetail(idOrSlug: string): Promise<ProductDetail 
         stock: Number(option.stock) || 0,
         price: option.price ?? null,
         effectivePrice:
-          typeof option.price === "number"
-            ? getOptionEffectivePrice(product, option.price)
-            : null,
+          typeof option.price === "number" ? getOptionEffectivePrice(product, option.price) : null,
         sku: option.sku ?? null,
       })),
     })),

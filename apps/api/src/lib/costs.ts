@@ -13,8 +13,12 @@ export async function withUnitCosts<T extends CostLine>(
   before: CostLine[] = [],
 ): Promise<Array<T & { unitCost?: number }>> {
   const costs = new Map<string, number>();
-  const ids = items.flatMap((line) => (line.productId && !line.custom ? [String(line.productId)] : []));
-  for (const product of await ProductModel.find({ _id: { $in: ids } }).select("buyingPrice").lean()) {
+  const ids = items.flatMap((line) =>
+    line.productId && !line.custom ? [String(line.productId)] : [],
+  );
+  for (const product of await ProductModel.find({ _id: { $in: ids } })
+    .select("buyingPrice")
+    .lean()) {
     costs.set(String(product._id), Number(product.buyingPrice) || 0);
   }
   for (const line of before) {

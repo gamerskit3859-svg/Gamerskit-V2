@@ -29,7 +29,9 @@ function Line({
         {label}
         {hint && <span className="block text-xs font-normal text-fg-muted">{hint}</span>}
       </dt>
-      <dd className={cn("shrink-0 tabular-nums", tone, !strong && "font-medium")}>{taka(amount)}</dd>
+      <dd className={cn("shrink-0 tabular-nums", tone, !strong && "font-medium")}>
+        {taka(amount)}
+      </dd>
     </div>
   );
 }

@@ -6,14 +6,9 @@ import { parseShopQuery, SHOP_TITLE, shopApiParams, shopHref } from "@/lib/shop-
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 type ShopSearchParams =
-  | Promise<{ category?: string }>
-  | Promise<{ [key: string]: string | string[] | undefined }>;
+  Promise<{ category?: string }> | Promise<{ [key: string]: string | string[] | undefined }>;
 
-export async function generateMetadata({
-  searchParams,
-}: {
-  searchParams: ShopSearchParams;
-}) {
+export async function generateMetadata({ searchParams }: { searchParams: ShopSearchParams }) {
   const params = await searchParams;
   const categorySlug = (params as { category?: string }).category;
 
@@ -42,11 +37,7 @@ export async function generateMetadata({
   });
 }
 
-export default async function ShopPage({
-  searchParams,
-}: {
-  searchParams: ShopSearchParams;
-}) {
+export default async function ShopPage({ searchParams }: { searchParams: ShopSearchParams }) {
   const params = (await searchParams) as Record<string, string | string[] | undefined>;
   const query = parseShopQuery((name) => {
     const value = params[name];

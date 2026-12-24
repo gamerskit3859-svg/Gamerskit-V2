@@ -29,7 +29,7 @@ export function useInfiniteScroll({
           onLoadMore();
         }
       },
-      { threshold, rootMargin }
+      { threshold, rootMargin },
     );
 
     observer.observe(observerTarget.current);
@@ -94,10 +94,7 @@ function mergeStored<T extends object>(fallback: T, stored: unknown): T {
  * Values must be JSON-serialisable primitives — a filter that needs an object
  * (a date range, say) is stored as the pieces it is rebuilt from.
  */
-export function usePersistentFilters<T extends object>(
-  storageKey: string,
-  fallback: T,
-) {
+export function usePersistentFilters<T extends object>(storageKey: string, fallback: T) {
   const [filters, setFilters] = useState<T>(fallback);
   const [hydrated, setHydrated] = useState(false);
   // Read once, on mount: re-reading on every render of a new object literal
@@ -157,8 +154,7 @@ if (typeof window !== "undefined") {
   });
 }
 
-const useIsomorphicLayoutEffect =
-  typeof window === "undefined" ? useEffect : useLayoutEffect;
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /**
  * Marks an in-app "back" navigation so the list at `path` restores the scroll

@@ -123,7 +123,9 @@ function shopApi(port: number, connection: Connection): ConnectorContext["api"] 
     if (!res.ok) {
       const { error } = data as { error?: unknown };
       throw new AiToolError(
-        typeof error === "string" ? error : `The shop refused this: ${JSON.stringify(error ?? data)}`,
+        typeof error === "string"
+          ? error
+          : `The shop refused this: ${JSON.stringify(error ?? data)}`,
       );
     }
     return data as T;
@@ -180,7 +182,9 @@ export async function runConnectorTool(
   } catch (err) {
     const known = err instanceof AiToolError;
     if (!known) console.error(`[connector] ${name} failed:`, err);
-    const message = known ? err.message : "Something went wrong in the shop. Nothing more is known.";
+    const message = known
+      ? err.message
+      : "Something went wrong in the shop. Nothing more is known.";
     if (changes) await record({ summary: `${tool.title}: ${message}`.slice(0, 300), ok: false });
     return reply(message, true);
   }

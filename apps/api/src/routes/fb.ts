@@ -73,7 +73,10 @@ router.post("/event", async (req, res) => {
       ids: custom_data.content_ids,
       name: custom_data.content_name,
       category: custom_data.content_category,
-      items: custom_data.contents?.map(({ item_price, ...item }) => ({ ...item, price: item_price })),
+      items: custom_data.contents?.map(({ item_price, ...item }) => ({
+        ...item,
+        price: item_price,
+      })),
       orderId: custom_data.order_id,
     },
   });

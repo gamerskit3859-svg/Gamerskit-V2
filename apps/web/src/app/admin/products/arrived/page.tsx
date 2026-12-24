@@ -5,7 +5,13 @@ import { Plus, Search, X } from "lucide-react";
 import { api, apiErrorMessage } from "@/lib/api";
 import { getAdminToken } from "@/lib/admin-token";
 import { formatBDT } from "@/lib/format";
-import { digits, matches, unitId, useStockBoard, type BoardRow } from "@/components/admin/stock/useStockBoard";
+import {
+  digits,
+  matches,
+  unitId,
+  useStockBoard,
+  type BoardRow,
+} from "@/components/admin/stock/useStockBoard";
 import { ProductPhoto, SaveBar, StockPage } from "@/components/admin/stock/StockPage";
 import { unitsToBuy } from "@/components/admin/stock/stock";
 import { Button, Card, FieldLabel, Input, Loader, Pill } from "@/components/ui";
@@ -21,7 +27,9 @@ interface Draft {
 /** Start with what customers are waiting for; the rest is typed in. */
 const startDraft = ({ product, units }: BoardRow): Draft => ({
   quantities: Object.fromEntries(
-    units.filter((unit) => unit.stock < 0).map((unit) => [unitId(product._id, unit), String(-unit.stock)]),
+    units
+      .filter((unit) => unit.stock < 0)
+      .map((unit) => [unitId(product._id, unit), String(-unit.stock)]),
   ),
   price: product.buyingPrice ? String(product.buyingPrice) : "",
 });
@@ -33,7 +41,9 @@ export default function AdminStockArrivedPage() {
   // page was opened from counts as picked.
   const [picked, setPicked] = useState<Record<string, Draft> | null>(null);
   const [asked] = useState(() =>
-    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("product"),
+    typeof window === "undefined"
+      ? null
+      : new URLSearchParams(window.location.search).get("product"),
   );
   const [q, setQ] = useState("");
   const [note, setNote] = useState("");
@@ -80,12 +90,14 @@ export default function AdminStockArrivedPage() {
     return units.flatMap((unit) => {
       const quantity = Number(draft.quantities[unitId(product._id, unit)] ?? 0);
       if (!quantity) return [];
-      return [{
-        productId: product._id,
-        selected: unit.selected,
-        quantity,
-        ...(draft.price ? { buyingPrice: Number(draft.price) } : {}),
-      }];
+      return [
+        {
+          productId: product._id,
+          selected: unit.selected,
+          quantity,
+          ...(draft.price ? { buyingPrice: Number(draft.price) } : {}),
+        },
+      ];
     });
   });
   const total = lines.reduce((sum, line) => sum + line.quantity, 0);
@@ -106,10 +118,17 @@ export default function AdminStockArrivedPage() {
   };
 
   return (
-    <StockPage title="Stock arrived" description="Pick what came in and how many. It is added to what you have.">
+    <StockPage
+      title="Stock arrived"
+      description="Pick what came in and how many. It is added to what you have."
+    >
       <Card padding="sm">
         <div className="relative">
-          <Search size={16} aria-hidden className="absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-muted" />
+          <Search
+            size={16}
+            aria-hidden
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-muted"
+          />
           <Input
             type="search"
             className="!pl-10"
@@ -124,7 +143,9 @@ export default function AdminStockArrivedPage() {
             {results.slice(0, MAX_RESULTS).map((row) => (
               <PickRow key={row.product._id} row={row} onPick={() => pick([row])} />
             ))}
-            {results.length === 0 && <li className="py-3 text-sm text-fg-muted">No other product with that name.</li>}
+            {results.length === 0 && (
+              <li className="py-3 text-sm text-fg-muted">No other product with that name.</li>
+            )}
             {results.length > MAX_RESULTS && (
               <li className="py-2 text-xs text-fg-muted">
                 {results.length - MAX_RESULTS} more. Type more of the name.
@@ -178,7 +199,9 @@ export default function AdminStockArrivedPage() {
                       placeholder="0"
                       value={draft.quantities[id] ?? ""}
                       onChange={(e) =>
-                        change(product._id, { quantities: { ...draft.quantities, [id]: digits(e.target.value) } })
+                        change(product._id, {
+                          quantities: { ...draft.quantities, [id]: digits(e.target.value) },
+                        })
                       }
                     />
                   </FieldLabel>
@@ -189,7 +212,9 @@ export default function AdminStockArrivedPage() {
                   inputMode="decimal"
                   placeholder="৳"
                   value={draft.price}
-                  onChange={(e) => change(product._id, { price: e.target.value.replace(/[^\d.]/g, "") })}
+                  onChange={(e) =>
+                    change(product._id, { price: e.target.value.replace(/[^\d.]/g, "") })
+                  }
                 />
               </FieldLabel>
             </div>
@@ -210,7 +235,8 @@ export default function AdminStockArrivedPage() {
           {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
           <SaveBar>
             <p className="text-sm">
-              <span className="font-semibold tabular-nums">{total}</span> {total === 1 ? "unit" : "units"}
+              <span className="font-semibold tabular-nums">{total}</span>{" "}
+              {total === 1 ? "unit" : "units"}
               {cost > 0 && <span className="text-fg-soft"> · {formatBDT(cost)}</span>}
             </p>
             <Button disabled={busy || lines.length === 0} onClick={save}>

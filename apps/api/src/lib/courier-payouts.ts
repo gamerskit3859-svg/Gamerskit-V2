@@ -52,8 +52,7 @@ export async function listPayouts(page: number) {
   const root = getRecord(response);
   const pager = Array.isArray(root.data) ? root : (nestedRecord(root, "data") ?? root);
   const hasMore =
-    Boolean(pager.next_page_url) ||
-    Number(pager.current_page ?? 0) < Number(pager.last_page ?? 0);
+    Boolean(pager.next_page_url) || Number(pager.current_page ?? 0) < Number(pager.last_page ?? 0);
   const checked = await CourierPayoutModel.find({
     payoutId: { $in: payouts.map((payout) => payout.id) },
   }).lean();
@@ -74,7 +73,12 @@ export async function listPayouts(page: number) {
 }
 
 type CourierOrder = SteadfastOrderLike & {
-  courier?: { codAmount?: number; response?: unknown; consignmentId?: string; invoice?: string } | null;
+  courier?: {
+    codAmount?: number;
+    response?: unknown;
+    consignmentId?: string;
+    invoice?: string;
+  } | null;
 };
 
 /** The cash Steadfast was asked to collect for an order. */
@@ -130,10 +134,7 @@ export async function checkPayout(id: string, listed: Partial<Payout> = {}) {
   const ids = parcels.flatMap((parcel) => parcel.consignmentId ?? []);
   const invoices = parcels.flatMap((parcel) => parcel.invoice ?? []);
   const orders = await OrderModel.find({
-    $or: [
-      { "courier.consignmentId": { $in: ids } },
-      { orderNumber: { $in: invoices } },
-    ],
+    $or: [{ "courier.consignmentId": { $in: ids } }, { orderNumber: { $in: invoices } }],
   }).lean();
   const byConsignment = new Map(orders.map((order) => [order.courier?.consignmentId, order]));
   const byNumber = new Map(orders.map((order) => [order.orderNumber, order]));
@@ -165,9 +166,7 @@ export async function checkPayout(id: string, listed: Partial<Payout> = {}) {
               "courier.payoutId": id,
               "courier.payoutAt": payoutAt,
               ...(parcel.cod !== undefined ? { "courier.payoutAmount": parcel.cod } : {}),
-              ...(parcel.charge !== undefined
-                ? { "courier.deliveryCharge": parcel.charge }
-                : {}),
+              ...(parcel.charge !== undefined ? { "courier.deliveryCharge": parcel.charge } : {}),
             },
           },
         },
@@ -230,7 +229,9 @@ export async function unpaidParcels() {
       _id: String(order._id),
       orderNumber: order.orderNumber as string,
       customerName: order.customer?.name as string | undefined,
-      amount: (order.courier?.collectedAmount as number | undefined) ?? askedAmount(order as CourierOrder),
+      amount:
+        (order.courier?.collectedAmount as number | undefined) ??
+        askedAmount(order as CourierOrder),
       deliveredAt: order.courier?.statusEventAt ?? order.statusChangedAt ?? order.createdAt,
     }))
     .filter((order) => order.amount > 0);

@@ -18,7 +18,8 @@ export function FilterChecks({ query, onRefine }: ShopFiltersProps) {
       {SHOP_FILTERS.map(({ key, label }) => (
         <label
           key={key}
-          className="flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-3 text-sm hover:bg-bg-soft lg:min-h-10">
+          className="flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-3 text-sm hover:bg-bg-soft lg:min-h-10"
+        >
           <input
             type="checkbox"
             checked={query[key]}
@@ -51,7 +52,8 @@ export function ActiveFilters({ query, onRefine }: ShopFiltersProps) {
           type="button"
           onClick={() => onRefine(off)}
           aria-label={`Remove ${label}`}
-          className="flex h-9 max-w-full items-center gap-1.5 rounded-full border border-line-strong pl-3.5 pr-2.5 text-[13px] hover:border-foreground">
+          className="flex h-9 max-w-full items-center gap-1.5 rounded-full border border-line-strong pl-3.5 pr-2.5 text-[13px] hover:border-foreground"
+        >
           <span className="truncate">{label}</span>
           <X size={14} className="shrink-0" />
         </button>
@@ -60,7 +62,8 @@ export function ActiveFilters({ query, onRefine }: ShopFiltersProps) {
         <button
           type="button"
           onClick={() => onRefine({ q: "", ...NO_FILTERS })}
-          className="h-9 px-2 text-[13px] text-fg-soft underline underline-offset-4 hover:text-foreground">
+          className="h-9 px-2 text-[13px] text-fg-soft underline underline-offset-4 hover:text-foreground"
+        >
           Clear all
         </button>
       )}
@@ -85,7 +88,8 @@ export function FilterSheet({
         type="button"
         onClick={() => dialog.current?.showModal()}
         aria-label={used ? `Sort and filter, ${used} in use` : "Sort and filter"}
-        className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-line-strong lg:hidden">
+        className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-line-strong lg:hidden"
+      >
         <SlidersHorizontal size={18} strokeWidth={1.8} />
         {used > 0 && (
           <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground px-1 text-[11px] font-semibold text-background">
@@ -102,7 +106,8 @@ export function FilterSheet({
           // The dialog's own box is all content, so this is the backdrop.
           if (e.target === e.currentTarget) close();
         }}
-        className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none translate-y-0 overflow-y-auto rounded-t-lg bg-background text-foreground transition-transform duration-300 ease-out backdrop:bg-scrim/40 starting:translate-y-full motion-reduce:transition-none">
+        className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none translate-y-0 overflow-y-auto rounded-t-lg bg-background text-foreground transition-transform duration-300 ease-out backdrop:bg-scrim/40 starting:translate-y-full motion-reduce:transition-none"
+      >
         <div className="mx-auto max-w-lg px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-4">
           <div className="flex items-center justify-between">
             <h2 className="heading text-lg">Sort and filter</h2>
@@ -110,7 +115,8 @@ export function FilterSheet({
               type="button"
               onClick={close}
               aria-label="Close"
-              className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full">
+              className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full"
+            >
               <X size={20} strokeWidth={1.8} />
             </button>
           </div>
@@ -126,7 +132,8 @@ export function FilterSheet({
                     query.sort === value
                       ? "border-foreground bg-foreground font-medium text-background"
                       : "border-line-strong",
-                  )}>
+                  )}
+                >
                   <input
                     type="radio"
                     name="shop-sort"
@@ -151,7 +158,8 @@ export function FilterSheet({
             {used > 0 && (
               <Button
                 variant="secondary"
-                onClick={() => onRefine({ sort: "featured", ...NO_FILTERS })}>
+                onClick={() => onRefine({ sort: "featured", ...NO_FILTERS })}
+              >
                 Reset
               </Button>
             )}

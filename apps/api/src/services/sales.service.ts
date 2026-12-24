@@ -238,15 +238,17 @@ export async function getTopSellingProducts(
     },
   ]);
 
-  return (rows as Array<{
-    _id: Types.ObjectId | string;
-    title: string;
-    unitsSold: number;
-    revenue: number;
-    orders: number;
-    currentStock: number | null;
-    isProductId: boolean;
-  }>).map((row) => ({
+  return (
+    rows as Array<{
+      _id: Types.ObjectId | string;
+      title: string;
+      unitsSold: number;
+      revenue: number;
+      orders: number;
+      currentStock: number | null;
+      isProductId: boolean;
+    }>
+  ).map((row) => ({
     productId: row.isProductId ? String(row._id) : null,
     title: row.title,
     custom: !row.isProductId,
@@ -334,7 +336,9 @@ export async function getTopCategoriesBySales(
     .lean();
   const parentIds = categories.flatMap((cat) => (cat.parentId ? [cat.parentId] : []));
   const parents = parentIds.length
-    ? await CategoryModel.find({ _id: { $in: parentIds } }).select("name").lean()
+    ? await CategoryModel.find({ _id: { $in: parentIds } })
+        .select("name")
+        .lean()
     : [];
   const byId = new Map([...categories, ...parents].map((cat) => [String(cat._id), cat]));
 
@@ -351,7 +355,8 @@ export async function getTopCategoriesBySales(
         unitsSold: row.unitsSold,
         revenue: row.revenue,
         orders: row.orders,
-        revenueShare: totalItemRevenue > 0 ? Math.round((row.revenue / totalItemRevenue) * 1000) / 10 : 0,
+        revenueShare:
+          totalItemRevenue > 0 ? Math.round((row.revenue / totalItemRevenue) * 1000) / 10 : 0,
       };
     }),
   };

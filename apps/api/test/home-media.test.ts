@@ -61,24 +61,43 @@ describe("home page media", () => {
   });
 
   it("shows active offers in order", async () => {
-    const first = await call("POST", "/shop-banners", { imageUrl: picture, title: "One", link: "/shop" });
+    const first = await call("POST", "/shop-banners", {
+      imageUrl: picture,
+      title: "One",
+      link: "/shop",
+    });
     const second = await call("POST", "/shop-banners", { imageUrl: picture, title: "Two" });
     const hidden = await call("POST", "/shop-banners", { imageUrl: picture, title: "Hidden" });
     expect([first.status, second.status, hidden.status]).toEqual([201, 201, 201]);
     await call("PATCH", `/shop-banners/${hidden.body.item._id}`, { isActive: false });
 
     const names = (items: Array<{ title: string }>) => items.map((item) => item.title);
-    expect(names((await call("GET", "/home-media", undefined, "")).body.offers)).toEqual(["One", "Two"]);
-    expect(names((await call("GET", "/home-media/admin")).body.offers)).toEqual(["One", "Two", "Hidden"]);
+    expect(names((await call("GET", "/home-media", undefined, "")).body.offers)).toEqual([
+      "One",
+      "Two",
+    ]);
+    expect(names((await call("GET", "/home-media/admin")).body.offers)).toEqual([
+      "One",
+      "Two",
+      "Hidden",
+    ]);
   });
 
   it("keeps a banner's other details when only one is changed", async () => {
     const { body } = await call("POST", "/shop-banners", {
-      imageUrl: picture, publicId: "offer", mobileImageUrl: picture, title: "One", link: "/shop",
+      imageUrl: picture,
+      publicId: "offer",
+      mobileImageUrl: picture,
+      title: "One",
+      link: "/shop",
     });
     const changed = await call("PATCH", `/shop-banners/${body.item._id}`, { isActive: false });
     expect(changed.body.item).toMatchObject({
-      publicId: "offer", mobileImageUrl: picture, title: "One", link: "/shop", isActive: false,
+      publicId: "offer",
+      mobileImageUrl: picture,
+      title: "One",
+      link: "/shop",
+      isActive: false,
     });
     const cleared = await call("PATCH", `/shop-banners/${body.item._id}`, { mobileImageUrl: "" });
     expect(cleared.body.item.mobileImageUrl).toBe("");
@@ -97,8 +116,12 @@ describe("home page media", () => {
   });
 
   it("saves where the offers sit", async () => {
-    expect((await call("PUT", "/offer-position", { offerPosition: "after-tiles" })).status).toBe(200);
-    expect((await call("GET", "/home-media", undefined, "")).body.offerPosition).toBe("after-tiles");
+    expect((await call("PUT", "/offer-position", { offerPosition: "after-tiles" })).status).toBe(
+      200,
+    );
+    expect((await call("GET", "/home-media", undefined, "")).body.offerPosition).toBe(
+      "after-tiles",
+    );
     expect((await call("PUT", "/offer-position", { offerPosition: "top" })).status).toBe(400);
   });
 
@@ -118,6 +141,8 @@ describe("home page media", () => {
     }
     expect((await call("PUT", "/popup", popup, "")).status).toBe(401);
     expect((await call("GET", "/home-media/admin", undefined, "")).status).toBe(401);
-    expect((await call("PUT", "/offer-position", { offerPosition: "after-tiles" }, "")).status).toBe(401);
+    expect(
+      (await call("PUT", "/offer-position", { offerPosition: "after-tiles" }, "")).status,
+    ).toBe(401);
   });
 });

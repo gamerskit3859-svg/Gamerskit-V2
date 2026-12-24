@@ -30,7 +30,11 @@ router.get("/", async (_req, res) => {
       .select("clientName adminId access createdAt lastUsedAt")
       .sort({ createdAt: -1 })
       .lean(),
-    ConnectorActionModel.find().sort({ at: -1 }).limit(50).select("at adminEmail summary ok").lean(),
+    ConnectorActionModel.find()
+      .sort({ at: -1 })
+      .limit(50)
+      .select("at adminEmail summary ok")
+      .lean(),
   ]);
   const admins = await UserModel.find({ _id: { $in: grants.map((grant) => grant.adminId) } })
     .select("email")

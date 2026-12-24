@@ -8,7 +8,9 @@ import {
   type CategoryItem,
   type OfferBannerInput,
   type OfferBannerItem,
-  type OfferPosition, apiErrorMessage } from "@/lib/api";
+  type OfferPosition,
+  apiErrorMessage,
+} from "@/lib/api";
 import { getAdminToken } from "@/lib/admin-token";
 import { optimizeCloudinaryImage } from "@/lib/images";
 import { Button, Card, FieldLabel, Input, Select } from "@/components/ui";
@@ -147,7 +149,8 @@ export function OfferBanners({
             void run("Place saved.", async (token) => {
               setPosition((await api.saveOfferPosition(next, token)).offerPosition);
             });
-          }}>
+          }}
+        >
           {POSITIONS.map(({ value, name }) => (
             <option key={value} value={value}>
               {name}
@@ -157,7 +160,10 @@ export function OfferBanners({
       </FieldLabel>
 
       {editing && (
-        <form onSubmit={save} className="mb-6 space-y-5 rounded-lg border border-line bg-bg-soft p-4">
+        <form
+          onSubmit={save}
+          className="mb-6 space-y-5 rounded-lg border border-line bg-bg-soft p-4"
+        >
           <div className="grid gap-5 md:grid-cols-[1.6fr_1fr]">
             <PictureUpload
               label="Wide picture"
@@ -217,12 +223,16 @@ export function OfferBanners({
           {offers.map((offer, i) => {
             const name = offer.title || `Banner ${i + 1}`;
             return (
-              <li key={offer._id} className="flex flex-col gap-3 bg-white p-4 sm:flex-row sm:items-center">
+              <li
+                key={offer._id}
+                className="flex flex-col gap-3 bg-white p-4 sm:flex-row sm:items-center"
+              >
                 <div
                   className={cn(
                     "relative aspect-[16/5] w-full shrink-0 overflow-hidden rounded-lg bg-bg-soft sm:w-56",
                     !offer.isActive && "opacity-40",
-                  )}>
+                  )}
+                >
                   <Image
                     src={optimizeCloudinaryImage(offer.imageUrl, "f_auto,q_auto,c_limit,w_700")}
                     alt=""
@@ -247,7 +257,8 @@ export function OfferBanners({
                         className={ICON_BUTTON}
                         disabled={busy || i === 0}
                         onClick={() => move(i, i - 1)}
-                        aria-label={`Move ${name} up`}>
+                        aria-label={`Move ${name} up`}
+                      >
                         <ArrowUp size={18} />
                       </button>
                       <button
@@ -255,7 +266,8 @@ export function OfferBanners({
                         className={ICON_BUTTON}
                         disabled={busy || i === offers.length - 1}
                         onClick={() => move(i, i + 1)}
-                        aria-label={`Move ${name} down`}>
+                        aria-label={`Move ${name} down`}
+                      >
                         <ArrowDown size={18} />
                       </button>
                     </>
@@ -265,13 +277,22 @@ export function OfferBanners({
                     className={ICON_BUTTON}
                     disabled={busy}
                     onClick={() =>
-                      void run(offer.isActive ? "Banner hidden." : "Banner is showing.", async (token) =>
-                        replace(
-                          (await api.updateOfferBanner(offer._id, { isActive: !offer.isActive }, token)).item,
-                        ),
+                      void run(
+                        offer.isActive ? "Banner hidden." : "Banner is showing.",
+                        async (token) =>
+                          replace(
+                            (
+                              await api.updateOfferBanner(
+                                offer._id,
+                                { isActive: !offer.isActive },
+                                token,
+                              )
+                            ).item,
+                          ),
                       )
                     }
-                    aria-label={`${offer.isActive ? "Hide" : "Show"} ${name}`}>
+                    aria-label={`${offer.isActive ? "Hide" : "Show"} ${name}`}
+                  >
                     {offer.isActive ? <Eye size={18} /> : <EyeOff size={18} />}
                   </button>
                   <button
@@ -279,7 +300,8 @@ export function OfferBanners({
                     className={ICON_BUTTON}
                     disabled={busy}
                     onClick={() => edit(offer)}
-                    aria-label={`Edit ${name}`}>
+                    aria-label={`Edit ${name}`}
+                  >
                     <Pencil size={18} />
                   </button>
                   <button
@@ -294,7 +316,8 @@ export function OfferBanners({
                         if (editing === offer._id) setEditing(null);
                       });
                     }}
-                    aria-label={`Delete ${name}`}>
+                    aria-label={`Delete ${name}`}
+                  >
                     <Trash2 size={18} />
                   </button>
                 </div>

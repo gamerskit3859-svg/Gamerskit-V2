@@ -29,8 +29,14 @@ export function ConnectClaude() {
   const request = useSearchParams().get("request") ?? "";
   // Signing in happens in the header's drawer; look again once it is done.
   const userId = useAuth((s) => s.user?.id);
-  const [state, setState] = useState<"loading" | "signin" | "notadmin" | "ready" | "leaving">("loading");
-  const [details, setDetails] = useState<{ clientName: string; sendsTo: string; thisComputer: boolean } | null>(null);
+  const [state, setState] = useState<"loading" | "signin" | "notadmin" | "ready" | "leaving">(
+    "loading",
+  );
+  const [details, setDetails] = useState<{
+    clientName: string;
+    sendsTo: string;
+    thisComputer: boolean;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [access, setAccess] = useState<Access>("full");
 
@@ -96,8 +102,8 @@ export function ConnectClaude() {
       {details && (state === "ready" || state === "leaving") && (
         <>
           <p className="mt-3 text-sm text-fg-soft">
-            <strong className="font-semibold text-fg">{details.clientName}</strong> wants to work with
-            this shop. You will be sent back to{" "}
+            <strong className="font-semibold text-fg">{details.clientName}</strong> wants to work
+            with this shop. You will be sent back to{" "}
             <strong className="font-semibold text-fg">
               {details.thisComputer ? "a program on this computer" : details.sendsTo}
             </strong>
@@ -130,8 +136,9 @@ export function ConnectClaude() {
             ))}
           </fieldset>
           <p className="mt-4 text-xs text-fg-muted">
-            Only continue if you started this from Claude yourself. It includes your customers’ names,
-            phone numbers and addresses. You can disconnect any time from Claude in your admin menu.
+            Only continue if you started this from Claude yourself. It includes your customers’
+            names, phone numbers and addresses. You can disconnect any time from Claude in your
+            admin menu.
           </p>
           <div className="mt-5 flex gap-3">
             <Button
@@ -142,7 +149,11 @@ export function ConnectClaude() {
             >
               Cancel
             </Button>
-            <Button className="flex-1" disabled={state === "leaving"} onClick={() => answer(access)}>
+            <Button
+              className="flex-1"
+              disabled={state === "leaving"}
+              onClick={() => answer(access)}
+            >
               {state === "leaving" ? "One moment…" : "Allow"}
             </Button>
           </div>

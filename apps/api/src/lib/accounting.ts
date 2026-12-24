@@ -9,7 +9,10 @@ import { buildDhakaDateRangeFilter, dhakaOrderDateKey, type DateRangeFilter } fr
 const days = (from: string, to: string) =>
   buildDhakaDateRangeFilter(from, to) as Required<DateRangeFilter>;
 
-function monthsBetween(from: string, to: string): Array<{ month: string; from: string; to: string }> {
+function monthsBetween(
+  from: string,
+  to: string,
+): Array<{ month: string; from: string; to: string }> {
   const months = [];
   for (let month = from.slice(0, 7); month <= to.slice(0, 7); month = monthAfter(month)) {
     const [year, number] = month.split("-").map(Number);
@@ -32,7 +35,10 @@ export async function getAccounts(from: string, to: string) {
       .select("type amount note day monthly")
       .sort({ day: -1, createdAt: -1 })
       .lean<Array<SpentRow & { _id: unknown; note: string; monthly?: boolean }>>(),
-    MonthlyExpenseModel.find().select("type amount note dayOfMonth nextMonth").sort({ createdAt: 1 }).lean(),
+    MonthlyExpenseModel.find()
+      .select("type amount note dayOfMonth nextMonth")
+      .sort({ createdAt: 1 })
+      .lean(),
   ]);
   const spent = addUp(entries);
 
@@ -44,7 +50,9 @@ export async function getAccounts(from: string, to: string) {
       : await Promise.all(
           all.map(async (part) => {
             const own = await getSteadfastMoney(days(part.from, part.to));
-            const costs = addUp(entries.filter((row) => row.day >= part.from && row.day <= part.to));
+            const costs = addUp(
+              entries.filter((row) => row.day >= part.from && row.day <= part.to),
+            );
             return {
               month: part.month,
               moneyIn: own.moneyIn.total,

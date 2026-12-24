@@ -1,12 +1,6 @@
 import mongoose, { Schema } from "mongoose";
 
-export const AI_AUDIT_RESULTS = [
-  "proposed",
-  "success",
-  "failed",
-  "cancelled",
-  "expired",
-] as const;
+export const AI_AUDIT_RESULTS = ["proposed", "success", "failed", "cancelled", "expired"] as const;
 
 export type AiAuditResult = (typeof AI_AUDIT_RESULTS)[number];
 

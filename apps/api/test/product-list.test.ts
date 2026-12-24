@@ -27,12 +27,47 @@ beforeEach(async () => {
   const at = (day: number) => new Date(Date.UTC(2026, 0, day));
   await ProductModel.insertMany([
     // Regular price is the highest of the cars, but it sells for the least.
-    { slug: "sale-car", title: "Sale car", category: cars._id, price: 3000, compareAtPrice: 500, createdAt: at(1) },
-    { slug: "mid-car", title: "Mid car", category: cars._id, price: 1000, isFeatured: true, createdAt: at(2) },
-    { slug: "drift-car", title: "Drift car", category: drift._id, price: 2000, freeDelivery: true, createdAt: at(3) },
+    {
+      slug: "sale-car",
+      title: "Sale car",
+      category: cars._id,
+      price: 3000,
+      compareAtPrice: 500,
+      createdAt: at(1),
+    },
+    {
+      slug: "mid-car",
+      title: "Mid car",
+      category: cars._id,
+      price: 1000,
+      isFeatured: true,
+      createdAt: at(2),
+    },
+    {
+      slug: "drift-car",
+      title: "Drift car",
+      category: drift._id,
+      price: 2000,
+      freeDelivery: true,
+      createdAt: at(3),
+    },
     // A "discount" above the price is ignored everywhere, so not on sale.
-    { slug: "shirt", title: "Shirt", category: shirts._id, price: 700, compareAtPrice: 900, createdAt: at(4) },
-    { slug: "hidden", title: "Hidden car", category: cars._id, price: 1, isActive: false, createdAt: at(5) },
+    {
+      slug: "shirt",
+      title: "Shirt",
+      category: shirts._id,
+      price: 700,
+      compareAtPrice: 900,
+      createdAt: at(4),
+    },
+    {
+      slug: "hidden",
+      title: "Hidden car",
+      category: cars._id,
+      price: 1,
+      isActive: false,
+      createdAt: at(5),
+    },
   ]);
 });
 
@@ -46,8 +81,16 @@ async function slugs(query: string) {
 
 describe("GET /api/products for shoppers", () => {
   it("sorts by the price actually paid, inside a category and its subcategories", async () => {
-    expect(await slugs("category=cars&sort=price_asc")).toEqual(["sale-car", "mid-car", "drift-car"]);
-    expect(await slugs("category=cars&sort=price_desc")).toEqual(["drift-car", "mid-car", "sale-car"]);
+    expect(await slugs("category=cars&sort=price_asc")).toEqual([
+      "sale-car",
+      "mid-car",
+      "drift-car",
+    ]);
+    expect(await slugs("category=cars&sort=price_desc")).toEqual([
+      "drift-car",
+      "mid-car",
+      "sale-car",
+    ]);
   });
 
   it("puts featured first by default, and newest first on request", async () => {
@@ -65,7 +108,8 @@ describe("GET /api/products for shoppers", () => {
     expect(await slugs("sort=price_asc&limit=2&page=2")).toEqual(["mid-car", "drift-car"]);
     expect(await slugs("q=car&sort=price_asc")).toEqual(["sale-car", "mid-car", "drift-car"]);
     const body = await (await fetch(`${base}?sort=price_asc`)).json();
-    for (const key of ["stock", "buyingPrice", "paidPrice"]) expect(body.items[0]).not.toHaveProperty(key);
+    for (const key of ["stock", "buyingPrice", "paidPrice"])
+      expect(body.items[0]).not.toHaveProperty(key);
   });
 
   it("accepts a category id as well as its slug", async () => {

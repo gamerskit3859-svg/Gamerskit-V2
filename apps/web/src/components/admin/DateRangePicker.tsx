@@ -129,40 +129,40 @@ export function DateRangePicker({
   return (
     <div className="w-full max-w-full">
       <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
-      {PRESETS.map((p) => {
-        const r = rangeFromPreset(p);
-        const active = value.key === p.key;
-        return (
-          <button
-            key={p.key}
-            type="button"
-            onClick={() => {
-              setShowCustom(false);
-              onChange(r);
-            }}
-            className={cn(
-              "shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs transition-colors",
-              active
-                ? "border-black bg-black text-white"
-                : "border-line-strong text-fg-soft hover:text-foreground",
-            )}
-          >
-            {p.label}
-          </button>
-        );
-      })}
-      <button
-        type="button"
-        onClick={() => setShowCustom((v) => !v)}
-        className={cn(
-          "shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs transition-colors",
-          value.key === "custom"
-            ? "border-black bg-black text-white"
-            : "border-line-strong text-fg-soft hover:text-foreground",
-        )}
-      >
-        Custom range
-      </button>
+        {PRESETS.map((p) => {
+          const r = rangeFromPreset(p);
+          const active = value.key === p.key;
+          return (
+            <button
+              key={p.key}
+              type="button"
+              onClick={() => {
+                setShowCustom(false);
+                onChange(r);
+              }}
+              className={cn(
+                "shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs transition-colors",
+                active
+                  ? "border-black bg-black text-white"
+                  : "border-line-strong text-fg-soft hover:text-foreground",
+              )}
+            >
+              {p.label}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setShowCustom((v) => !v)}
+          className={cn(
+            "shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs transition-colors",
+            value.key === "custom"
+              ? "border-black bg-black text-white"
+              : "border-line-strong text-fg-soft hover:text-foreground",
+          )}
+        >
+          Custom range
+        </button>
       </div>
       {showCustom && (
         <div className="mt-2 flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
@@ -201,9 +201,7 @@ export function rangeText(range: DateRange): string {
       month: "short",
       timeZone: "UTC",
     });
-  return range.from === range.to
-    ? day(range.from)
-    : `${day(range.from)} – ${day(range.to)}`;
+  return range.from === range.to ? day(range.from) : `${day(range.from)} – ${day(range.to)}`;
 }
 
 /** The same choices behind one button that says which is on. */
@@ -230,7 +228,8 @@ export function DateRangeButton({
           {text}
           <ChevronDown size={15} strokeWidth={1.8} className="text-fg-muted" />
         </>
-      }>
+      }
+    >
       <div className="mt-1 grid grid-cols-2 gap-1.5">
         {PRESETS.map((preset) => (
           <button
@@ -243,7 +242,8 @@ export function DateRangeButton({
               value.key === preset.key
                 ? "bg-foreground font-medium text-background"
                 : "bg-bg-soft hover:bg-line",
-            )}>
+            )}
+          >
             {preset.label}
           </button>
         ))}
@@ -271,7 +271,8 @@ function CustomDates({
       onSubmit={(e) => {
         e.preventDefault();
         onApply({ from, to, label: "Custom", key: "custom" }, e.currentTarget);
-      }}>
+      }}
+    >
       <p className="text-sm text-fg-soft">Or choose your own dates</p>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <label className="text-xs text-fg-soft">

@@ -1,10 +1,6 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import {
-  DeleteObjectCommand,
-  PutObjectCommand,
-  S3Client,
-} from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { env } from "../env.js";
 
 export type StoredObject = {
@@ -20,10 +16,10 @@ export type StoredObject = {
 export function isR2Configured(): boolean {
   return Boolean(
     env.R2_ACCOUNT_ID &&
-      env.R2_ACCESS_KEY_ID &&
-      env.R2_SECRET_ACCESS_KEY &&
-      env.R2_BUCKET &&
-      env.R2_PUBLIC_URL,
+    env.R2_ACCESS_KEY_ID &&
+    env.R2_SECRET_ACCESS_KEY &&
+    env.R2_BUCKET &&
+    env.R2_PUBLIC_URL,
   );
 }
 
@@ -39,8 +35,7 @@ function r2Client(): S3Client {
   }
   client ??= new S3Client({
     region: "auto",
-    endpoint:
-      env.R2_ENDPOINT || `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+    endpoint: env.R2_ENDPOINT || `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
     // Custom endpoints (S3-compatible servers) address buckets by path.
     forcePathStyle: Boolean(env.R2_ENDPOINT),
     credentials: {
@@ -56,10 +51,7 @@ function buildKey(folder: string, originalName: string): string {
   return `${folder}/${Date.now()}-${randomUUID()}${ext}`;
 }
 
-export async function uploadToR2(
-  file: Express.Multer.File,
-  folder: string,
-): Promise<StoredObject> {
+export async function uploadToR2(file: Express.Multer.File, folder: string): Promise<StoredObject> {
   const key = buildKey(folder, file.originalname);
 
   await r2Client().send(
@@ -76,9 +68,7 @@ export async function uploadToR2(
 
 export async function deleteFromR2(key: string): Promise<void> {
   if (!key) return;
-  await r2Client().send(
-    new DeleteObjectCommand({ Bucket: env.R2_BUCKET, Key: key }),
-  );
+  await r2Client().send(new DeleteObjectCommand({ Bucket: env.R2_BUCKET, Key: key }));
 }
 
 /**

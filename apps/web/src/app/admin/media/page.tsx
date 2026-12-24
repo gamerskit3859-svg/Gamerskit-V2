@@ -47,7 +47,13 @@ export default function AdminMedia() {
         title="Media"
         description="The pictures on your home page: hero slides, the offer banner and the popup."
       />
-      <FilterTabs label="Choose what to edit" options={TABS} value={tab} onChange={setTab} className="mb-6" />
+      <FilterTabs
+        label="Choose what to edit"
+        options={TABS}
+        value={tab}
+        onChange={setTab}
+        className="mb-6"
+      />
 
       {/* All three stay in the page, so changing tab never loses unsaved work. */}
       <div hidden={tab !== "hero"}>

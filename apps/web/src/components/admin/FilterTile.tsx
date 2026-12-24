@@ -42,31 +42,28 @@ export function FilterTile({
           ? "border-foreground bg-foreground text-background"
           : "border-line bg-white hover:border-line-strong",
         className,
-      )}>
+      )}
+    >
       <span
         className={cn(
           "text-xl font-semibold leading-7 tabular-nums tracking-tight md:text-2xl md:leading-8",
           quiet && "text-fg-muted",
-        )}>
+        )}
+      >
         {count ?? (opensMore ? null : "–")}
       </span>
       <IconCircle
         Icon={Icon}
         tone={selected || opensMore ? undefined : tone}
-        className={cn(
-          "-mr-1 xl:row-span-2",
-          selected && !opensMore && "bg-white/15",
-        )}
-        iconClassName={cn(
-          opensMore && "transition-transform",
-          expanded && "rotate-180",
-        )}
+        className={cn("-mr-1 xl:row-span-2", selected && !opensMore && "bg-white/15")}
+        iconClassName={cn(opensMore && "transition-transform", expanded && "rotate-180")}
       />
       <span
         className={cn(
           "col-span-2 mt-0.5 truncate text-xs xl:col-span-1",
           selected ? "text-background/75" : quiet ? "text-fg-muted" : "text-fg-soft",
-        )}>
+        )}
+      >
         {shortLabel ? (
           <>
             <span className="xl:hidden">{shortLabel}</span>

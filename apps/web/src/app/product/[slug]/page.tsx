@@ -35,9 +35,7 @@ const loadProduct = cache(async (slug: string): Promise<Product | undefined> => 
   }
 });
 
-export async function generateMetadata({
-  params,
-}: ProductPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { slug } = await params;
   const item = await loadProduct(slug);
   if (!item) {

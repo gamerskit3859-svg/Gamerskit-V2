@@ -15,10 +15,7 @@ export function Marquee() {
     <div className="border-y border-line py-3 overflow-hidden bg-white">
       <div className="flex gap-12 whitespace-nowrap animate-marquee">
         {[...ITEMS, ...ITEMS, ...ITEMS].map((it, i) => (
-          <span
-            key={i}
-            className="text-xs tracking-[0.18em] uppercase text-fg-muted"
-          >
+          <span key={i} className="text-xs tracking-[0.18em] uppercase text-fg-muted">
             {it}
             <span className="mx-6 text-line-strong">/</span>
           </span>

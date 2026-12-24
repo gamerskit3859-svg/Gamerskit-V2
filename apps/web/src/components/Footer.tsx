@@ -14,7 +14,8 @@ function TikTokIcon({ className }: { className?: string }) {
       stroke="currentColor"
       strokeWidth="2"
       strokeLinecap="round"
-      strokeLinejoin="round">
+      strokeLinejoin="round"
+    >
       <path d="M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5" />
     </svg>
   );
@@ -94,8 +95,7 @@ export function Footer() {
             GK Shop
           </div>
           <p className="mt-3 max-w-[32ch] leading-relaxed">
-            Bangladesh&apos;s No #1 RC drift cars, Gadgets and Enthusiastic product
-            store
+            Bangladesh&apos;s No #1 RC drift cars, Gadgets and Enthusiastic product store
           </p>
 
           {/* Social Icons Container */}
@@ -109,7 +109,8 @@ export function Footer() {
                   target="_blank"
                   rel="noreferrer"
                   aria-label={social.label}
-                  className="text-fg-soft transition-colors hover:text-foreground">
+                  className="text-fg-soft transition-colors hover:text-foreground"
+                >
                   <Icon className="h-5 w-5" />
                 </a>
               );
@@ -123,7 +124,8 @@ export function Footer() {
             <li key={link.href}>
               <Link
                 href={link.href}
-                className="inline-flex text-fg-soft transition-colors hover:text-foreground">
+                className="inline-flex text-fg-soft transition-colors hover:text-foreground"
+              >
                 {link.label}
               </Link>
             </li>
@@ -139,13 +141,15 @@ export function Footer() {
                   href={link.href}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex text-fg-soft transition-colors hover:text-foreground">
+                  className="inline-flex text-fg-soft transition-colors hover:text-foreground"
+                >
                   {link.label}
                 </a>
               ) : (
                 <Link
                   href={link.href}
-                  className="inline-flex text-fg-soft transition-colors hover:text-foreground">
+                  className="inline-flex text-fg-soft transition-colors hover:text-foreground"
+                >
                   {link.label}
                 </Link>
               )}
@@ -154,13 +158,12 @@ export function Footer() {
         </FooterColumn>
 
         {/* Contact Column */}
-        <FooterColumn
-          title="Contact"
-          className="col-span-2 min-w-0 lg:col-span-1">
+        <FooterColumn title="Contact" className="col-span-2 min-w-0 lg:col-span-1">
           <li>
             <a
               href="tel:01537428371"
-              className="inline-flex text-fg-soft transition-colors hover:text-foreground">
+              className="inline-flex text-fg-soft transition-colors hover:text-foreground"
+            >
               Contact us: 01537-428371, 01818136701
             </a>
           </li>
@@ -169,7 +172,8 @@ export function Footer() {
               href="https://wa.me/8801303775977"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex text-fg-soft transition-colors hover:text-foreground">
+              className="inline-flex text-fg-soft transition-colors hover:text-foreground"
+            >
               WhatsApp: 01303-775977
             </a>
           </li>
@@ -188,7 +192,8 @@ export function Footer() {
               href={SOFTAURA_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-block font-semibold text-foreground underline-offset-4 transition duration-200 hover:-translate-y-0.5 hover:text-accent hover:underline">
+              className="inline-block font-semibold text-foreground underline-offset-4 transition duration-200 hover:-translate-y-0.5 hover:text-accent hover:underline"
+            >
               SoftAura
             </a>
           </div>

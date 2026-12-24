@@ -7,10 +7,6 @@ export const metadata = createMetadata({
   noIndex: true,
 });
 
-export default function AccountLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function AccountLayout({ children }: { children: React.ReactNode }) {
   return children;
 }

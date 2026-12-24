@@ -37,13 +37,7 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   refunded: "Refunded",
 };
 
-export type OrderStatusTone =
-  | "neutral"
-  | "success"
-  | "warning"
-  | "info"
-  | "danger"
-  | "accent";
+export type OrderStatusTone = "neutral" | "success" | "warning" | "info" | "danger" | "accent";
 
 /** Badge tone per status, shared by the order list and the order detail page. */
 export const ORDER_STATUS_TONES: Record<OrderStatus, OrderStatusTone> = {
@@ -517,14 +511,7 @@ export interface NotificationItem {
 }
 
 export type ExpenseType =
-  | "ads"
-  | "salary"
-  | "packaging"
-  | "delivery"
-  | "bills"
-  | "other"
-  | "stock"
-  | "owner";
+  "ads" | "salary" | "packaging" | "delivery" | "bills" | "other" | "stock" | "owner";
 
 export interface ExpenseInput {
   type: ExpenseType;
@@ -568,7 +555,13 @@ export interface Accounts {
   profit: number;
   productsWithoutBuyingPrice: string[];
   /** Empty unless the period spans several months. */
-  months: Array<{ month: string; moneyIn: number; goods: number; expenses: number; profit: number }>;
+  months: Array<{
+    month: string;
+    moneyIn: number;
+    goods: number;
+    expenses: number;
+    profit: number;
+  }>;
   entries: Expense[];
   monthly: MonthlyExpense[];
   /** Totals once typed in for a whole year, which its months may already hold. */

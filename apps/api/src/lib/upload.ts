@@ -12,12 +12,7 @@ const ALLOWED_VIDEO_MIMETYPES = new Set([
 ]);
 
 const ALLOWED_IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp", ".gif"]);
-const ALLOWED_IMAGE_MIMETYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-]);
+const ALLOWED_IMAGE_MIMETYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
 /** The extension is authoritative — some clients send a generic mimetype. */
 export function mediaTypeFromExtension(ext: string): "image" | "video" | null {
@@ -37,8 +32,7 @@ const videoUpload = multer({
     const ext = path.extname(file.originalname).toLowerCase();
     // Some clients send a generic mimetype, so the extension is authoritative.
     const mimetypeOk =
-      ALLOWED_VIDEO_MIMETYPES.has(file.mimetype) ||
-      file.mimetype === "application/octet-stream";
+      ALLOWED_VIDEO_MIMETYPES.has(file.mimetype) || file.mimetype === "application/octet-stream";
 
     if (!ALLOWED_VIDEO_EXTENSIONS.has(ext) || !mimetypeOk) {
       cb(new Error("video must be one of: mp4, mov, webm"));
@@ -52,18 +46,12 @@ const videoUpload = multer({
  * Wraps multer so upload failures come back as the same JSON error shape as
  * the rest of the API instead of multer's raw errors.
  */
-export function singleVideoUpload(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): void {
+export function singleVideoUpload(req: Request, res: Response, next: NextFunction): void {
   videoUpload(req, res, (err: unknown) => {
     if (err instanceof MulterError) {
       const status = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
       const message =
-        err.code === "LIMIT_FILE_SIZE"
-          ? "video must be 100MB or smaller"
-          : err.message;
+        err.code === "LIMIT_FILE_SIZE" ? "video must be 100MB or smaller" : err.message;
       res.status(status).json({ error: message, code: err.code });
       return;
     }
@@ -85,7 +73,8 @@ const mediaUpload = multer({
       type === "image"
         ? ALLOWED_IMAGE_MIMETYPES.has(file.mimetype) || file.mimetype === "application/octet-stream"
         : type === "video"
-          ? ALLOWED_VIDEO_MIMETYPES.has(file.mimetype) || file.mimetype === "application/octet-stream"
+          ? ALLOWED_VIDEO_MIMETYPES.has(file.mimetype) ||
+            file.mimetype === "application/octet-stream"
           : false;
 
     if (!type || !mimetypeOk) {
@@ -97,18 +86,12 @@ const mediaUpload = multer({
 }).single("media");
 
 /** Same wrapping as {@link singleVideoUpload}, for the hero image/video field. */
-export function singleMediaUpload(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): void {
+export function singleMediaUpload(req: Request, res: Response, next: NextFunction): void {
   mediaUpload(req, res, (err: unknown) => {
     if (err instanceof MulterError) {
       const status = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
       const message =
-        err.code === "LIMIT_FILE_SIZE"
-          ? "media must be 100MB or smaller"
-          : err.message;
+        err.code === "LIMIT_FILE_SIZE" ? "media must be 100MB or smaller" : err.message;
       res.status(status).json({ error: message, code: err.code });
       return;
     }

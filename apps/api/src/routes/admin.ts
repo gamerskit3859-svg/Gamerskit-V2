@@ -16,11 +16,7 @@ import { escapeRegex } from "../lib/escape-regex.js";
 import { setPrivateNoStore } from "../lib/http.js";
 import { moveStock, optionText, stockOf } from "../lib/stock.js";
 import { getGrossProfit } from "../services/sales.service.js";
-import {
-  TIMEZONE,
-  buildDhakaDateRangeFilter,
-  dhakaDateKeysBetween,
-} from "../lib/timezone.js";
+import { TIMEZONE, buildDhakaDateRangeFilter, dhakaDateKeysBetween } from "../lib/timezone.js";
 
 const router = Router();
 
@@ -36,11 +32,7 @@ function buildDateFilter(from?: string, to?: string): Record<string, Date> | und
 
 type RevenueDay = { _id: string; total: number; orders: number };
 
-function normalizeRevenueByDay(
-  rows: RevenueDay[],
-  from?: string,
-  to?: string,
-): RevenueDay[] {
+function normalizeRevenueByDay(rows: RevenueDay[], from?: string, to?: string): RevenueDay[] {
   if (!from || !to) return rows;
   const keys = dhakaDateKeysBetween(from, to, 370);
   if (keys.length === 0 || keys.length >= 370) return rows;
@@ -127,11 +119,7 @@ router.get("/stats", adminOnlyRequired, async (req, res) => {
   const damagedQuantity = damagedAgg[0]?.quantity ?? 0;
   const damagedCost = damagedAgg[0]?.cost ?? 0;
   const damagedEntries = damagedAgg[0]?.entries ?? 0;
-  const revenueByDayRows = normalizeRevenueByDay(
-    revenueByDay as RevenueDay[],
-    from,
-    to,
-  );
+  const revenueByDayRows = normalizeRevenueByDay(revenueByDay as RevenueDay[], from, to);
 
   res.json({
     range: { from: from ?? null, to: to ?? null },
@@ -238,72 +226,64 @@ router.get("/reports", adminOnlyRequired, async (req, res) => {
   const transactionsMatch: Record<string, unknown> = {};
   if (dateFilter) transactionsMatch.createdAt = dateFilter;
 
-  const [
-    byCategory,
-    byPayment,
-    bySource,
-    aovAgg,
-    repeatBuyers,
-    gross,
-    transactions,
-    damagedAgg,
-  ] = await Promise.all([
-    OrderModel.aggregate([
-      { $match: match },
-      { $unwind: "$items" },
-      {
-        $lookup: {
-          from: "products",
-          localField: "items.productId",
-          foreignField: "_id",
-          as: "product",
+  const [byCategory, byPayment, bySource, aovAgg, repeatBuyers, gross, transactions, damagedAgg] =
+    await Promise.all([
+      OrderModel.aggregate([
+        { $match: match },
+        { $unwind: "$items" },
+        {
+          $lookup: {
+            from: "products",
+            localField: "items.productId",
+            foreignField: "_id",
+            as: "product",
+          },
         },
-      },
-      {
-        $group: {
-          _id: { $ifNull: [{ $arrayElemAt: ["$product.category", 0] }, "uncategorised"] },
-          qty: { $sum: "$items.quantity" },
-          revenue: { $sum: { $multiply: ["$items.unitPrice", "$items.quantity"] } },
+        {
+          $group: {
+            _id: { $ifNull: [{ $arrayElemAt: ["$product.category", 0] }, "uncategorised"] },
+            qty: { $sum: "$items.quantity" },
+            revenue: { $sum: { $multiply: ["$items.unitPrice", "$items.quantity"] } },
+          },
         },
-      },
-      { $sort: { revenue: -1 } },
-    ]),
-    OrderModel.aggregate([
-      { $match: match },
-      { $group: { _id: "$paymentMethod", count: { $sum: 1 }, revenue: { $sum: "$total" } } },
-      { $sort: { revenue: -1 } },
-    ]),
-    OrderModel.aggregate([
-      { $match: match },
-      { $group: { _id: "$source", count: { $sum: 1 }, revenue: { $sum: "$total" } } },
-    ]),
-    OrderModel.aggregate([
-      { $match: match },
-      { $group: { _id: null, avg: { $avg: "$total" }, count: { $sum: 1 } } },
-    ]),
-    OrderModel.aggregate([
-      { $match: match },
-      { $group: { _id: "$customer.phone", orders: { $sum: 1 } } },
-      { $match: { orders: { $gte: 2 } } },
-      { $count: "buyers" },
-    ]),
-    getGrossProfit(dateFilter),
-    OrderModel.find(transactionsMatch)
-      .sort({ createdAt: -1 })
-      .limit(15)
-      .select("orderNumber total status paymentMethod customer.name createdAt")
-      .lean(),
-    DamagedItemModel.aggregate([
-      ...(dateFilter ? [{ $match: { createdAt: dateFilter } }] : []),
-      {
-        $group: {
-          _id: null,
-          quantity: { $sum: "$quantity" },
-          cost: { $sum: "$totalCost" },
+        { $sort: { revenue: -1 } },
+      ]),
+      OrderModel.aggregate([
+        { $match: match },
+        { $group: { _id: "$paymentMethod", count: { $sum: 1 }, revenue: { $sum: "$total" } } },
+        { $sort: { revenue: -1 } },
+      ]),
+      OrderModel.aggregate([
+        { $match: match },
+        { $group: { _id: "$source", count: { $sum: 1 }, revenue: { $sum: "$total" } } },
+      ]),
+      OrderModel.aggregate([
+        { $match: match },
+        { $group: { _id: null, avg: { $avg: "$total" }, count: { $sum: 1 } } },
+      ]),
+      OrderModel.aggregate([
+        { $match: match },
+        { $group: { _id: "$customer.phone", orders: { $sum: 1 } } },
+        { $match: { orders: { $gte: 2 } } },
+        { $count: "buyers" },
+      ]),
+      getGrossProfit(dateFilter),
+      OrderModel.find(transactionsMatch)
+        .sort({ createdAt: -1 })
+        .limit(15)
+        .select("orderNumber total status paymentMethod customer.name createdAt")
+        .lean(),
+      DamagedItemModel.aggregate([
+        ...(dateFilter ? [{ $match: { createdAt: dateFilter } }] : []),
+        {
+          $group: {
+            _id: null,
+            quantity: { $sum: "$quantity" },
+            cost: { $sum: "$totalCost" },
+          },
         },
-      },
-    ]),
-  ]);
+      ]),
+    ]);
 
   const damagedQuantity = damagedAgg[0]?.quantity ?? 0;
   const damagedCost = damagedAgg[0]?.cost ?? 0;

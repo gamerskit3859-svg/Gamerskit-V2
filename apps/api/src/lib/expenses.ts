@@ -55,7 +55,9 @@ export type SpentRow = { type: ExpenseType; amount: number; day: string };
 export function addUp(rows: SpentRow[]) {
   const totals = new Map<ExpenseType, number>();
   for (const row of rows) totals.set(row.type, (totals.get(row.type) ?? 0) + row.amount);
-  const all = [...totals].map(([type, total]) => ({ type, total })).sort((a, b) => b.total - a.total);
+  const all = [...totals]
+    .map(([type, total]) => ({ type, total }))
+    .sort((a, b) => b.total - a.total);
   const costs = all.filter((row) => !NOT_A_COST.includes(row.type));
   return {
     costs,

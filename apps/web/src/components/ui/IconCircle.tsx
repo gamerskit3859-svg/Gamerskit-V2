@@ -1,13 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 
-export type IconTone =
-  | "neutral"
-  | "success"
-  | "warning"
-  | "info"
-  | "danger"
-  | "accent";
+export type IconTone = "neutral" | "success" | "warning" | "info" | "danger" | "accent";
 
 const TONES: Record<IconTone, string> = {
   neutral: "bg-bg-soft text-fg-soft",
@@ -38,7 +32,8 @@ export function IconCircle({
         "flex h-7 w-7 shrink-0 items-center justify-center rounded-full md:h-8 md:w-8 xl:h-9 xl:w-9",
         tone && TONES[tone],
         className,
-      )}>
+      )}
+    >
       <Icon
         strokeWidth={1.9}
         className={cn("h-3.5 w-3.5 md:h-4 md:w-4 xl:h-[17px] xl:w-[17px]", iconClassName)}

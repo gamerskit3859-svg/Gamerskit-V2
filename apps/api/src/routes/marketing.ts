@@ -42,7 +42,12 @@ const facebookId = id(/^\d{10,20}$/, "A Facebook pixel ID is only numbers, about
 const tiktokId = z
   .string()
   .transform((value) => value.trim().toUpperCase())
-  .pipe(id(/^[A-Z0-9]{15,30}$/, "A TikTok pixel ID is about 20 letters and numbers, like C4A1B2C3D4E5F6G7H8I9."));
+  .pipe(
+    id(
+      /^[A-Z0-9]{15,30}$/,
+      "A TikTok pixel ID is about 20 letters and numbers, like C4A1B2C3D4E5F6G7H8I9.",
+    ),
+  );
 
 const MAX_PIXELS = 5;
 
@@ -104,7 +109,8 @@ const googleSchema = z
     if (google.purchaseLabel && !/^[\w-]{5,60}$/.test(google.purchaseLabel)) {
       problem("The purchase label is the part after the / in Google Ads, like AbC-D_efG12.");
     }
-    if (google.purchaseLabel && !google.adsId) problem("Add the Google Ads ID the label belongs to.");
+    if (google.purchaseLabel && !google.adsId)
+      problem("Add the Google Ads ID the label belongs to.");
     if (google.isOn && !google.adsId && !google.analyticsId) {
       problem("Add a Google Ads or Google Analytics ID before turning it on.");
     }
@@ -157,7 +163,10 @@ for (const [platform, schema] of [
     const parsed = z
       .object({
         pixelId: z.string(),
-        testCode: z.string().trim().regex(/^\w{4,40}$/, "Copy the test code, like TEST12345."),
+        testCode: z
+          .string()
+          .trim()
+          .regex(/^\w{4,40}$/, "Copy the test code, like TEST12345."),
       })
       .safeParse(req.body);
     if (!parsed.success) {

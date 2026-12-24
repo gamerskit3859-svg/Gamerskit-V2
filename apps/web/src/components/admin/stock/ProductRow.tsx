@@ -38,7 +38,10 @@ interface ProductRowProps {
   onToggle: (id: string) => void;
   /** These report their own errors, so they always resolve. */
   onStock: (product: StockProduct, unit: StockUnit, change: StockChange) => Promise<void>;
-  onSave: (product: StockProduct, changes: Partial<ProductPrices & { isActive: boolean }>) => Promise<void>;
+  onSave: (
+    product: StockProduct,
+    changes: Partial<ProductPrices & { isActive: boolean }>,
+  ) => Promise<void>;
   onChanged: (item: StockProduct) => void;
   onDelete: (product: StockProduct) => void;
 }
@@ -55,7 +58,12 @@ export const ProductRow = memo(function ProductRow(props: ProductRowProps) {
 
   return (
     <li className={cn("border-t border-line first:border-t-0", open && "bg-bg-soft/50")}>
-      <div className={cn(ROW_GRID, "relative px-3 py-2.5 transition-colors hover:bg-bg-soft/60 md:px-4")}>
+      <div
+        className={cn(
+          ROW_GRID,
+          "relative px-3 py-2.5 transition-colors hover:bg-bg-soft/60 md:px-4",
+        )}
+      >
         {/* Covers the row; what can be used by itself sits above it. */}
         <button
           type="button"
@@ -78,7 +86,9 @@ export const ProductRow = memo(function ProductRow(props: ProductRowProps) {
             )}
           </div>
           <div className="min-w-0">
-            <p className={cn("truncate text-sm font-medium", hidden && "text-fg-soft")}>{product.title}</p>
+            <p className={cn("truncate text-sm font-medium", hidden && "text-fg-soft")}>
+              {product.title}
+            </p>
             <p className="mt-0.5 truncate text-xs text-fg-muted">
               <span className="@4xl:hidden">
                 {formatBDT(price)}
@@ -92,7 +102,9 @@ export const ProductRow = memo(function ProductRow(props: ProductRowProps) {
         <p className="hidden text-sm tabular-nums @4xl:block">
           {formatBDT(price)}
           {price < product.price && (
-            <span className="block text-xs text-fg-muted line-through">{formatBDT(product.price)}</span>
+            <span className="block text-xs text-fg-muted line-through">
+              {formatBDT(product.price)}
+            </span>
           )}
         </p>
         <p className="hidden text-sm tabular-nums text-fg-soft @4xl:block">{sold || "–"}</p>
@@ -116,7 +128,10 @@ export const ProductRow = memo(function ProductRow(props: ProductRowProps) {
         <ChevronDown
           size={16}
           aria-hidden
-          className={cn("pointer-events-none text-fg-muted transition-transform duration-300", open && "rotate-180")}
+          className={cn(
+            "pointer-events-none text-fg-muted transition-transform duration-300",
+            open && "rotate-180",
+          )}
         />
       </div>
       <Unfold open={open}>
@@ -203,19 +218,36 @@ function Details({
         <Link href={`/admin/products/${product._id}`} className={cn(ACTION, "bg-white")}>
           <Pencil size={14} /> Edit
         </Link>
-        <Link href={`/admin/products/arrived?product=${product._id}`} className={cn(ACTION, "bg-white")}>
+        <Link
+          href={`/admin/products/arrived?product=${product._id}`}
+          className={cn(ACTION, "bg-white")}
+        >
           <PackagePlus size={14} /> Stock arrived
         </Link>
-        <button type="button" aria-expanded={panel === "damage"} onClick={() => toggle("damage")} className={cn(ACTION, "bg-white")}>
+        <button
+          type="button"
+          aria-expanded={panel === "damage"}
+          onClick={() => toggle("damage")}
+          className={cn(ACTION, "bg-white")}
+        >
           <PackageOpen size={14} /> Damaged
         </button>
-        <button type="button" aria-expanded={panel === "history"} onClick={() => toggle("history")} className={cn(ACTION, "bg-white")}>
+        <button
+          type="button"
+          aria-expanded={panel === "history"}
+          onClick={() => toggle("history")}
+          className={cn(ACTION, "bg-white")}
+        >
           <History size={14} /> History
         </button>
         <Link href={`/product/${product.slug}`} target="_blank" className={cn(ACTION, "bg-white")}>
           <ExternalLink size={14} /> View in shop
         </Link>
-        <button type="button" onClick={() => onDelete(product)} className={cn(ACTION, "bg-white text-red-600")}>
+        <button
+          type="button"
+          onClick={() => onDelete(product)}
+          className={cn(ACTION, "bg-white text-red-600")}
+        >
           <Trash2 size={14} /> Delete
         </button>
       </div>
@@ -241,10 +273,7 @@ function Details({
 }
 
 /** Whether customers can see the product. Unset counts as visible. */
-function ShopSwitch({
-  product,
-  onSave,
-}: Pick<ProductRowProps, "product" | "onSave">) {
+function ShopSwitch({ product, onSave }: Pick<ProductRowProps, "product" | "onSave">) {
   const [busy, setBusy] = useState(false);
   const active = product.isActive !== false;
   return (

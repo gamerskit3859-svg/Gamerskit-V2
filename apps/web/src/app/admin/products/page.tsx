@@ -14,7 +14,13 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from "lucide-react";
-import { api, apiErrorMessage, type CategoryItem, type StockBoard, type StockProduct } from "@/lib/api";
+import {
+  api,
+  apiErrorMessage,
+  type CategoryItem,
+  type StockBoard,
+  type StockProduct,
+} from "@/lib/api";
 import { getAdminToken } from "@/lib/admin-token";
 import { cn } from "@/lib/cn";
 import { formatBDT } from "@/lib/format";
@@ -78,7 +84,9 @@ export default function AdminProductsPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   // The menu only shows this page after the sign-in check, so never on the server.
   const [q, setQ] = useState(() =>
-    typeof window === "undefined" ? "" : (new URLSearchParams(window.location.search).get("find") ?? ""),
+    typeof window === "undefined"
+      ? ""
+      : (new URLSearchParams(window.location.search).get("find") ?? ""),
   );
   const { filters, patchFilters, resetFilters, hydrated } = usePersistentFilters(
     "gk:admin:products:list",
@@ -121,20 +129,28 @@ export default function AdminProductsPage() {
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const inCategory = new Set([
       filters.category,
-      ...categories.filter((entry) => entry.parentId === filters.category).map((entry) => entry._id),
+      ...categories
+        .filter((entry) => entry.parentId === filters.category)
+        .map((entry) => entry._id),
     ]);
-    const known = filters.category === "all" || categoryName.size === 0 || categoryName.has(filters.category);
-    const by = (value: (row: (typeof rows)[number]) => number) =>
-      (a: (typeof rows)[number], b: (typeof rows)[number]) => value(a) - value(b);
+    const known =
+      filters.category === "all" || categoryName.size === 0 || categoryName.has(filters.category);
+    const by =
+      (value: (row: (typeof rows)[number]) => number) =>
+      (a: (typeof rows)[number], b: (typeof rows)[number]) =>
+        value(a) - value(b);
     const list = rows.filter(({ product, units }) => {
-      const text = `${product.title} ${product.slug} ${categoryName.get(product.category) ?? ""}`.toLowerCase();
+      const text =
+        `${product.title} ${product.slug} ${categoryName.get(product.category) ?? ""}`.toLowerCase();
       return (
         belongsTo(product, units, filters.show) &&
         (filters.category === "all" || !known || inCategory.has(product.category)) &&
         words.every((word) => text.includes(word))
       );
     });
-    const sorters: Partial<Record<Sort, (a: (typeof rows)[number], b: (typeof rows)[number]) => number>> = {
+    const sorters: Partial<
+      Record<Sort, (a: (typeof rows)[number], b: (typeof rows)[number]) => number>
+    > = {
       sold: by((row) => -(board?.sold[row.product._id]?.total ?? 0)),
       stock_asc: by((row) => row.product.stock),
       stock_desc: by((row) => -row.product.stock),
@@ -160,17 +176,26 @@ export default function AdminProductsPage() {
   const count = (show: Show) =>
     board ? rows.filter((row) => belongsTo(row.product, row.units, show)).length : undefined;
   const left = rows.reduce((sum, row) => sum + unitsLeft(row.units), 0);
-  const worth = rows.reduce((sum, row) => sum + unitsLeft(row.units) * (row.product.buyingPrice ?? 0), 0);
+  const worth = rows.reduce(
+    (sum, row) => sum + unitsLeft(row.units) * (row.product.buyingPrice ?? 0),
+    0,
+  );
   const toBuy = shown.reduce((sum, row) => sum + unitsToBuy(row.units), 0);
-  const buyCost = shown.reduce((sum, row) => sum + unitsToBuy(row.units) * (row.product.buyingPrice ?? 0), 0);
+  const buyCost = shown.reduce(
+    (sum, row) => sum + unitsToBuy(row.units) * (row.product.buyingPrice ?? 0),
+    0,
+  );
   const filtered = filters.show !== "all" || filters.category !== "all" || q.trim() !== "";
 
   const replace = useCallback((item: StockProduct) => {
-    setBoard((prev) =>
-      prev && {
-        ...prev,
-        items: prev.items.map((entry) => (entry._id === item._id ? { ...entry, ...item } : entry)),
-      },
+    setBoard(
+      (prev) =>
+        prev && {
+          ...prev,
+          items: prev.items.map((entry) =>
+            entry._id === item._id ? { ...entry, ...item } : entry,
+          ),
+        },
     );
   }, []);
   const toggle = useCallback((id: string) => setOpenId((now) => (now === id ? null : id)), []);
@@ -207,7 +232,10 @@ export default function AdminProductsPage() {
       if (!confirm(`Delete ${product.title}?`)) return;
       void attempt(product.title, async (token) => {
         await api.deleteProduct(product._id, token);
-        setBoard((prev) => prev && { ...prev, items: prev.items.filter((entry) => entry._id !== product._id) });
+        setBoard(
+          (prev) =>
+            prev && { ...prev, items: prev.items.filter((entry) => entry._id !== product._id) },
+        );
       });
     },
     [attempt],
@@ -231,20 +259,30 @@ export default function AdminProductsPage() {
           </>
         }
       >
-        <div role="group" aria-label="Filter by stock" className="mt-3 grid grid-cols-3 gap-2 md:mt-6 md:gap-3 lg:grid-cols-6">
+        <div
+          role="group"
+          aria-label="Filter by stock"
+          className="mt-3 grid grid-cols-3 gap-2 md:mt-6 md:gap-3 lg:grid-cols-6"
+        >
           {TILES.map((tile) => (
             <FilterTile
               key={tile.value}
               {...tile}
               count={count(tile.value)}
               selected={filters.show === tile.value}
-              onClick={() => patchFilters({ show: filters.show === tile.value ? "all" : tile.value })}
+              onClick={() =>
+                patchFilters({ show: filters.show === tile.value ? "all" : tile.value })
+              }
             />
           ))}
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 md:flex md:gap-3">
           <div className="relative col-span-2 md:w-80">
-            <Search size={16} aria-hidden className="absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-muted" />
+            <Search
+              size={16}
+              aria-hidden
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-muted"
+            />
             <Input
               type="search"
               className="!pl-10"
@@ -283,7 +321,10 @@ export default function AdminProductsPage() {
       </AdminPageHeader>
 
       {error && (
-        <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
+        <p
+          role="alert"
+          className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700"
+        >
           {error}
         </p>
       )}
@@ -298,10 +339,16 @@ export default function AdminProductsPage() {
               : `${shown.length} ${shown.length === 1 ? "product" : "products"}`}
         </p>
         <div className="flex gap-4">
-          <Link href="/admin/products/count" className="inline-flex items-center gap-1.5 py-1.5 font-medium hover:text-foreground">
+          <Link
+            href="/admin/products/count"
+            className="inline-flex items-center gap-1.5 py-1.5 font-medium hover:text-foreground"
+          >
             <ClipboardCheck size={14} /> Count stock
           </Link>
-          <Link href="/admin/products/history" className="inline-flex items-center gap-1.5 py-1.5 font-medium hover:text-foreground">
+          <Link
+            href="/admin/products/history"
+            className="inline-flex items-center gap-1.5 py-1.5 font-medium hover:text-foreground"
+          >
             <History size={14} /> All changes
           </Link>
         </div>
@@ -312,7 +359,11 @@ export default function AdminProductsPage() {
           !error && <Loader />
         ) : shown.length === 0 ? (
           <div className="px-4 py-12 text-center text-sm text-fg-soft">
-            <p>{filters.show === "buy" && !q ? "Nothing to buy. No customer is waiting." : "No products here."}</p>
+            <p>
+              {filters.show === "buy" && !q
+                ? "Nothing to buy. No customer is waiting."
+                : "No products here."}
+            </p>
             {filtered && (
               <Button
                 size="sm"
@@ -331,7 +382,10 @@ export default function AdminProductsPage() {
           <>
             <div
               aria-hidden
-              className={cn(ROW_GRID, "!hidden border-b border-line px-4 py-2.5 text-xs text-fg-soft @4xl:!grid")}
+              className={cn(
+                ROW_GRID,
+                "!hidden border-b border-line px-4 py-2.5 text-xs text-fg-soft @4xl:!grid",
+              )}
             >
               <span>Product</span>
               <span>Price</span>

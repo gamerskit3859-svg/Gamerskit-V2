@@ -19,12 +19,7 @@ interface AuthDrawerProps {
   nextParam?: string | null;
 }
 
-export function AuthDrawer({
-  isOpen,
-  onClose,
-  initialTab = "login",
-  nextParam,
-}: AuthDrawerProps) {
+export function AuthDrawer({ isOpen, onClose, initialTab = "login", nextParam }: AuthDrawerProps) {
   const router = useRouter();
   const setSession = useAuth((s) => s.setSession);
 
@@ -61,9 +56,7 @@ export function AuthDrawer({
       setAdminToken();
       router.replace(nextParam ?? "/admin");
     } else {
-      router.replace(
-        nextParam === "/admin" ? "/account" : (nextParam ?? "/account"),
-      );
+      router.replace(nextParam === "/admin" ? "/account" : (nextParam ?? "/account"));
     }
     onClose();
   }
@@ -72,8 +65,7 @@ export function AuthDrawer({
 
   function handleGoogleLogin() {
     const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-    const setLoading =
-      activeTab === "login" ? setLoginLoading : setRegisterLoading;
+    const setLoading = activeTab === "login" ? setLoginLoading : setRegisterLoading;
     const setError = activeTab === "login" ? setLoginError : setRegisterError;
 
     if (!clientId) {
@@ -122,9 +114,7 @@ export function AuthDrawer({
     } catch (err) {
       const status = (err as { status?: number }).status;
       setLoginError(
-        status === 401
-          ? "Email or password is incorrect."
-          : "Sign-in failed. Please try again.",
+        status === 401 ? "Email or password is incorrect." : "Sign-in failed. Please try again.",
       );
     } finally {
       setLoginLoading(false);
@@ -169,8 +159,7 @@ export function AuthDrawer({
 
   const inputClass =
     "w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-gray-900 focus:bg-white focus:ring-4 focus:ring-gray-100";
-  const labelClass =
-    "block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5";
+  const labelClass = "block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5";
 
   return (
     <AnimatePresence>
@@ -210,7 +199,8 @@ export function AuthDrawer({
               flexDirection: "column",
               background: "var(--color-white)",
               boxShadow: "-8px 0 60px rgba(0,0,0,0.14)",
-            }}>
+            }}
+          >
             {/* Header */}
             <div
               style={{
@@ -220,7 +210,8 @@ export function AuthDrawer({
                 padding: "20px 24px",
                 borderBottom: "1px solid var(--line)",
                 flexShrink: 0,
-              }}>
+              }}
+            >
               <div>
                 <p
                   style={{
@@ -230,7 +221,8 @@ export function AuthDrawer({
                     textTransform: "uppercase",
                     color: "var(--fg-muted)",
                     margin: 0,
-                  }}>
+                  }}
+                >
                   GK Shop
                 </p>
                 <h2
@@ -239,7 +231,8 @@ export function AuthDrawer({
                     fontSize: 20,
                     color: "var(--fg)",
                     margin: "2px 0 0",
-                  }}>
+                  }}
+                >
                   {activeTab === "login" ? "Welcome back" : "Create account"}
                 </h2>
               </div>
@@ -256,7 +249,8 @@ export function AuthDrawer({
                   alignItems: "center",
                   justifyContent: "center",
                   cursor: "pointer",
-                }}>
+                }}
+              >
                 <X size={16} color="var(--fg-soft)" />
               </button>
             </div>
@@ -267,7 +261,8 @@ export function AuthDrawer({
                 display: "flex",
                 borderBottom: "1px solid var(--line)",
                 flexShrink: 0,
-              }}>
+              }}
+            >
               {(["login", "register"] as const).map((tab) => (
                 <button
                   key={tab}
@@ -282,11 +277,10 @@ export function AuthDrawer({
                     cursor: "pointer",
                     color: activeTab === tab ? "var(--fg)" : "var(--fg-muted)",
                     borderBottom:
-                      activeTab === tab
-                        ? "2px solid var(--fg)"
-                        : "2px solid transparent",
+                      activeTab === tab ? "2px solid var(--fg)" : "2px solid transparent",
                     transition: "all 0.15s ease",
-                  }}>
+                  }}
+                >
                   {tab === "login" ? "Sign in" : "Register"}
                 </button>
               ))}
@@ -294,8 +288,7 @@ export function AuthDrawer({
 
             {/* Scrollable content */}
             <div style={{ flex: 1, overflowY: "auto", padding: "28px 24px" }}>
-              <div
-                style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
                 {/* Error Alert */}
                 {(activeTab === "login" ? loginError : registerError) && (
                   <div
@@ -306,26 +299,24 @@ export function AuthDrawer({
                       padding: "12px 16px",
                       fontSize: 13,
                       color: "var(--color-red-600)",
-                    }}>
+                    }}
+                  >
                     {activeTab === "login" ? loginError : registerError}
                   </div>
                 )}
 
                 {/* Google sign-in */}
-                <div
-                  style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   <Button
                     type="button"
                     variant="secondary"
                     className="w-full rounded-xl text-gray-700"
                     onClick={() => handleGoogleLogin()}
-                    disabled={loginLoading || registerLoading}>
+                    disabled={loginLoading || registerLoading}
+                  >
                     <GoogleIcon />
-                    {loginLoading || registerLoading
-                      ? "Please wait..."
-                      : "Continue with Google"}
+                    {loginLoading || registerLoading ? "Please wait..." : "Continue with Google"}
                   </Button>
-
                 </div>
 
                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -337,7 +328,8 @@ export function AuthDrawer({
                       letterSpacing: "0.1em",
                       textTransform: "uppercase",
                       color: "var(--fg-muted)",
-                    }}>
+                    }}
+                  >
                     or
                   </span>
                   <div style={{ flex: 1, height: 1, background: "var(--line)" }} />
@@ -350,7 +342,8 @@ export function AuthDrawer({
                       display: "flex",
                       flexDirection: "column",
                       gap: 16,
-                    }}>
+                    }}
+                  >
                     <div>
                       <label htmlFor="login-email" className={labelClass}>
                         Email address
@@ -396,19 +389,13 @@ export function AuthDrawer({
                             cursor: "pointer",
                             color: "var(--fg-muted)",
                             display: "flex",
-                          }}>
-                          {showPassword ? (
-                            <EyeOff size={15} />
-                          ) : (
-                            <Eye size={15} />
-                          )}
+                          }}
+                        >
+                          {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                         </button>
                       </div>
                     </div>
-                    <Button
-                      type="submit"
-                      disabled={loginLoading}
-                      className="w-full rounded-xl">
+                    <Button type="submit" disabled={loginLoading} className="w-full rounded-xl">
                       {loginLoading ? "Signing in…" : "Sign in"}
                     </Button>
                   </form>
@@ -419,7 +406,8 @@ export function AuthDrawer({
                       display: "flex",
                       flexDirection: "column",
                       gap: 16,
-                    }}>
+                    }}
+                  >
                     <div>
                       <label htmlFor="register-name" className={labelClass}>
                         Full name
@@ -444,7 +432,8 @@ export function AuthDrawer({
                             fontWeight: 400,
                             textTransform: "none",
                             letterSpacing: 0,
-                          }}>
+                          }}
+                        >
                           (optional)
                         </span>
                       </label>
@@ -503,19 +492,13 @@ export function AuthDrawer({
                             cursor: "pointer",
                             color: "var(--fg-muted)",
                             display: "flex",
-                          }}>
-                          {showPassword ? (
-                            <EyeOff size={15} />
-                          ) : (
-                            <Eye size={15} />
-                          )}
+                          }}
+                        >
+                          {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
                         </button>
                       </div>
                     </div>
-                    <Button
-                      type="submit"
-                      disabled={registerLoading}
-                      className="w-full rounded-xl">
+                    <Button type="submit" disabled={registerLoading} className="w-full rounded-xl">
                       {registerLoading ? "Creating account…" : "Create account"}
                     </Button>
                   </form>
@@ -530,19 +513,17 @@ export function AuthDrawer({
                 borderTop: "1px solid var(--line)",
                 flexShrink: 0,
                 textAlign: "center",
-              }}>
+              }}
+            >
               <p style={{ margin: 0, fontSize: 12, color: "var(--fg-muted)" }}>
-                {activeTab === "login"
-                  ? "Don't have an account? "
-                  : "Already have an account? "}
+                {activeTab === "login" ? "Don't have an account? " : "Already have an account? "}
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  onClick={() =>
-                    setActiveTab(activeTab === "login" ? "register" : "login")
-                  }
-                  className="h-auto rounded-md px-1 py-0 text-xs text-neutral-950">
+                  onClick={() => setActiveTab(activeTab === "login" ? "register" : "login")}
+                  className="h-auto rounded-md px-1 py-0 text-xs text-neutral-950"
+                >
                   {activeTab === "login" ? "Register" : "Sign in"}
                 </Button>
               </p>

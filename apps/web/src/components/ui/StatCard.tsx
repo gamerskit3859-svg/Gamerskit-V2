@@ -36,9 +36,7 @@ export function StatCard({
   return (
     <Card padding="sm" className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-fg-soft">
-          {label}
-        </p>
+        <p className="text-xs font-medium uppercase tracking-wide text-fg-soft">{label}</p>
         {icon && <IconCircle Icon={icon} tone={iconTone} className="-mr-1 -mt-1" />}
       </div>
       <p

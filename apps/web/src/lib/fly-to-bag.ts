@@ -50,10 +50,11 @@ export function flyToBag(button: Element, product: Element | null) {
   flight.append(thumb);
   document.body.append(flight);
 
-  flight.animate(
-    [{ transform: "none" }, { transform: `translateX(${to.x - from.x}px)` }],
-    { duration: FLIGHT_MS, easing: "ease-in-out", fill: "forwards" },
-  );
+  flight.animate([{ transform: "none" }, { transform: `translateX(${to.x - from.x}px)` }], {
+    duration: FLIGHT_MS,
+    easing: "ease-in-out",
+    fill: "forwards",
+  });
   const drop = thumb.animate(
     [
       { transform: "none", opacity: 1 },

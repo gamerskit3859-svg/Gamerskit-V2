@@ -32,8 +32,7 @@ const FALLBACK_IMAGES: HeroImage[] = [
   },
   {
     _id: "default-3",
-    imageUrl:
-      "https://ik.imagekit.io/Gamerskit/mobile.jpg?updatedAt=1746205747764",
+    imageUrl: "https://ik.imagekit.io/Gamerskit/mobile.jpg?updatedAt=1746205747764",
     order: 2,
     isActive: true,
   },
@@ -42,11 +41,7 @@ const FALLBACK_IMAGES: HeroImage[] = [
 const SLIDE_INTERVAL_MS = 5500;
 const SWIPE_THRESHOLD = 50;
 
-export function Hero({
-  initialImages = FALLBACK_IMAGES,
-}: {
-  initialImages?: HeroImage[];
-}) {
+export function Hero({ initialImages = FALLBACK_IMAGES }: { initialImages?: HeroImage[] }) {
   const [images] = useState<HeroImage[]>(
     initialImages.length > 0 ? initialImages : FALLBACK_IMAGES,
   );
@@ -87,48 +82,47 @@ export function Hero({
         dragElastic={0.12}
         onDragStart={() => setIsInteracting(true)}
         onDragEnd={handleDragEnd}
-        className="absolute inset-0 cursor-grab active:cursor-grabbing">
+        className="absolute inset-0 cursor-grab active:cursor-grabbing"
+      >
         {images.map((src, i) => {
           const mediaUrl = src.mediaUrl || src.imageUrl;
           const mediaType = src.mediaType || "image";
           return (
-          <motion.div
-            key={src._id}
-            initial={false}
-            animate={{
-              opacity: i === index ? 1 : 0,
-              scale: i === index ? 1.04 : 1,
-            }}
-            transition={{
-              opacity: { duration: 1.4 },
-              scale: { duration: 8, ease: "linear" },
-            }}
-            className="absolute inset-0">
-            {mediaType === "video" ? (
-              <video
-                className="h-full w-full object-cover object-center"
-                src={mediaUrl}
-                autoPlay
-                muted
-                loop
-                playsInline
-                preload={i === 0 ? "auto" : "metadata"}
-                aria-hidden="true"
-              />
-            ) : (
-              <Image
-                src={optimizeCloudinaryImage(
-                  mediaUrl,
-                  "f_auto,q_auto,c_fill,w_1920",
-                )}
-                alt=""
-                fill
-                priority={i === 0}
-                sizes="100vw"
-                className="object-cover object-center"
-              />
-            )}
-          </motion.div>
+            <motion.div
+              key={src._id}
+              initial={false}
+              animate={{
+                opacity: i === index ? 1 : 0,
+                scale: i === index ? 1.04 : 1,
+              }}
+              transition={{
+                opacity: { duration: 1.4 },
+                scale: { duration: 8, ease: "linear" },
+              }}
+              className="absolute inset-0"
+            >
+              {mediaType === "video" ? (
+                <video
+                  className="h-full w-full object-cover object-center"
+                  src={mediaUrl}
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  preload={i === 0 ? "auto" : "metadata"}
+                  aria-hidden="true"
+                />
+              ) : (
+                <Image
+                  src={optimizeCloudinaryImage(mediaUrl, "f_auto,q_auto,c_fill,w_1920")}
+                  alt=""
+                  fill
+                  priority={i === 0}
+                  sizes="100vw"
+                  className="object-cover object-center"
+                />
+              )}
+            </motion.div>
           );
         })}
       </motion.div>
@@ -144,29 +138,33 @@ export function Hero({
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7 }}
-            className="text-xs uppercase tracking-[0.18em] font-medium text-white/70">
+            className="text-xs uppercase tracking-[0.18em] font-medium text-white/70"
+          >
             #1 brand for hobby gadgets
           </motion.span>
           <motion.h1
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.85, delay: 0.1 }}
-            className="heading mt-3 text-[clamp(40px,8vw,96px)] leading-[1.04] max-w-[250px] md:max-w-[14ch]">
+            className="heading mt-3 text-[clamp(40px,8vw,96px)] leading-[1.04] max-w-[250px] md:max-w-[14ch]"
+          >
             Your Favorite RC Cars and Gadgets
           </motion.h1>
           <motion.p
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.85, delay: 0.2 }}
-            className="mt-5 max-w-xl text-base text-white/85 md:text-lg">
-            High-speed RC drift cars and premium phone accessories — tested by
-            us, delivered across Bangladesh.
+            className="mt-5 max-w-xl text-base text-white/85 md:text-lg"
+          >
+            High-speed RC drift cars and premium phone accessories — tested by us, delivered across
+            Bangladesh.
           </motion.p>
           <motion.div
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.85, delay: 0.32 }}
-            className="mt-8 flex flex-wrap gap-3">
+            className="mt-8 flex flex-wrap gap-3"
+          >
             <LinkButton href="/shop" variant="secondary">
               Shop the collection
             </LinkButton>
@@ -188,9 +186,7 @@ export function Hero({
                   aria-label={`Slide ${i + 1}`}
                   className={cn(
                     "h-1 rounded-full transition-all",
-                    i === index
-                      ? "w-10 bg-white"
-                      : "w-4 bg-white/40 hover:bg-white/70",
+                    i === index ? "w-10 bg-white" : "w-4 bg-white/40 hover:bg-white/70",
                   )}
                 />
               ))}
@@ -205,14 +201,16 @@ export function Hero({
             type="button"
             onClick={() => goTo(index - 1)}
             className="absolute left-3 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/25 text-white backdrop-blur transition hover:bg-black/40 sm:flex"
-            aria-label="Previous hero slide">
+            aria-label="Previous hero slide"
+          >
             <ChevronLeft size={20} />
           </button>
           <button
             type="button"
             onClick={() => goTo(index + 1)}
             className="absolute right-3 top-1/2 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-white/20 bg-black/25 text-white backdrop-blur transition hover:bg-black/40 sm:flex"
-            aria-label="Next hero slide">
+            aria-label="Next hero slide"
+          >
             <ChevronRight size={20} />
           </button>
         </>

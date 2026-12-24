@@ -6,23 +6,12 @@ import { getAdminToken } from "@/lib/admin-token";
 import { formatDateTime } from "@/lib/format";
 import { useDebouncedSearch } from "@/lib/hooks";
 import type { AdminUserSummary, UserRole } from "@/types/shared";
-import {
-  Button,
-  Card,
-  FieldLabel,
-  Input,
-  Select,
-  Loader,
-} from "@/components/ui";
+import { Button, Card, FieldLabel, Input, Select, Loader } from "@/components/ui";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 export default function StaffPage() {
   const [items, setItems] = useState<AdminUserSummary[]>([]);
-  const {
-    value: q,
-    setValue: setQ,
-    debouncedValue: searchQuery,
-  } = useDebouncedSearch("");
+  const { value: q, setValue: setQ, debouncedValue: searchQuery } = useDebouncedSearch("");
   const [role, setRole] = useState<UserRole | "all">("all");
   const [loading, setLoading] = useState(true);
   const [openCreate, setOpenCreate] = useState(false);
@@ -116,9 +105,7 @@ export default function StaffPage() {
       <AdminPageHeader
         title="Staff & Roles"
         description="Everyone with an account. Change a role to let someone into this dashboard."
-        actions={
-          <Button onClick={() => setOpenCreate(true)}>+ Invite member</Button>
-        }
+        actions={<Button onClick={() => setOpenCreate(true)}>+ Invite member</Button>}
       />
 
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
@@ -150,9 +137,7 @@ export default function StaffPage() {
         {loading ? (
           <Loader />
         ) : items.length === 0 ? (
-          <div className="p-8 text-center text-sm text-fg-muted">
-            No users.
-          </div>
+          <div className="p-8 text-center text-sm text-fg-muted">No users.</div>
         ) : (
           <>
             {/* Below md each account becomes a card: six columns, two of them
@@ -173,9 +158,7 @@ export default function StaffPage() {
                       className="!w-auto !py-1 !text-xs"
                       aria-label={`Role for ${u.email}`}
                       value={u.role}
-                      onChange={(e) =>
-                        changeRole(u._id, e.target.value as UserRole)
-                      }
+                      onChange={(e) => changeRole(u._id, e.target.value as UserRole)}
                     >
                       <option value="customer">Customer</option>
                       <option value="staff">Staff</option>
@@ -194,57 +177,50 @@ export default function StaffPage() {
             </ul>
 
             <div className="hidden overflow-x-auto md:block">
-            <table className="min-w-[720px] w-full text-sm">
-              <thead className="bg-white text-left text-xs text-fg-soft">
-                <tr>
-                  <th className="px-4 py-3">Email</th>
-                  <th className="px-4 py-3">Name</th>
-                  <th className="px-4 py-3">Phone</th>
-                  <th className="px-4 py-3">Role</th>
-                  <th className="px-4 py-3">Joined</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((u) => (
-                  <tr
-                    key={u._id}
-                    className="border-t border-line bg-white"
-                  >
-                    <td className="px-4 py-3 font-medium">{u.email}</td>
-                    <td className="px-4 py-3 text-fg-soft">{u.name || "—"}</td>
-                    <td className="px-4 py-3 text-fg-soft">
-                      {u.phone || "—"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <Select
-                        className="!w-auto !py-1 !text-xs"
-                        value={u.role}
-                        onChange={(e) =>
-                          changeRole(u._id, e.target.value as UserRole)
-                        }
-                      >
-                        <option value="customer">Customer</option>
-                        <option value="staff">Staff</option>
-                        <option value="admin">Admin</option>
-                      </Select>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-fg-muted">
-                      {formatDateTime(u.createdAt)}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => remove(u)}
-                        className="text-xs text-red-600 underline"
-                      >
-                        Remove
-                      </button>
-                    </td>
+              <table className="min-w-[720px] w-full text-sm">
+                <thead className="bg-white text-left text-xs text-fg-soft">
+                  <tr>
+                    <th className="px-4 py-3">Email</th>
+                    <th className="px-4 py-3">Name</th>
+                    <th className="px-4 py-3">Phone</th>
+                    <th className="px-4 py-3">Role</th>
+                    <th className="px-4 py-3">Joined</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {items.map((u) => (
+                    <tr key={u._id} className="border-t border-line bg-white">
+                      <td className="px-4 py-3 font-medium">{u.email}</td>
+                      <td className="px-4 py-3 text-fg-soft">{u.name || "—"}</td>
+                      <td className="px-4 py-3 text-fg-soft">{u.phone || "—"}</td>
+                      <td className="px-4 py-3">
+                        <Select
+                          className="!w-auto !py-1 !text-xs"
+                          value={u.role}
+                          onChange={(e) => changeRole(u._id, e.target.value as UserRole)}
+                        >
+                          <option value="customer">Customer</option>
+                          <option value="staff">Staff</option>
+                          <option value="admin">Admin</option>
+                        </Select>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-fg-muted">
+                        {formatDateTime(u.createdAt)}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => remove(u)}
+                          className="text-xs text-red-600 underline"
+                        >
+                          Remove
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </>
         )}
@@ -273,25 +249,19 @@ export default function StaffPage() {
                   <Input
                     type="email"
                     value={draft.email}
-                    onChange={(e) =>
-                      setDraft({ ...draft, email: e.target.value })
-                    }
+                    onChange={(e) => setDraft({ ...draft, email: e.target.value })}
                   />
                 </FieldLabel>
                 <FieldLabel label="Name">
                   <Input
                     value={draft.name}
-                    onChange={(e) =>
-                      setDraft({ ...draft, name: e.target.value })
-                    }
+                    onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                   />
                 </FieldLabel>
                 <FieldLabel label="Phone">
                   <Input
                     value={draft.phone}
-                    onChange={(e) =>
-                      setDraft({ ...draft, phone: e.target.value })
-                    }
+                    onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
                   />
                 </FieldLabel>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -313,9 +283,7 @@ export default function StaffPage() {
                     <Input
                       type="text"
                       value={draft.password}
-                      onChange={(e) =>
-                        setDraft({ ...draft, password: e.target.value })
-                      }
+                      onChange={(e) => setDraft({ ...draft, password: e.target.value })}
                       placeholder="min 6 chars"
                     />
                   </FieldLabel>
@@ -323,11 +291,7 @@ export default function StaffPage() {
                 {error && <p className="text-sm text-red-600">{error}</p>}
               </div>
               <div className="mt-6 flex justify-end gap-2">
-                <Button
-                  variant="ghost"
-                  onClick={() => setOpenCreate(false)}
-                  disabled={busy}
-                >
+                <Button variant="ghost" onClick={() => setOpenCreate(false)} disabled={busy}>
                   Cancel
                 </Button>
                 <Button

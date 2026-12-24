@@ -32,9 +32,7 @@ import { CHOTOPAA_MOUNT, createChotopaaRouter } from "./chotopaa/router.js";
 
 const require = createRequire(import.meta.url);
 
-type MiddlewareFactory<TOptions = Record<string, unknown>> = (
-  options?: TOptions,
-) => RequestHandler;
+type MiddlewareFactory<TOptions = Record<string, unknown>> = (options?: TOptions) => RequestHandler;
 
 type HelmetOptions = {
   crossOriginResourcePolicy?: boolean;
@@ -59,8 +57,7 @@ const rateLimitModule = require("express-rate-limit") as {
   default?: MiddlewareFactory<RateLimitOptions>;
   rateLimit?: MiddlewareFactory<RateLimitOptions>;
 } & MiddlewareFactory<RateLimitOptions>;
-const rateLimit =
-  rateLimitModule.default ?? rateLimitModule.rateLimit ?? rateLimitModule;
+const rateLimit = rateLimitModule.default ?? rateLimitModule.rateLimit ?? rateLimitModule;
 
 function parseAllowedOrigins(): Array<string | RegExp> {
   const configured = env.CORS_ORIGIN.split(",")
@@ -90,7 +87,7 @@ export interface CreateAppOptions {
 export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
   const isProduction = process.env.NODE_ENV === "production";
-  
+
   // Important for Vercel and other proxies
   app.set("trust proxy", 1);
 
@@ -100,32 +97,32 @@ export function createApp(options: CreateAppOptions = {}): Express {
   // ChotoPaa's read API answers its own storefront origins (src/chotopaa),
   // so GamersKit's CORS list is neither widened nor applied there.
   const gamerskitCors = cors({
-      origin: (origin, callback) => {
-        // Allow requests with no origin (like mobile apps or curl)
-        if (!origin) return callback(null, true);
-        
-        const cleanOrigin = origin.replace(/\/+$/, "");
-        const allowed = allowedOrigins.some((allowedOrigin) =>
-          typeof allowedOrigin === "string"
-            ? allowedOrigin === cleanOrigin
-            : allowedOrigin.test(cleanOrigin),
-        );
+    origin: (origin, callback) => {
+      // Allow requests with no origin (like mobile apps or curl)
+      if (!origin) return callback(null, true);
 
-        if (allowed || (!isProduction && cleanOrigin.endsWith(".vercel.app"))) {
-          callback(null, true);
-        } else if (!isProduction) {
-          console.warn(`[cors] Rejected origin: ${origin}`);
-          callback(null, false);
-        } else {
-          callback(null, false);
-        }
-      },
-      credentials: true,
-      methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-      allowedHeaders: ["Authorization", "Content-Type", "X-Requested-With", "Accept"],
-      optionsSuccessStatus: 204,
-      preflightContinue: false,
-    });
+      const cleanOrigin = origin.replace(/\/+$/, "");
+      const allowed = allowedOrigins.some((allowedOrigin) =>
+        typeof allowedOrigin === "string"
+          ? allowedOrigin === cleanOrigin
+          : allowedOrigin.test(cleanOrigin),
+      );
+
+      if (allowed || (!isProduction && cleanOrigin.endsWith(".vercel.app"))) {
+        callback(null, true);
+      } else if (!isProduction) {
+        console.warn(`[cors] Rejected origin: ${origin}`);
+        callback(null, false);
+      } else {
+        callback(null, false);
+      }
+    },
+    credentials: true,
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Authorization", "Content-Type", "X-Requested-With", "Accept"],
+    optionsSuccessStatus: 204,
+    preflightContinue: false,
+  });
   app.use((req, res, next) => {
     if (req.path.startsWith(`${CHOTOPAA_MOUNT}/`)) {
       next();
@@ -135,10 +132,12 @@ export function createApp(options: CreateAppOptions = {}): Express {
   });
 
   // 2) Security headers.
-  app.use(helmet({ 
-    crossOriginResourcePolicy: false,
-    crossOriginOpenerPolicy: false,
-  }));
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: false,
+      crossOriginOpenerPolicy: false,
+    }),
+  );
 
   // 3) Body parsing. JSON only: another website can make a signed-in admin's
   // browser post a form here, but it cannot send JSON.

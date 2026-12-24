@@ -19,7 +19,12 @@ export default defineTool({
     type: "object",
     properties: {
       query: { type: "string", description: "Search text, e.g. 'g102' or 'logitech mouse'." },
-      limit: { type: "integer", minimum: 1, maximum: 25, description: "Max products to return. Default 10." },
+      limit: {
+        type: "integer",
+        minimum: 1,
+        maximum: 25,
+        description: "Max products to return. Default 10.",
+      },
     },
     required: ["query"],
     additionalProperties: false,
@@ -35,7 +40,9 @@ export default defineTool({
         ambiguous: total > 1,
         products: items,
         ...(total > items.length
-          ? { note: `${total - items.length} more matches not shown; ask the admin to be more specific.` }
+          ? {
+              note: `${total - items.length} more matches not shown; ask the admin to be more specific.`,
+            }
           : {}),
       },
     };

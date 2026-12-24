@@ -39,10 +39,7 @@ export function IconPicker({
       </legend>
 
       <div className="flex flex-wrap items-center gap-4">
-        <CategoryIcon
-          category={{ name: name || "?", icon: value, image }}
-          className="h-16 w-16"
-        />
+        <CategoryIcon category={{ name: name || "?", icon: value, image }} className="h-16 w-16" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium" aria-live="polite">
             {status}
@@ -61,7 +58,8 @@ export function IconPicker({
                 if (info && typeof info === "object" && info.secure_url) {
                   onChange(info.secure_url);
                 }
-              }}>
+              }}
+            >
               {({ open }) => (
                 <Button type="button" variant="secondary" size="sm" onClick={() => open()}>
                   <Upload size={14} className="mr-1.5" /> Upload
@@ -89,7 +87,8 @@ export function IconPicker({
               value === key
                 ? "bg-foreground text-background"
                 : "text-fg-soft hover:bg-bg-soft hover:text-foreground",
-            )}>
+            )}
+          >
             <Icon size={22} strokeWidth={1.6} />
             <span className="max-w-full truncate">{label}</span>
           </button>

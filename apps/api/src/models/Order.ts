@@ -25,11 +25,7 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
  * returned parcel is money that came back, so it belongs here alongside
  * cancelled and refunded.
  */
-export const NON_REVENUE_ORDER_STATUSES: OrderStatus[] = [
-  "cancelled",
-  "refunded",
-  "returned",
-];
+export const NON_REVENUE_ORDER_STATUSES: OrderStatus[] = ["cancelled", "refunded", "returned"];
 
 /** Statuses an order can no longer move on from. */
 export const TERMINAL_ORDER_STATUSES: OrderStatus[] = [
@@ -254,5 +250,4 @@ OrderSchema.index({ total: -1, createdAt: -1 });
 // Backs "parcels that need you" on the admin order list.
 OrderSchema.index({ "courier.status": 1, status: 1 });
 
-export const OrderModel =
-  mongoose.models.Order ?? mongoose.model("Order", OrderSchema);
+export const OrderModel = mongoose.models.Order ?? mongoose.model("Order", OrderSchema);

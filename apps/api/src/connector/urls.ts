@@ -24,5 +24,4 @@ export function publicApiUrl(): string {
 export const issuerUrl = () => `${publicApiUrl()}${CONNECTOR_MOUNT}`;
 /** What an admin pastes into Claude. Sign-in only works if it matches exactly. */
 export const connectorUrl = () => `${issuerUrl()}/mcp`;
-export const resourceMetadataUrl = () =>
-  `${issuerUrl()}/.well-known/oauth-protected-resource`;
+export const resourceMetadataUrl = () => `${issuerUrl()}/.well-known/oauth-protected-resource`;

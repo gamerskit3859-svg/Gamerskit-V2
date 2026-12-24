@@ -51,16 +51,14 @@ function resolveApiBase(): string {
   }
 
   const candidates = [
-    process.env.NEXT_PUBLIC_API_URL ??
-      "",
+    process.env.NEXT_PUBLIC_API_URL ?? "",
     process.env.NEXT_PUBLIC_API_BASE_URL ?? "",
     process.env.API_URL ?? "",
   ]
     .map((value) => value.trim().replace(/\/+$/, ""))
     .filter(Boolean);
   const isVercelProd =
-    process.env.VERCEL_ENV === "production" ||
-    process.env.VERCEL_ENV === "preview";
+    process.env.VERCEL_ENV === "production" || process.env.VERCEL_ENV === "preview";
   const isDeployedBrowser =
     typeof window !== "undefined" &&
     !["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
@@ -69,8 +67,7 @@ function resolveApiBase(): string {
 
   if (isVercelProd || isDeployedBrowser) {
     return (
-      candidates.find((value) => !isLocalhost(value)) ||
-      "https://gamerskit-backend.vercel.app"
+      candidates.find((value) => !isLocalhost(value)) || "https://gamerskit-backend.vercel.app"
     );
   }
 
@@ -99,7 +96,9 @@ export interface StockBoard {
   /** Ordered but not handed to the courier yet. */
   notSent: UnitTally;
   /** Orders that came back and nobody has said where the items went. */
-  returns: Array<Pick<Order, "_id" | "orderNumber" | "status" | "items"> & { customer?: { name?: string } }>;
+  returns: Array<
+    Pick<Order, "_id" | "orderNumber" | "status" | "items"> & { customer?: { name?: string } }
+  >;
 }
 
 export interface StockMove {
@@ -308,18 +307,14 @@ async function request<T>(
   if (!(init?.body instanceof FormData)) {
     headers.set("content-type", "application/json");
   }
-  const authToken =
-    init?.token && init.token !== "cookie-session" ? init.token : storedAuthToken();
+  const authToken = init?.token && init.token !== "cookie-session" ? init.token : storedAuthToken();
   if (authToken && !headers.has("authorization")) {
     headers.set("authorization", `Bearer ${authToken}`);
   }
   const cache = init?.cache ?? "no-store";
   const timeoutMs = init?.timeoutMs ?? 12_000;
-  const controller =
-    !init?.signal && timeoutMs > 0 ? new AbortController() : null;
-  const timeoutId = controller
-    ? setTimeout(() => controller.abort(), timeoutMs)
-    : null;
+  const controller = !init?.signal && timeoutMs > 0 ? new AbortController() : null;
+  const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, {
@@ -393,14 +388,25 @@ const qs = (params: Record<string, unknown>) => {
 export const api = {
   // === Public ===
   listProducts: (params: ShopProductListParams = {}) =>
-    request<{ items: Product[]; total: number; page: number; limit: number; totalPages: number; hasMore: boolean }>(`/api/products${qs(params)}`, {
+    request<{
+      items: Product[];
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+      hasMore: boolean;
+    }>(`/api/products${qs(params)}`, {
       cache: "no-store",
     }),
   listProductsFresh: (params: ProductListParams = {}) =>
-    request<{ items: Product[]; total: number; page: number; limit: number; totalPages: number; hasMore: boolean }>(
-      `/api/products${qs(params)}`,
-      { cache: "no-store" },
-    ),
+    request<{
+      items: Product[];
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+      hasMore: boolean;
+    }>(`/api/products${qs(params)}`, { cache: "no-store" }),
   /** What to offer with these products; never one of the products themselves. */
   listAddOns: (productIds: string[]) =>
     request<{ items: Product[] }>(`/api/products/add-ons${qs({ ids: productIds.join(",") })}`, {
@@ -456,10 +462,9 @@ export const api = {
       cache: "no-store",
     }),
   validateCoupon: (code: string, subtotal: number) =>
-    request<{ coupon: { code: string; type: "percent" | "fixed"; value: number; discount: number } }>(
-      `/api/coupons/validate`,
-      { method: "POST", body: JSON.stringify({ code, subtotal }) },
-    ),
+    request<{
+      coupon: { code: string; type: "percent" | "fixed"; value: number; discount: number };
+    }>(`/api/coupons/validate`, { method: "POST", body: JSON.stringify({ code, subtotal }) }),
 
   // === Customer auth ===
   register: (body: { email: string; password: string; name?: string; phone?: string }) =>
@@ -592,10 +597,11 @@ export const api = {
     request<UnpaidParcels>(`/api/admin/steadfast/payouts/unpaid`, { token }),
   /** Matches a few unchecked payouts; call again while any remain. */
   checkNewPayouts: (token: string) =>
-    request<{ checked: number; remaining: number }>(
-      `/api/admin/steadfast/payouts/check-new`,
-      { method: "POST", token, timeoutMs: 5 * 60_000 },
-    ),
+    request<{ checked: number; remaining: number }>(`/api/admin/steadfast/payouts/check-new`, {
+      method: "POST",
+      token,
+      timeoutMs: 5 * 60_000,
+    }),
   checkPayout: (id: string, status: string | undefined, token: string) =>
     request<{ parcels: CourierPayoutParcel[]; problems: number }>(
       `/api/admin/steadfast/payouts/${encodeURIComponent(id)}/check`,
@@ -634,20 +640,19 @@ export const api = {
       { method: "POST", body: JSON.stringify(access ? { access } : {}) },
     ),
   getSteadfastWebhook: (token: string) =>
-    request<{ token: string; lastMessageAt: string | null }>(
-      `/api/admin/steadfast/webhook`,
-      { token },
-    ),
+    request<{ token: string; lastMessageAt: string | null }>(`/api/admin/steadfast/webhook`, {
+      token,
+    }),
   /**
    * Sync one order's courier status and persist it. The returned `order` is the
    * saved document — callers should replace their copy with it rather than
    * patching local state, otherwise the status reverts on the next reload.
    */
   syncCourierStatus: (orderId: string, token: string) =>
-    request<SteadfastStatusResponse>(
-      `/api/admin/steadfast/orders/${orderId}/sync`,
-      { method: "POST", token },
-    ),
+    request<SteadfastStatusResponse>(`/api/admin/steadfast/orders/${orderId}/sync`, {
+      method: "POST",
+      token,
+    }),
   /** Sync many orders in one request. Runs sequentially server-side. */
   bulkSyncCourierStatus: (orderIds: string[], token: string) =>
     request<SteadfastBulkSyncResponse>(`/api/admin/steadfast/orders/bulk-sync`, {
@@ -748,10 +753,14 @@ export const api = {
   notifications: (token: string) =>
     request<{ items: NotificationItem[] }>(`/api/admin/notifications`, { token }),
   listProductsAdmin: (params: { page?: number; limit?: number }, token: string) =>
-    request<{ items: Product[]; total: number; page: number; limit: number; totalPages: number; hasMore: boolean }>(
-      `/api/products/admin/all${qs(params)}`,
-      { token, cache: "no-store" },
-    ),
+    request<{
+      items: Product[];
+      total: number;
+      page: number;
+      limit: number;
+      totalPages: number;
+      hasMore: boolean;
+    }>(`/api/products/admin/all${qs(params)}`, { token, cache: "no-store" }),
   getProductAdmin: (id: string, token: string) =>
     request<{ item: Product }>(`/api/products/admin/item/${id}`, {
       token,
@@ -761,10 +770,7 @@ export const api = {
   /** Every product with its stock, sales and what still has to be sent. */
   stockBoard: (token: string) =>
     request<StockBoard>(`/api/admin/stock`, { token, cache: "no-store" }),
-  adjustStock: (
-    body: StockUnitRef & ({ change: number } | { to: number }),
-    token: string,
-  ) =>
+  adjustStock: (body: StockUnitRef & ({ change: number } | { to: number }), token: string) =>
     request<{ item: StockProduct }>(`/api/admin/stock/adjust`, {
       method: "POST",
       body: JSON.stringify(body),
@@ -883,7 +889,13 @@ export const api = {
   users: (params: { role?: UserRole | "all"; q?: string }, token: string) =>
     request<{ items: AdminUserSummary[] }>(`/api/admin/users${qs(params)}`, { token }),
   createUser: (
-    body: { email: string; password: string; name?: string; phone?: string; role: "staff" | "admin" },
+    body: {
+      email: string;
+      password: string;
+      name?: string;
+      phone?: string;
+      role: "staff" | "admin";
+    },
     token: string,
   ) =>
     request<{ item: AdminUserSummary }>(`/api/admin/users`, {
@@ -891,7 +903,11 @@ export const api = {
       body: JSON.stringify(body),
       token,
     }),
-  updateUser: (id: string, body: Partial<AdminUserSummary> & { password?: string }, token: string) =>
+  updateUser: (
+    id: string,
+    body: Partial<AdminUserSummary> & { password?: string },
+    token: string,
+  ) =>
     request<{ item: AdminUserSummary }>(`/api/admin/users/${id}`, {
       method: "PATCH",
       body: JSON.stringify(body),
@@ -927,32 +943,27 @@ export const api = {
       cache: "no-store",
     }),
   listContactChannelsAdmin: (token: string) =>
-    request<{ items: ContactChannelAdmin[] }>(
-      `/api/settings/contact-channels/admin/all`,
-      { token },
-    ),
+    request<{ items: ContactChannelAdmin[] }>(`/api/settings/contact-channels/admin/all`, {
+      token,
+    }),
   createContactChannel: (body: ContactChannelInput, token: string) =>
     request<{ item: ContactChannelAdmin }>(`/api/settings/contact-channels`, {
       method: "POST",
       body: JSON.stringify(body),
       token,
     }),
-  updateContactChannel: (
-    id: string,
-    body: Partial<ContactChannelInput>,
-    token: string,
-  ) =>
-    request<{ item: ContactChannelAdmin }>(
-      `/api/settings/contact-channels/${id}`,
-      { method: "PATCH", body: JSON.stringify(body), token },
-    ),
+  updateContactChannel: (id: string, body: Partial<ContactChannelInput>, token: string) =>
+    request<{ item: ContactChannelAdmin }>(`/api/settings/contact-channels/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+      token,
+    }),
   deleteContactChannel: (id: string, token: string) =>
     request<void>(`/api/settings/contact-channels/${id}`, {
       method: "DELETE",
       token,
     }),
-  getHomeMedia: () =>
-    request<HomeMedia>(`/api/settings/home-media`, { cache: "no-store" }),
+  getHomeMedia: () => request<HomeMedia>(`/api/settings/home-media`, { cache: "no-store" }),
   getHomeMediaAdmin: (token: string) =>
     request<HomeMedia>(`/api/settings/home-media/admin`, { token }),
   saveOfferPosition: (offerPosition: OfferPosition, token: string) =>
@@ -973,11 +984,7 @@ export const api = {
       body: JSON.stringify(body),
       token,
     }),
-  updateOfferBanner: (
-    id: string,
-    body: Partial<OfferBannerInput>,
-    token: string,
-  ) =>
+  updateOfferBanner: (id: string, body: Partial<OfferBannerInput>, token: string) =>
     request<{ item: OfferBannerItem }>(`/api/settings/shop-banners/${id}`, {
       method: "PATCH",
       body: JSON.stringify(body),
@@ -988,10 +995,7 @@ export const api = {
       method: "DELETE",
       token,
     }),
-  reorderOfferBanners: (
-    order: Array<{ id: string; order: number }>,
-    token: string,
-  ) =>
+  reorderOfferBanners: (order: Array<{ id: string; order: number }>, token: string) =>
     request<{ items: OfferBannerItem[] }>(`/api/settings/shop-banners/reorder`, {
       method: "POST",
       body: JSON.stringify({ order }),
@@ -1000,7 +1004,17 @@ export const api = {
   listHeroImagesAdmin: (token: string) =>
     request<{ items: HeroImageItem[] }>(`/api/hero-images/admin/all`, { token }),
   createHeroImage: (
-    body: { imageUrl: string; mediaUrl?: string; mediaType?: "image" | "video"; publicId: string; order?: number; isActive?: boolean; title?: string; subtitle?: string; link?: string },
+    body: {
+      imageUrl: string;
+      mediaUrl?: string;
+      mediaType?: "image" | "video";
+      publicId: string;
+      order?: number;
+      isActive?: boolean;
+      title?: string;
+      subtitle?: string;
+      link?: string;
+    },
     token: string,
   ) =>
     request<{ item: HeroImageItem }>(`/api/hero-images`, {
@@ -1010,7 +1024,16 @@ export const api = {
     }),
   updateHeroImage: (
     id: string,
-    body: Partial<{ imageUrl: string; mediaUrl: string; mediaType: "image" | "video"; order: number; isActive: boolean; title: string; subtitle: string; link: string }>,
+    body: Partial<{
+      imageUrl: string;
+      mediaUrl: string;
+      mediaType: "image" | "video";
+      order: number;
+      isActive: boolean;
+      title: string;
+      subtitle: string;
+      link: string;
+    }>,
     token: string,
   ) =>
     request<{ item: HeroImageItem }>(`/api/hero-images/${id}`, {
@@ -1020,10 +1043,7 @@ export const api = {
     }),
   deleteHeroImage: (id: string, token: string) =>
     request<void>(`/api/hero-images/${id}`, { method: "DELETE", token }),
-  reorderHeroImages: (
-    order: Array<{ id: string; order: number }>,
-    token: string,
-  ) =>
+  reorderHeroImages: (order: Array<{ id: string; order: number }>, token: string) =>
     request<{ items: HeroImageItem[] }>(`/api/hero-images/reorder`, {
       method: "POST",
       body: JSON.stringify({ order }),
@@ -1032,8 +1052,7 @@ export const api = {
 
   // === Portfolio CMS (hidden) ===
   // Video uploads are large, so they opt out of the default 12s request timeout.
-  getGoobliqueHero: () =>
-    request<GoobliqueHero>(`/api/v1/gooblique/hero`, { cache: "no-store" }),
+  getGoobliqueHero: () => request<GoobliqueHero>(`/api/v1/gooblique/hero`, { cache: "no-store" }),
   updateGoobliqueHero: (body: FormData, token: string) =>
     request<GoobliqueHero>(`/api/v1/gooblique/hero`, {
       method: "PUT",
@@ -1064,10 +1083,7 @@ export const api = {
       method: "DELETE",
       token,
     }),
-  reorderDemoVideos: (
-    order: Array<{ id: string; order: number }>,
-    token: string,
-  ) =>
+  reorderDemoVideos: (order: Array<{ id: string; order: number }>, token: string) =>
     request<{ items: DemoVideoItem[] }>(`/api/v1/gooblique/demo-videos/reorder`, {
       method: "POST",
       body: JSON.stringify({ order }),

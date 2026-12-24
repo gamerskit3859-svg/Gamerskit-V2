@@ -47,7 +47,6 @@ const MonthlyExpenseSchema = new Schema(
   { timestamps: true },
 );
 
-export const ExpenseModel =
-  mongoose.models.Expense ?? mongoose.model("Expense", ExpenseSchema);
+export const ExpenseModel = mongoose.models.Expense ?? mongoose.model("Expense", ExpenseSchema);
 export const MonthlyExpenseModel =
   mongoose.models.MonthlyExpense ?? mongoose.model("MonthlyExpense", MonthlyExpenseSchema);

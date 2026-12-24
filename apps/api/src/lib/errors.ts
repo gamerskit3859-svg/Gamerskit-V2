@@ -39,8 +39,7 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
 
   // Only include the stack trace in non-production environments.
   const isProd = process.env.NODE_ENV === "production";
-  const stack =
-    !isProd && err instanceof Error && err.stack ? err.stack.split("\n") : undefined;
+  const stack = !isProd && err instanceof Error && err.stack ? err.stack.split("\n") : undefined;
 
   res.status(status).json({
     // An unforeseen error may name tables or addresses; people only need to

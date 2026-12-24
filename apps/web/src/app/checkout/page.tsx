@@ -19,12 +19,7 @@ import {
 } from "@/lib/tracking";
 import { api, apiErrorMessage } from "@/lib/api";
 import { getOrderDeliveryCharge } from "@/lib/delivery";
-import {
-  Button,
-  LinkButton,
-  Section,
-  Textarea,
-} from "@/components/ui";
+import { Button, LinkButton, Section, Textarea } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { allLocation } from "@/static/Location";
 
@@ -70,7 +65,9 @@ function asciiDigits(value: string) {
 
 /** A Bangladeshi mobile number as 01XXXXXXXXX, or null if it isn't one. */
 function mobileNumber(value: string) {
-  const digits = asciiDigits(value).replace(/\D/g, "").replace(/^(00)?88(?=01)/, "");
+  const digits = asciiDigits(value)
+    .replace(/\D/g, "")
+    .replace(/^(00)?88(?=01)/, "");
   return /^01[3-9]\d{8}$/.test(digits) ? digits : null;
 }
 
@@ -131,10 +128,7 @@ export default function CheckoutPage() {
     [locations, form.district],
   );
 
-  const thanas = useMemo(
-    () => selectedDistrict?.thana.filter(Boolean) || [],
-    [selectedDistrict],
-  );
+  const thanas = useMemo(() => selectedDistrict?.thana.filter(Boolean) || [], [selectedDistrict]);
 
   useEffect(() => {
     if (lines.length === 0) return;
@@ -159,9 +153,7 @@ export default function CheckoutPage() {
   if (lines.length === 0 && !success) {
     return (
       <Section width="narrow" spacing="lg" className="!max-w-2xl text-center">
-        <h1 className="heading text-[clamp(36px,5vw,64px)] leading-[1.06]">
-          Your bag is empty.
-        </h1>
+        <h1 className="heading text-[clamp(36px,5vw,64px)] leading-[1.06]">Your bag is empty.</h1>
 
         <LinkButton href="/shop" className="mt-6">
           Browse shop
@@ -182,12 +174,9 @@ export default function CheckoutPage() {
       : Math.min(coupon.value, subtotal);
   const total = Math.max(0, subtotal + deliveryCharge - discount);
   const itemCount = lines.reduce((sum, line) => sum + line.quantity, 0);
-  const isMobilePayment =
-    form.paymentMethod === "bkash" || form.paymentMethod === "nagad";
+  const isMobilePayment = form.paymentMethod === "bkash" || form.paymentMethod === "nagad";
   const paidAmount =
-    isMobilePayment && form.paymentType === "full"
-      ? total
-      : Number(form.paidAmount || 0);
+    isMobilePayment && form.paymentType === "full" ? total : Number(form.paidAmount || 0);
   const dueAmount = isMobilePayment ? Math.max(0, total - paidAmount) : total;
   const phone = mobileNumber(form.phone);
   const senderNumber = mobileNumber(form.senderNumber);
@@ -199,14 +188,11 @@ export default function CheckoutPage() {
       form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())
         ? "Check the email address, or leave it empty."
         : undefined,
-    address:
-      form.address.trim().length < 5 ? "Enter your house, road and area." : undefined,
+    address: form.address.trim().length < 5 ? "Enter your house, road and area." : undefined,
     district: form.district ? undefined : "Choose your district.",
     thana: form.thana ? undefined : "Choose your thana.",
     paidAmount:
-      isMobilePayment &&
-      form.paymentType === "partial" &&
-      !(paidAmount > 0 && paidAmount < total)
+      isMobilePayment && form.paymentType === "partial" && !(paidAmount > 0 && paidAmount < total)
         ? `Enter an amount between ৳1 and ${formatBDT(total - 1)}.`
         : undefined,
     senderNumber:
@@ -256,41 +242,39 @@ export default function CheckoutPage() {
       const browserMeta = getBrowserMeta();
       const cartLines = [...lines];
 
-      const { order, eventId } = await api.createOrder(
-        {
-          customer: {
-            name: form.name.trim(),
-            phone: phone ?? form.phone,
-            email: form.email.trim() || undefined,
-            address: form.address.trim(),
-            district: form.district,
-            thana: form.thana,
-          },
-          items: lines.map((l) => ({
-            productId: l.productId,
-            title: l.title,
-            image: l.image,
-            unitPrice: l.unitPrice,
-            quantity: l.quantity,
-            selectedVariants: l.selectedVariants,
-            variantSku: l.variantSku,
-            variantPrice: l.unitPrice,
-          })),
-          shippingFee: deliveryCharge,
-          discount,
-          couponCode: coupon?.code,
-          advance: isMobilePayment ? paidAmount : 0,
-          paymentMethod: form.paymentMethod,
-          paymentType: isMobilePayment ? form.paymentType : null,
-          paidAmount: isMobilePayment ? paidAmount : 0,
-          dueAmount: isMobilePayment ? dueAmount : total,
-          senderNumber: isMobilePayment ? senderNumber : null,
-          source: "storefront",
-          notes: form.notes,
-          eventId: purchaseEventId,
-          ...browserMeta,
+      const { order, eventId } = await api.createOrder({
+        customer: {
+          name: form.name.trim(),
+          phone: phone ?? form.phone,
+          email: form.email.trim() || undefined,
+          address: form.address.trim(),
+          district: form.district,
+          thana: form.thana,
         },
-      );
+        items: lines.map((l) => ({
+          productId: l.productId,
+          title: l.title,
+          image: l.image,
+          unitPrice: l.unitPrice,
+          quantity: l.quantity,
+          selectedVariants: l.selectedVariants,
+          variantSku: l.variantSku,
+          variantPrice: l.unitPrice,
+        })),
+        shippingFee: deliveryCharge,
+        discount,
+        couponCode: coupon?.code,
+        advance: isMobilePayment ? paidAmount : 0,
+        paymentMethod: form.paymentMethod,
+        paymentType: isMobilePayment ? form.paymentType : null,
+        paidAmount: isMobilePayment ? paidAmount : 0,
+        dueAmount: isMobilePayment ? dueAmount : total,
+        senderNumber: isMobilePayment ? senderNumber : null,
+        source: "storefront",
+        notes: form.notes,
+        eventId: purchaseEventId,
+        ...browserMeta,
+      });
 
       trackPurchase({
         eventId,
@@ -299,8 +283,7 @@ export default function CheckoutPage() {
         items: order.items.map((item) => ({
           id: item.productId ?? `custom-${item.title}`, // same id the server CAPI event sends
           name: item.title,
-          category: cartLines.find((line) => line.productId === item.productId)
-            ?.category,
+          category: cartLines.find((line) => line.productId === item.productId)?.category,
           price: item.unitPrice,
           quantity: item.quantity,
         })),
@@ -327,261 +310,280 @@ export default function CheckoutPage() {
 
   return (
     <>
-    <Section width="narrow" spacing="sm" className="!max-w-[1100px]">
-      <h1 className="heading text-3xl md:text-5xl">Checkout</h1>
-      <a
-        href="#order-summary"
-        className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm text-fg-soft underline underline-offset-4 lg:hidden">
-        {itemCount} item{itemCount === 1 ? "" : "s"}, total {formatBDT(total)}
-      </a>
+      <Section width="narrow" spacing="sm" className="!max-w-[1100px]">
+        <h1 className="heading text-3xl md:text-5xl">Checkout</h1>
+        <a
+          href="#order-summary"
+          className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm text-fg-soft underline underline-offset-4 lg:hidden"
+        >
+          {itemCount} item{itemCount === 1 ? "" : "s"}, total {formatBDT(total)}
+        </a>
 
-      <form
-        noValidate
-        onSubmit={handleSubmit}
-        className="mt-4 grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-10">
-        <div className="grid gap-8">
-          <section aria-labelledby="delivery-heading" className="grid gap-4">
-            <h2 id="delivery-heading" className="heading text-lg">Delivery details</h2>
-            <Field
-              id="name"
-              label="Full name"
-              autoComplete="name"
-              value={form.name}
-              error={errors.name}
-              onChange={(name) => update({ name })}
-            />
-            <div className="grid gap-4 sm:grid-cols-2">
+        <form
+          noValidate
+          onSubmit={handleSubmit}
+          className="mt-4 grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-10"
+        >
+          <div className="grid gap-8">
+            <section aria-labelledby="delivery-heading" className="grid gap-4">
+              <h2 id="delivery-heading" className="heading text-lg">
+                Delivery details
+              </h2>
               <Field
-                id="phone"
-                label="Mobile number"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                placeholder="01XXXXXXXXX"
-                value={form.phone}
-                error={errors.phone}
-                onChange={(value) => update({ phone: value })}
+                id="name"
+                label="Full name"
+                autoComplete="name"
+                value={form.name}
+                error={errors.name}
+                onChange={(name) => update({ name })}
               />
-              <Field
-                id="email"
-                label="Email (optional)"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                value={form.email}
-                error={errors.email}
-                onChange={(email) => update({ email })}
-              />
-            </div>
-            <Field
-              id="address"
-              label="Address"
-              autoComplete="street-address"
-              placeholder="House, road, area"
-              value={form.address}
-              error={errors.address}
-              onChange={(address) => update({ address })}
-            />
-            <div className="grid grid-cols-2 gap-3 sm:gap-4">
-              <Choice
-                id="district"
-                label="District"
-                placeholder="Choose district"
-                options={locations.map((item) => item.district)}
-                value={form.district}
-                error={errors.district}
-                onChange={(district) => update({ district, thana: "" })}
-              />
-              <Choice
-                id="thana"
-                label="Thana"
-                placeholder="Choose thana"
-                options={thanas}
-                value={form.thana}
-                error={errors.thana}
-                disabled={!form.district}
-                onChange={(thana) => update({ thana })}
-              />
-            </div>
-            <label className="grid gap-1.5 text-sm">
-              Order notes (optional)
-              <Textarea
-                rows={2}
-                value={form.notes}
-                onChange={(e) => update({ notes: e.target.value })}
-                className="!text-base lg:!text-sm"
-              />
-            </label>
-          </section>
-
-          <fieldset className="grid gap-3">
-            <legend className="heading mb-3 text-lg">Payment</legend>
-            {PAYMENT_OPTIONS.map((option) => (
-              <label
-                key={option.id}
-                className={cn(
-                  "flex cursor-pointer items-center gap-3 rounded-md border p-4 transition-colors",
-                  form.paymentMethod === option.id ? "border-foreground bg-bg-soft" : "border-line-strong",
-                )}>
-                <input
-                  type="radio"
-                  name="payment"
-                  checked={form.paymentMethod === option.id}
-                  onChange={() =>
-                    update({ paymentMethod: option.id, paymentType: "full", paidAmount: "" })
-                  }
-                  className="h-5 w-5 accent-foreground"
-                />
-                <span>
-                  <span className="block font-medium">{option.label}</span>
-                  <span className="block text-sm text-fg-soft">{option.hint}</span>
-                </span>
-              </label>
-            ))}
-
-            {isMobilePayment && (
-              <div className="grid gap-4 rounded-md bg-bg-soft p-4">
-                <p className="text-sm">
-                  Send the money with {PAYMENT_LABELS[form.paymentMethod]} to{" "}
-                  <strong className="whitespace-nowrap">01303-775977</strong>, then tell us the
-                  number you sent it from.
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  {(["full", "partial"] as PaymentType[]).map((type) => (
-                    <label
-                      key={type}
-                      className={cn(
-                        "flex min-h-11 cursor-pointer items-center gap-2 rounded-md border bg-background px-3 text-sm",
-                        form.paymentType === type ? "border-foreground font-medium" : "border-line-strong",
-                      )}>
-                      <input
-                        type="radio"
-                        name="paymentType"
-                        checked={form.paymentType === type}
-                        onChange={() => update({ paymentType: type, paidAmount: "" })}
-                        className="h-4 w-4 accent-foreground"
-                      />
-                      {type === "full" ? `Full, ${formatBDT(total)}` : "Part of it"}
-                    </label>
-                  ))}
-                </div>
-                {form.paymentType === "partial" && (
-                  <Field
-                    id="paidAmount"
-                    label="Amount sent (৳)"
-                    inputMode="numeric"
-                    value={form.paidAmount}
-                    error={errors.paidAmount}
-                    onChange={(value) =>
-                      update({ paidAmount: asciiDigits(value).replace(/[^\d.]/g, "") })
-                    }
-                  />
-                )}
+              <div className="grid gap-4 sm:grid-cols-2">
                 <Field
-                  id="senderNumber"
-                  label={`Your ${PAYMENT_LABELS[form.paymentMethod]} number`}
+                  id="phone"
+                  label="Mobile number"
                   type="tel"
                   inputMode="tel"
+                  autoComplete="tel"
                   placeholder="01XXXXXXXXX"
-                  value={form.senderNumber}
-                  error={errors.senderNumber}
-                  onChange={(value) => update({ senderNumber: value })}
+                  value={form.phone}
+                  error={errors.phone}
+                  onChange={(value) => update({ phone: value })}
+                />
+                <Field
+                  id="email"
+                  label="Email (optional)"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  value={form.email}
+                  error={errors.email}
+                  onChange={(email) => update({ email })}
                 />
               </div>
-            )}
-          </fieldset>
-        </div>
+              <Field
+                id="address"
+                label="Address"
+                autoComplete="street-address"
+                placeholder="House, road, area"
+                value={form.address}
+                error={errors.address}
+                onChange={(address) => update({ address })}
+              />
+              <div className="grid grid-cols-2 gap-3 sm:gap-4">
+                <Choice
+                  id="district"
+                  label="District"
+                  placeholder="Choose district"
+                  options={locations.map((item) => item.district)}
+                  value={form.district}
+                  error={errors.district}
+                  onChange={(district) => update({ district, thana: "" })}
+                />
+                <Choice
+                  id="thana"
+                  label="Thana"
+                  placeholder="Choose thana"
+                  options={thanas}
+                  value={form.thana}
+                  error={errors.thana}
+                  disabled={!form.district}
+                  onChange={(thana) => update({ thana })}
+                />
+              </div>
+              <label className="grid gap-1.5 text-sm">
+                Order notes (optional)
+                <Textarea
+                  rows={2}
+                  value={form.notes}
+                  onChange={(e) => update({ notes: e.target.value })}
+                  className="!text-base lg:!text-sm"
+                />
+              </label>
+            </section>
 
-        <aside
-          id="order-summary"
-          className="scroll-mt-28 rounded-lg border border-line p-5 lg:sticky lg:top-28 lg:p-6">
-          <div className="flex items-center justify-between">
-            <h2 className="heading text-lg">Your order</h2>
-            <Link href="/cart" className="text-sm text-fg-soft underline underline-offset-4 hover:text-foreground">
-              Edit bag
-            </Link>
+            <fieldset className="grid gap-3">
+              <legend className="heading mb-3 text-lg">Payment</legend>
+              {PAYMENT_OPTIONS.map((option) => (
+                <label
+                  key={option.id}
+                  className={cn(
+                    "flex cursor-pointer items-center gap-3 rounded-md border p-4 transition-colors",
+                    form.paymentMethod === option.id
+                      ? "border-foreground bg-bg-soft"
+                      : "border-line-strong",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="payment"
+                    checked={form.paymentMethod === option.id}
+                    onChange={() =>
+                      update({ paymentMethod: option.id, paymentType: "full", paidAmount: "" })
+                    }
+                    className="h-5 w-5 accent-foreground"
+                  />
+                  <span>
+                    <span className="block font-medium">{option.label}</span>
+                    <span className="block text-sm text-fg-soft">{option.hint}</span>
+                  </span>
+                </label>
+              ))}
+
+              {isMobilePayment && (
+                <div className="grid gap-4 rounded-md bg-bg-soft p-4">
+                  <p className="text-sm">
+                    Send the money with {PAYMENT_LABELS[form.paymentMethod]} to{" "}
+                    <strong className="whitespace-nowrap">01303-775977</strong>, then tell us the
+                    number you sent it from.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(["full", "partial"] as PaymentType[]).map((type) => (
+                      <label
+                        key={type}
+                        className={cn(
+                          "flex min-h-11 cursor-pointer items-center gap-2 rounded-md border bg-background px-3 text-sm",
+                          form.paymentType === type
+                            ? "border-foreground font-medium"
+                            : "border-line-strong",
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="paymentType"
+                          checked={form.paymentType === type}
+                          onChange={() => update({ paymentType: type, paidAmount: "" })}
+                          className="h-4 w-4 accent-foreground"
+                        />
+                        {type === "full" ? `Full, ${formatBDT(total)}` : "Part of it"}
+                      </label>
+                    ))}
+                  </div>
+                  {form.paymentType === "partial" && (
+                    <Field
+                      id="paidAmount"
+                      label="Amount sent (৳)"
+                      inputMode="numeric"
+                      value={form.paidAmount}
+                      error={errors.paidAmount}
+                      onChange={(value) =>
+                        update({ paidAmount: asciiDigits(value).replace(/[^\d.]/g, "") })
+                      }
+                    />
+                  )}
+                  <Field
+                    id="senderNumber"
+                    label={`Your ${PAYMENT_LABELS[form.paymentMethod]} number`}
+                    type="tel"
+                    inputMode="tel"
+                    placeholder="01XXXXXXXXX"
+                    value={form.senderNumber}
+                    error={errors.senderNumber}
+                    onChange={(value) => update({ senderNumber: value })}
+                  />
+                </div>
+              )}
+            </fieldset>
           </div>
 
-          <ul className="mt-4 grid gap-3">
-            {lines.map((l) => (
-              <li key={l.id ?? l.productId} className="flex items-center gap-3">
-                <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-sm bg-bg-soft">
-                  {l.image && (
-                    <Image src={l.image} alt="" fill sizes="56px" className="object-cover" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="heading line-clamp-3 text-[13px] leading-tight">{l.title}</div>
-                  <div className="line-clamp-2 text-xs text-fg-soft">
-                    {[`Qty ${l.quantity}`, ...Object.values(l.selectedVariants ?? {})].join(" · ")}
+          <aside
+            id="order-summary"
+            className="scroll-mt-28 rounded-lg border border-line p-5 lg:sticky lg:top-28 lg:p-6"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="heading text-lg">Your order</h2>
+              <Link
+                href="/cart"
+                className="text-sm text-fg-soft underline underline-offset-4 hover:text-foreground"
+              >
+                Edit bag
+              </Link>
+            </div>
+
+            <ul className="mt-4 grid gap-3">
+              {lines.map((l) => (
+                <li key={l.id ?? l.productId} className="flex items-center gap-3">
+                  <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-sm bg-bg-soft">
+                    {l.image && (
+                      <Image src={l.image} alt="" fill sizes="56px" className="object-cover" />
+                    )}
                   </div>
-                </div>
-                <div className="text-sm font-medium">{formatBDT(l.unitPrice * l.quantity)}</div>
-              </li>
-            ))}
-          </ul>
+                  <div className="min-w-0 flex-1">
+                    <div className="heading line-clamp-3 text-[13px] leading-tight">{l.title}</div>
+                    <div className="line-clamp-2 text-xs text-fg-soft">
+                      {[`Qty ${l.quantity}`, ...Object.values(l.selectedVariants ?? {})].join(
+                        " · ",
+                      )}
+                    </div>
+                  </div>
+                  <div className="text-sm font-medium">{formatBDT(l.unitPrice * l.quantity)}</div>
+                </li>
+              ))}
+            </ul>
 
-          <CouponBox
-            subtotal={subtotal}
-            applied={coupon}
-            discount={discount}
-            onChange={(next) => {
-              setCoupon(next);
-              setError(null);
-            }}
-          />
+            <CouponBox
+              subtotal={subtotal}
+              applied={coupon}
+              discount={discount}
+              onChange={(next) => {
+                setCoupon(next);
+                setError(null);
+              }}
+            />
 
-          <dl className="mt-5 grid gap-2 border-t border-line pt-4 text-sm">
-            <div className="flex justify-between">
-              <dt className="text-fg-soft">Subtotal</dt>
-              <dd>{formatBDT(subtotal)}</dd>
-            </div>
-            {discount > 0 && (
-              <div className="flex justify-between text-emerald-700">
-                <dt>Coupon {coupon?.code}</dt>
-                <dd>−{formatBDT(discount)}</dd>
-              </div>
-            )}
-            <div className="flex justify-between">
-              <dt className="text-fg-soft">Delivery{form.district && ` to ${form.district}`}</dt>
-              <dd>{deliveryCharge === 0 ? "Free" : formatBDT(deliveryCharge)}</dd>
-            </div>
-            <div className="flex justify-between border-t border-line pt-3 text-lg font-semibold">
-              <dt>Total</dt>
-              <dd>{formatBDT(total)}</dd>
-            </div>
-            {isMobilePayment && form.paymentType === "partial" && paidAmount > 0 && paidAmount < total && (
+            <dl className="mt-5 grid gap-2 border-t border-line pt-4 text-sm">
               <div className="flex justify-between">
-                <dt className="text-fg-soft">To pay on delivery</dt>
-                <dd>{formatBDT(dueAmount)}</dd>
+                <dt className="text-fg-soft">Subtotal</dt>
+                <dd>{formatBDT(subtotal)}</dd>
               </div>
-            )}
-          </dl>
+              {discount > 0 && (
+                <div className="flex justify-between text-emerald-700">
+                  <dt>Coupon {coupon?.code}</dt>
+                  <dd>−{formatBDT(discount)}</dd>
+                </div>
+              )}
+              <div className="flex justify-between">
+                <dt className="text-fg-soft">Delivery{form.district && ` to ${form.district}`}</dt>
+                <dd>{deliveryCharge === 0 ? "Free" : formatBDT(deliveryCharge)}</dd>
+              </div>
+              <div className="flex justify-between border-t border-line pt-3 text-lg font-semibold">
+                <dt>Total</dt>
+                <dd>{formatBDT(total)}</dd>
+              </div>
+              {isMobilePayment &&
+                form.paymentType === "partial" &&
+                paidAmount > 0 &&
+                paidAmount < total && (
+                  <div className="flex justify-between">
+                    <dt className="text-fg-soft">To pay on delivery</dt>
+                    <dd>{formatBDT(dueAmount)}</dd>
+                  </div>
+                )}
+            </dl>
 
-          {error && (
-            <p role="alert" className="mt-4 text-sm text-red-600">
-              The order wasn&apos;t placed. {error}
+            {error && (
+              <p role="alert" className="mt-4 text-sm text-red-600">
+                The order wasn&apos;t placed. {error}
+              </p>
+            )}
+            <Button type="submit" size="lg" disabled={submitting} className="mt-5 w-full">
+              {submitting ? "Placing order…" : `Place order · ${formatBDT(total)}`}
+            </Button>
+            <p className="mt-3 text-center text-xs text-fg-soft">
+              <Link href="/returns" className="underline underline-offset-4">
+                7-day exchange
+              </Link>{" "}
+              if there is no physical damage.
             </p>
-          )}
-          <Button type="submit" size="lg" disabled={submitting} className="mt-5 w-full">
-            {submitting ? "Placing order…" : `Place order · ${formatBDT(total)}`}
-          </Button>
-          <p className="mt-3 text-center text-xs text-fg-soft">
-            <Link href="/returns" className="underline underline-offset-4">
-              7-day exchange
-            </Link>{" "}
-            if there is no physical damage.
-          </p>
-        </aside>
-      </form>
-    </Section>
-    <OrderSuccessModal
-      success={success}
-      onTrack={() => {
-        if (success) router.push(`/order/${success.orderNumber}`);
-      }}
-      onContinue={() => router.push("/shop")}
-    />
+          </aside>
+        </form>
+      </Section>
+      <OrderSuccessModal
+        success={success}
+        onTrack={() => {
+          if (success) router.push(`/order/${success.orderNumber}`);
+        }}
+        onContinue={() => router.push("/shop")}
+      />
     </>
   );
 }
@@ -658,7 +660,8 @@ function Choice({
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `checkout-${id}-error` : undefined}
         onChange={(e) => onChange(e.target.value)}
-        className={controlClass(error)}>
+        className={controlClass(error)}
+      >
         <option value="">{placeholder}</option>
         {options.map((option) => (
           <option key={option} value={option}>
@@ -715,7 +718,8 @@ function CouponBox({
         <button
           type="button"
           onClick={() => onChange(null)}
-          className="h-11 px-3 underline underline-offset-4">
+          className="h-11 px-3 underline underline-offset-4"
+        >
           Remove
         </button>
       </div>
@@ -753,7 +757,8 @@ function CouponBox({
           type="button"
           className="!h-12 shrink-0"
           disabled={checking}
-          onClick={() => void apply()}>
+          onClick={() => void apply()}
+        >
           {checking ? "Checking…" : "Apply"}
         </Button>
       </div>
@@ -814,10 +819,7 @@ function OrderSuccessModal({
                 <CheckCircle2 size={34} />
               </motion.div>
 
-              <h2
-                id="order-success-title"
-                className="heading mt-5 text-2xl text-foreground"
-              >
+              <h2 id="order-success-title" className="heading mt-5 text-2xl text-foreground">
                 Congratulations!
               </h2>
               <p className="mt-2 text-sm leading-6 text-fg-soft">

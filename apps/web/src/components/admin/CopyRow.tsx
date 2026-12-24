@@ -4,7 +4,15 @@ import { Copy } from "lucide-react";
 import { Button } from "@/components/ui";
 
 /** Something to paste elsewhere, with a Copy button. `secret` hides it at first. */
-export function CopyRow({ label, value, secret }: { label: string; value: string; secret?: boolean }) {
+export function CopyRow({
+  label,
+  value,
+  secret,
+}: {
+  label: string;
+  value: string;
+  secret?: boolean;
+}) {
   const [copied, setCopied] = useState(false);
   const [shown, setShown] = useState(!secret);
 

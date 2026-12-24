@@ -23,7 +23,12 @@ export default defineTool({
     type: "object",
     properties: {
       ...periodJsonSchema,
-      limit: { type: "integer", minimum: 1, maximum: 20, description: "How many products. Default 5." },
+      limit: {
+        type: "integer",
+        minimum: 1,
+        maximum: 20,
+        description: "How many products. Default 5.",
+      },
       sortBy: {
         type: "string",
         enum: ["units", "revenue"],

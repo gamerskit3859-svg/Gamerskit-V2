@@ -28,23 +28,62 @@ const get = (path: string, headers: Record<string, string> = {}) =>
 
 async function seed() {
   await db.collection("categories").insertMany([
-    { _id: ids.cat, name: "Sneakers", slug: "sneakers", isActive: true, parentCategory: null, createdAt: new Date(1) },
-    { _id: ids.sub, name: "Kids Sneakers", slug: "kids-sneakers", isActive: true, parentCategory: ids.cat, createdAt: new Date(2) },
-  ]);
-  await db.collection("brands").insertOne({ _id: ids.brand, name: "Little Steps", slug: "little-steps", isActive: true });
-  await db.collection("products").insertMany([
     {
-      _id: ids.p1, title: "Cloud Runner", slug: "cloud-runner", isActive: true, isFeatured: true,
-      category: ids.sub, brand: ids.brand, gender: "girl", priceFrom: 900, priceTo: 900,
-      variants: [{ euSize: 24, stock: 3 }], createdAt: new Date(3),
+      _id: ids.cat,
+      name: "Sneakers",
+      slug: "sneakers",
+      isActive: true,
+      parentCategory: null,
+      createdAt: new Date(1),
     },
     {
-      _id: ids.p2, title: "Puddle Boot", slug: "puddle-boot", isActive: true, category: ids.cat,
-      gender: "unisex", priceFrom: 1500, priceTo: 1500, variants: [{ euSize: 25, stock: 0 }],
+      _id: ids.sub,
+      name: "Kids Sneakers",
+      slug: "kids-sneakers",
+      isActive: true,
+      parentCategory: ids.cat,
+      createdAt: new Date(2),
+    },
+  ]);
+  await db
+    .collection("brands")
+    .insertOne({ _id: ids.brand, name: "Little Steps", slug: "little-steps", isActive: true });
+  await db.collection("products").insertMany([
+    {
+      _id: ids.p1,
+      title: "Cloud Runner",
+      slug: "cloud-runner",
+      isActive: true,
+      isFeatured: true,
+      category: ids.sub,
+      brand: ids.brand,
+      gender: "girl",
+      priceFrom: 900,
+      priceTo: 900,
+      variants: [{ euSize: 24, stock: 3 }],
+      createdAt: new Date(3),
+    },
+    {
+      _id: ids.p2,
+      title: "Puddle Boot",
+      slug: "puddle-boot",
+      isActive: true,
+      category: ids.cat,
+      gender: "unisex",
+      priceFrom: 1500,
+      priceTo: 1500,
+      variants: [{ euSize: 25, stock: 0 }],
       sizeChart: [{ euSize: 25, ukSize: "8", footLengthCm: 15.7, ageGroup: "3-5y" }],
       createdAt: new Date(4),
     },
-    { _id: ids.p3, title: "Hidden Shoe", slug: "hidden-shoe", isActive: false, category: ids.cat, createdAt: new Date(5) },
+    {
+      _id: ids.p3,
+      title: "Hidden Shoe",
+      slug: "hidden-shoe",
+      isActive: false,
+      category: ids.cat,
+      createdAt: new Date(5),
+    },
   ]);
   await db.collection("herobanners").insertOne({
     isPublished: true,
@@ -55,7 +94,14 @@ async function seed() {
     ],
   });
   await db.collection("shopvideos").insertMany([
-    { title: "On", isActive: true, order: 1, product: ids.p1, videoKey: "secret", posterKey: "secret" },
+    {
+      title: "On",
+      isActive: true,
+      order: 1,
+      product: ids.p1,
+      videoKey: "secret",
+      posterKey: "secret",
+    },
     { title: "Hidden product", isActive: true, order: 2, product: ids.p3 },
     { title: "Off", isActive: false, order: 0 },
   ]);
@@ -101,7 +147,11 @@ describe("products", () => {
     expect(body.message).toBe("Products fetched successfully");
     expect(body.data.map((p: { slug: string }) => p.slug)).toEqual(["puddle-boot", "cloud-runner"]);
     expect(body.meta).toEqual({ page: 1, limit: 12, total: 2, totalPage: 1, hasMore: false });
-    expect(body.data[1].category).toEqual({ _id: String(ids.sub), name: "Kids Sneakers", slug: "kids-sneakers" });
+    expect(body.data[1].category).toEqual({
+      _id: String(ids.sub),
+      name: "Kids Sneakers",
+      slug: "kids-sneakers",
+    });
   });
 
   it("filters a parent category including its children", async () => {
@@ -125,7 +175,9 @@ describe("products", () => {
     const a = await (await get("/products?sort=recommended&seed=42")).json();
     cachePurge();
     const b = await (await get("/products?sort=recommended&seed=42")).json();
-    expect(a.data.map((p: { _id: string }) => p._id)).toEqual(b.data.map((p: { _id: string }) => p._id));
+    expect(a.data.map((p: { _id: string }) => p._id)).toEqual(
+      b.data.map((p: { _id: string }) => p._id),
+    );
   });
 
   it("serves the home shelves", async () => {
@@ -258,7 +310,9 @@ describe("isolation from GamersKit", () => {
     expect(() => assertChotopaaDatabase("mongodb://h/glowly", "chotopaa")).toThrow();
     process.env.MONGODB_URI = "mongodb://u:p@cluster0.example.net/shop";
     expect(() => assertChotopaaDatabase("mongodb://r:q@cluster0.example.net/", "shop")).toThrow();
-    expect(() => assertChotopaaDatabase("mongodb://r:q@other.example.net/", "chotopaa")).not.toThrow();
+    expect(() =>
+      assertChotopaaDatabase("mongodb://r:q@other.example.net/", "chotopaa"),
+    ).not.toThrow();
     delete process.env.MONGODB_URI;
   });
 });

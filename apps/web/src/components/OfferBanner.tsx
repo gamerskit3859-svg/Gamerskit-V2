@@ -58,7 +58,8 @@ export function OfferBanner({ offers }: { offers: OfferBannerItem[] }) {
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}
       onFocus={(e) => setHeld(e.target.matches(":focus-visible"))}
-      onBlur={() => setHeld(false)}>
+      onBlur={() => setHeld(false)}
+    >
       <div
         ref={track}
         onScroll={(e) =>
@@ -67,7 +68,8 @@ export function OfferBanner({ offers }: { offers: OfferBannerItem[] }) {
         className={cn(
           "no-scrollbar flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain",
           tallOnPhones ? "aspect-[2/1] md:aspect-[16/5]" : "aspect-[16/5]",
-        )}>
+        )}
+      >
         {offers.map((offer) => {
           const alt = offer.title || "Special offer";
           return (
@@ -75,7 +77,8 @@ export function OfferBanner({ offers }: { offers: OfferBannerItem[] }) {
               key={offer._id}
               href={offer.link}
               draggable={false}
-              className="relative block h-full w-full shrink-0 snap-start snap-always overflow-hidden">
+              className="relative block h-full w-full shrink-0 snap-start snap-always overflow-hidden"
+            >
               {/* In the taller phone shape a wide picture is shown whole, not cut,
                   over a blurred copy of itself. */}
               {tallOnPhones && !offer.mobileImageUrl && (
@@ -102,7 +105,10 @@ export function OfferBanner({ offers }: { offers: OfferBannerItem[] }) {
               />
               {offer.mobileImageUrl && (
                 <Image
-                  src={optimizeCloudinaryImage(offer.mobileImageUrl, "f_auto,q_auto,c_limit,w_1080")}
+                  src={optimizeCloudinaryImage(
+                    offer.mobileImageUrl,
+                    "f_auto,q_auto,c_limit,w_1080",
+                  )}
                   alt={alt}
                   fill
                   sizes="100vw"
@@ -121,14 +127,16 @@ export function OfferBanner({ offers }: { offers: OfferBannerItem[] }) {
             type="button"
             onClick={() => goTo(index - 1)}
             className={cn(ARROW_CLASS, "left-3")}
-            aria-label="Previous offer">
+            aria-label="Previous offer"
+          >
             <ChevronLeft size={18} />
           </button>
           <button
             type="button"
             onClick={() => goTo(index + 1)}
             className={cn(ARROW_CLASS, "right-3")}
-            aria-label="Next offer">
+            aria-label="Next offer"
+          >
             <ChevronRight size={18} />
           </button>
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center">
@@ -139,7 +147,8 @@ export function OfferBanner({ offers }: { offers: OfferBannerItem[] }) {
                 onClick={() => goTo(i)}
                 aria-label={`Show offer ${i + 1}`}
                 aria-current={i === index}
-                className="pointer-events-auto px-1 py-2.5">
+                className="pointer-events-auto px-1 py-2.5"
+              >
                 <span
                   className={cn(
                     "block h-1.5 rounded-full shadow transition-all",

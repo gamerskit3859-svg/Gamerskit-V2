@@ -3,16 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import type { Variants } from "framer-motion";
-import {
-  Instagram,
-  Link2,
-  Mail,
-  MessageCircle,
-  MessageSquare,
-  Phone,
-  Send,
-  X,
-} from "lucide-react";
+import { Instagram, Link2, Mail, MessageCircle, MessageSquare, Phone, Send, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { api } from "@/lib/api";
 import type { ContactChannel, ContactChannelType } from "@/lib/api";
@@ -20,10 +11,7 @@ import { cn } from "@/lib/cn";
 
 // Brand colours are hard-coded per channel rather than themed: a green circle
 // is how people recognise WhatsApp, and that should not shift with the palette.
-const CHANNEL_STYLE: Record<
-  ContactChannelType,
-  { icon: LucideIcon; className: string }
-> = {
+const CHANNEL_STYLE: Record<ContactChannelType, { icon: LucideIcon; className: string }> = {
   whatsapp: { icon: MessageCircle, className: "bg-[#25D366]" },
   messenger: { icon: MessageSquare, className: "bg-[#0084FF]" },
   telegram: { icon: Send, className: "bg-[#229ED9]" },
@@ -145,8 +133,7 @@ export function ContactWidget() {
             </p>
             <ul className="p-2">
               {channels.map((channel) => {
-                const style =
-                  CHANNEL_STYLE[channel.type] ?? CHANNEL_STYLE.custom;
+                const style = CHANNEL_STYLE[channel.type] ?? CHANNEL_STYLE.custom;
                 const Icon = style.icon;
                 // tel:/mailto: should stay in the current tab; everything else
                 // is an outside destination.

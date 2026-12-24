@@ -15,9 +15,7 @@ const orientationSchema = z.enum(["portrait", "landscape"]);
 // List every demo video in the admin-defined order, newest first as a
 // tie-breaker for legacy documents (public).
 router.get("/", async (_req, res) => {
-  const items = await DemoVideoModel.find({})
-    .sort({ order: 1, createdAt: -1 })
-    .lean();
+  const items = await DemoVideoModel.find({}).sort({ order: 1, createdAt: -1 }).lean();
 
   setPrivateNoStore(res);
   res.json({ items });
@@ -30,9 +28,7 @@ router.post("/", adminRequired, singleVideoUpload, async (req, res) => {
     res.status(400).json({ error: parsed.error.flatten() });
     return;
   }
-  const orientationParsed = orientationSchema
-    .default("portrait")
-    .safeParse(req.body?.orientation);
+  const orientationParsed = orientationSchema.default("portrait").safeParse(req.body?.orientation);
   if (!orientationParsed.success) {
     res.status(400).json({ error: orientationParsed.error.flatten() });
     return;
@@ -70,9 +66,7 @@ router.put("/:id", adminRequired, singleVideoUpload, async (req, res) => {
     res.status(400).json({ error: parsed.error.flatten() });
     return;
   }
-  const orientationParsed = orientationSchema
-    .optional()
-    .safeParse(req.body?.orientation);
+  const orientationParsed = orientationSchema.optional().safeParse(req.body?.orientation);
   if (!orientationParsed.success) {
     res.status(400).json({ error: orientationParsed.error.flatten() });
     return;
@@ -141,9 +135,7 @@ router.post("/reorder", adminRequired, async (req, res) => {
     ),
   );
 
-  const items = await DemoVideoModel.find({})
-    .sort({ order: 1, createdAt: -1 })
-    .lean();
+  const items = await DemoVideoModel.find({}).sort({ order: 1, createdAt: -1 }).lean();
 
   setPrivateNoStore(res);
   res.json({ items });

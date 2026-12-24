@@ -27,9 +27,7 @@ export type ShopQuery = {
   sort: ShopSort;
 } & Record<ShopFilter, boolean>;
 
-export function parseShopQuery(
-  get: (name: string) => string | null | undefined,
-): ShopQuery {
+export function parseShopQuery(get: (name: string) => string | null | undefined): ShopQuery {
   const sort = get("sort");
   return {
     category: get("category")?.trim() ?? "",

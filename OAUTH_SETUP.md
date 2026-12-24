@@ -2,11 +2,11 @@
 
 Customers, staff and the owner share one account system, with three roles:
 
-| Role | What it opens |
-|---|---|
-| `customer` | Their own orders |
-| `staff` | The dashboard, except money, marketing, staff and the Claude connection |
-| `admin` | Everything |
+| Role       | What it opens                                                           |
+| ---------- | ----------------------------------------------------------------------- |
+| `customer` | Their own orders                                                        |
+| `staff`    | The dashboard, except money, marketing, staff and the Claude connection |
+| `admin`    | Everything                                                              |
 
 Change a role under **Admin → Staff & Roles**. It counts at once, also for
 someone who is signed in: the API reads the role from the database on every
@@ -15,7 +15,7 @@ dashboard request.
 ## Continue with Google
 
 1. In the [Google Cloud Console](https://console.cloud.google.com) create OAuth
-   credentials of the type *Web application*.
+   credentials of the type _Web application_.
 2. Add the redirect addresses `http://localhost:3000/auth/google/callback` and
    `https://gamerskitbd.com/auth/google/callback`.
 3. Set the client id in both places. No client secret is needed.

@@ -1,17 +1,13 @@
 import { notFound } from "next/navigation";
 import Image from "next/image";
-import {
-  ArrowLeft,
-  Package,
-  Truck,
-  RefreshCw,
-  CheckCircle,
-  Clock,
-  MapPin,
-} from "lucide-react";
+import { ArrowLeft, Package, Truck, RefreshCw, CheckCircle, Clock, MapPin } from "lucide-react";
 import { api } from "@/lib/api";
 import {
-  COURIER_SMS_HINT, formatCourierStatus, getCourierStatusText, getCourierTrackUrl } from "@/lib/courier";
+  COURIER_SMS_HINT,
+  formatCourierStatus,
+  getCourierStatusText,
+  getCourierTrackUrl,
+} from "@/lib/courier";
 import { formatBDT, formatDateTime } from "@/lib/format";
 import { LinkButton, Card, Section, Pill } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -40,11 +36,7 @@ const STATUS_CONFIG = {
   refunded: { tone: "danger" as const, icon: Clock },
 };
 
-export default async function OrderPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   let order: Awaited<ReturnType<typeof api.getOrder>>["order"];
   try {
@@ -54,34 +46,22 @@ export default async function OrderPage({
   }
 
   const statusConfig =
-    STATUS_CONFIG[order!.status as keyof typeof STATUS_CONFIG] ||
-    STATUS_CONFIG.confirmed;
+    STATUS_CONFIG[order!.status as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.confirmed;
   const StatusIcon = statusConfig.icon;
   const dueAmount = order!.dueAmount ?? 0;
 
   return (
-    <Section
-      width="narrow"
-      spacing="md"
-      className="!max-w-5xl px-4 sm:px-6 lg:px-8">
+    <Section width="narrow" spacing="md" className="!max-w-5xl px-4 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
-          <LinkButton
-            href="/track"
-            variant="ghost"
-            size="sm"
-            className="w-full sm:w-auto">
+          <LinkButton href="/track" variant="ghost" size="sm" className="w-full sm:w-auto">
             <ArrowLeft size={16} className="mr-2" />
             Back to Orders
           </LinkButton>
           <div className="min-w-0">
-            <h1 className="heading break-words text-xl sm:text-2xl">
-              Order {order!.orderNumber}
-            </h1>
-            <p className="text-sm text-fg-muted">
-              Placed on {formatDateTime(order!.createdAt)}
-            </p>
+            <h1 className="heading break-words text-xl sm:text-2xl">Order {order!.orderNumber}</h1>
+            <p className="text-sm text-fg-muted">Placed on {formatDateTime(order!.createdAt)}</p>
           </div>
         </div>
         <Pill tone={statusConfig.tone}>
@@ -99,39 +79,34 @@ export default async function OrderPage({
             {CLOSED_MESSAGES[order!.status] ? (
               <p className="text-sm text-fg-soft">{CLOSED_MESSAGES[order!.status]}</p>
             ) : (
-            <ol className="grid gap-4">
-              {STATUSES.map((s, i) => {
-                const reached =
-                  i <=
-                  Math.max(
-                    0,
-                    STATUSES.findIndex(
-                      (status) => status.key === order!.status,
-                    ),
+              <ol className="grid gap-4">
+                {STATUSES.map((s, i) => {
+                  const reached =
+                    i <=
+                    Math.max(
+                      0,
+                      STATUSES.findIndex((status) => status.key === order!.status),
+                    );
+                  const isCurrent = s.key === order!.status;
+                  return (
+                    <li
+                      key={s.key}
+                      className={cn("flex items-center gap-3", !reached && "opacity-40")}
+                    >
+                      <span
+                        className={cn(
+                          "flex h-6 w-6 items-center justify-center rounded-full border border-line-strong text-[10px]",
+                          reached ? "bg-black text-white" : "bg-background",
+                          isCurrent && "ring-2 ring-blue-500 ring-offset-2 ring-offset-background",
+                        )}
+                      >
+                        {reached ? "✓" : i + 1}
+                      </span>
+                      <span className={cn("text-sm", isCurrent && "font-medium")}>{s.label}</span>
+                    </li>
                   );
-                const isCurrent = s.key === order!.status;
-                return (
-                  <li
-                    key={s.key}
-                    className={cn(
-                      "flex items-center gap-3",
-                      !reached && "opacity-40",
-                    )}>
-                    <span
-                      className={cn(
-                        "flex h-6 w-6 items-center justify-center rounded-full border border-line-strong text-[10px]",
-                        reached ? "bg-black text-white" : "bg-background",
-                        isCurrent && "ring-2 ring-blue-500 ring-offset-2 ring-offset-background",
-                      )}>
-                      {reached ? "✓" : i + 1}
-                    </span>
-                    <span className={cn("text-sm", isCurrent && "font-medium")}>
-                      {s.label}
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
+                })}
+              </ol>
             )}
           </Card>
 
@@ -142,7 +117,8 @@ export default async function OrderPage({
               {order!.items.map((item, index) => (
                 <div
                   key={index}
-                  className="flex flex-col gap-4 rounded-lg border border-line p-4 sm:flex-row">
+                  className="flex flex-col gap-4 rounded-lg border border-line p-4 sm:flex-row"
+                >
                   <div className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-md bg-bg-soft sm:h-16 sm:w-16">
                     {item.image ? (
                       <Image
@@ -159,17 +135,14 @@ export default async function OrderPage({
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h3 className="heading break-words text-sm">
-                      {item.title}
-                    </h3>
-                    {item.selectedVariants &&
-                      Object.keys(item.selectedVariants).length > 0 && (
-                        <p className="mt-1 text-xs text-fg-muted">
-                          {Object.entries(item.selectedVariants)
-                            .map(([name, value]) => `${name}: ${value}`)
-                            .join(" / ")}
-                        </p>
-                      )}
+                    <h3 className="heading break-words text-sm">{item.title}</h3>
+                    {item.selectedVariants && Object.keys(item.selectedVariants).length > 0 && (
+                      <p className="mt-1 text-xs text-fg-muted">
+                        {Object.entries(item.selectedVariants)
+                          .map(([name, value]) => `${name}: ${value}`)
+                          .join(" / ")}
+                      </p>
+                    )}
                     {item.custom && (
                       <Pill tone="info" className="mt-1">
                         Custom Item
@@ -218,7 +191,6 @@ export default async function OrderPage({
               </div>
             </div>
           </Card>
-
         </div>
 
         {/* Sidebar */}
@@ -251,9 +223,7 @@ export default async function OrderPage({
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between gap-4">
                   <span className="text-fg-muted">Courier</span>
-                  <span className="font-medium">
-                    {order!.courier.provider || "Steadfast"}
-                  </span>
+                  <span className="font-medium">{order!.courier.provider || "Steadfast"}</span>
                 </div>
                 <div className="flex justify-between gap-4">
                   <span className="text-fg-muted">Tracking code</span>
@@ -277,12 +247,11 @@ export default async function OrderPage({
                 </div>
                 {getCourierTrackUrl(order!.courier.trackingCode) ? (
                   <a
-                    href={
-                      getCourierTrackUrl(order!.courier.trackingCode) ?? "#"
-                    }
+                    href={getCourierTrackUrl(order!.courier.trackingCode) ?? "#"}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-10 w-full items-center justify-center rounded-lg border border-black/10 px-4 text-sm font-semibold hover:bg-neutral-100">
+                    className="inline-flex h-10 w-full items-center justify-center rounded-lg border border-black/10 px-4 text-sm font-semibold hover:bg-neutral-100"
+                  >
                     Track Delivery
                   </a>
                 ) : (
@@ -310,15 +279,11 @@ export default async function OrderPage({
             <div className="space-y-3 text-sm">
               <div className="flex justify-between gap-4">
                 <span className="text-fg-muted">Order Number</span>
-                <span className="break-all text-right font-mono">
-                  {order!.orderNumber}
-                </span>
+                <span className="break-all text-right font-mono">{order!.orderNumber}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-fg-muted">Items</span>
-                <span>
-                  {order!.items.reduce((sum, item) => sum + item.quantity, 0)}
-                </span>
+                <span>{order!.items.reduce((sum, item) => sum + item.quantity, 0)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-fg-muted">Created</span>

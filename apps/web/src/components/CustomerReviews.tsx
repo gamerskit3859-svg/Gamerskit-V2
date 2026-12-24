@@ -90,19 +90,18 @@ export function CustomerReviews() {
             className="flex transition-transform duration-500 ease-out"
             style={{
               transform: `translateX(-${activeIndex * (100 / slidesPerView)}%)`,
-            }}>
+            }}
+          >
             {reviews.map((item) => (
               <div
                 key={item.name}
                 className="shrink-0 px-[15px]"
-                style={{ width: `${100 / slidesPerView}%` }}>
+                style={{ width: `${100 / slidesPerView}%` }}
+              >
                 {/* Pure White Background Card with clean Black and Gray elements */}
                 <div className="flex h-full min-h-[280px] flex-col rounded-2xl border border-neutral-200 bg-white p-6 text-left">
                   {/* Updated Quote icon with fill */}
-                  <Quote
-                    className="mb-4 h-8 w-8 text-neutral-950"
-                    fill="currentColor"
-                  />
+                  <Quote className="mb-4 h-8 w-8 text-neutral-950" fill="currentColor" />
                   <p className="flex-grow text-base italic leading-relaxed text-neutral-800">
                     &quot;{item.review}&quot;
                   </p>
@@ -115,9 +114,7 @@ export function CustomerReviews() {
                         height={48}
                         className="h-12 w-12 rounded-full border border-neutral-300 object-cover"
                       />
-                      <span className="font-semibold text-neutral-950 truncate">
-                        {item.name}
-                      </span>
+                      <span className="font-semibold text-neutral-950 truncate">{item.name}</span>
                     </div>
                     <div className="flex shrink-0">
                       {Array.from({ length: 5 }, (_, i) => (
@@ -125,11 +122,7 @@ export function CustomerReviews() {
                           key={i}
                           size={16}
                           fill={i < item.rating ? "currentColor" : "none"}
-                          className={
-                            i < item.rating
-                              ? "text-neutral-950"
-                              : "text-neutral-300"
-                          }
+                          className={i < item.rating ? "text-neutral-950" : "text-neutral-300"}
                         />
                       ))}
                     </div>

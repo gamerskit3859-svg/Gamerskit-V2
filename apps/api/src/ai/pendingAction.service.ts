@@ -1,8 +1,5 @@
 import mongoose from "mongoose";
-import {
-  AiPendingActionModel,
-  type AiPendingActionDocument,
-} from "../models/AiPendingAction.js";
+import { AiPendingActionModel, type AiPendingActionDocument } from "../models/AiPendingAction.js";
 import { AiAuditLogModel } from "../models/AiAuditLog.js";
 import { AiActionError, HttpError } from "./errors.js";
 import { getTool } from "./toolRegistry.js";
@@ -173,7 +170,9 @@ export async function confirmAction(id: string, adminId: string): Promise<Confir
     // Lost a race with another confirm/cancel, or expired between the read
     // above and the claim.
     const current = await loadOwnAction(id, adminId);
-    throw notPendingError(current.status === "pending" ? { ...current, status: "expired" } : current);
+    throw notPendingError(
+      current.status === "pending" ? { ...current, status: "expired" } : current,
+    );
   }
 
   try {

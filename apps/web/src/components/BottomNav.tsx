@@ -72,12 +72,16 @@ export function BottomNav({ accountHref, onSignIn }: BottomNavProps) {
   return (
     <nav
       aria-label="Menu"
-      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-50 flex items-center gap-2.5 md:hidden">
+      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-50 flex items-center gap-2.5 md:hidden"
+    >
       <div className="@container relative h-14 min-w-0 flex-1 nav-glass rounded-full p-1.5">
         <span
           aria-hidden
           data-pill
-          className={cn("absolute left-1.5 top-1.5 h-11 rounded-full bg-black/[0.07] dark:bg-black/15", GLIDE)}
+          className={cn(
+            "absolute left-1.5 top-1.5 h-11 rounded-full bg-black/[0.07] dark:bg-black/15",
+            GLIDE,
+          )}
           style={{
             width: OPEN,
             // With nothing open here, it fades out on its way to the bag.
@@ -112,7 +116,8 @@ export function BottomNav({ accountHref, onSignIn }: BottomNavProps) {
         className={cn(
           "flex h-14 min-w-14 shrink-0 items-center nav-glass-dark justify-center rounded-full px-4 text-sm font-semibold text-white outline-2 outline-offset-2 transition-[scale,outline-color] duration-200 focus-visible:outline-foreground active:scale-95",
           open === "Bag" ? "outline-black/25" : "not-focus-visible:outline-transparent",
-        )}>
+        )}
+      >
         <ShoppingBag size={ICON} strokeWidth={1.9} />
         {count > 0 && <span className="pl-1.5 tabular-nums">{count}</span>}
       </Link>
@@ -154,16 +159,16 @@ function NavItem({
     <span
       className={cn("pointer-events-none absolute left-0 top-0 flex h-11 items-center", GLIDE)}
       style={{
-        translate: open
-          ? `calc(${OPEN} / 2 - 50%)`
-          : `calc(${width} / 2 - ${ICON / 2}px)`,
-      }}>
+        translate: open ? `calc(${OPEN} / 2 - 50%)` : `calc(${width} / 2 - ${ICON / 2}px)`,
+      }}
+    >
       <Icon size={ICON} strokeWidth={1.9} className="shrink-0" />
       <span
         className={cn(
           "whitespace-nowrap pl-2 transition-opacity motion-reduce:transition-none",
           open ? "opacity-100 delay-75 duration-200" : "opacity-0 duration-100",
-        )}>
+        )}
+      >
         {label}
       </span>
     </span>
@@ -175,16 +180,12 @@ function NavItem({
       aria-label={label}
       aria-current={current ? "page" : undefined}
       className={className}
-      style={style}>
+      style={style}
+    >
       {content}
     </Link>
   ) : (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      className={className}
-      style={style}>
+    <button type="button" onClick={onClick} aria-label={label} className={className} style={style}>
       {content}
     </button>
   );

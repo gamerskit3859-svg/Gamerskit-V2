@@ -115,7 +115,10 @@ export default function ClaudePage() {
             ) : (
               <ul className="mt-1 divide-y divide-line">
                 {data.actions.map((action) => (
-                  <li key={action._id} className="flex items-start justify-between gap-3 py-2.5 text-sm">
+                  <li
+                    key={action._id}
+                    className="flex items-start justify-between gap-3 py-2.5 text-sm"
+                  >
                     <span className="min-w-0 break-words">
                       {action.summary}
                       {!action.ok && (

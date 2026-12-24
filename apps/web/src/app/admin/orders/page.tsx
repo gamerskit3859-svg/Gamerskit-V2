@@ -14,17 +14,8 @@ import {
   canSendToCourier,
   needsSettling,
 } from "@/lib/courier";
-import {
-  formatBDT,
-  formatDateTime,
-  formatRelativeTime,
-  formatSmartDateTime,
-} from "@/lib/format";
-import {
-  useDebouncedSearch,
-  usePersistentFilters,
-  useScrollRestoration,
-} from "@/lib/hooks";
+import { formatBDT, formatDateTime, formatRelativeTime, formatSmartDateTime } from "@/lib/format";
+import { useDebouncedSearch, usePersistentFilters, useScrollRestoration } from "@/lib/hooks";
 import {
   ORDER_STATUSES,
   ORDER_STATUS_LABELS,
@@ -42,12 +33,7 @@ import { OrderFilterFields } from "@/components/admin/OrderFilterFields";
 import { OrderStatusTiles } from "@/components/admin/OrderStatusTiles";
 import { closePanel, PopPanel } from "@/components/admin/PopPanel";
 import { useAllProducts } from "@/components/admin/useAllProducts";
-import type {
-  Order,
-  OrderListSort,
-  OrderStatusTone,
-  OrderStockFilter,
-} from "@/types/shared";
+import type { Order, OrderListSort, OrderStatusTone, OrderStockFilter } from "@/types/shared";
 import { Button, Card, Input, LinkButton, Pill, Select, Loader } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
@@ -143,9 +129,7 @@ export default function AdminOrdersPage() {
     }
     // A preset that no longer exists falls back to the default rather than to
     // whichever preset happens to be first in the picker.
-    return presetRange(
-      isPresetKey(filters.rangeKey) ? filters.rangeKey : DEFAULT_FILTERS.rangeKey,
-    );
+    return presetRange(isPresetKey(filters.rangeKey) ? filters.rangeKey : DEFAULT_FILTERS.rangeKey);
   }, [filters.rangeKey, filters.rangeFrom, filters.rangeTo]);
   const setRange = (next: DateRange) =>
     patchFilters({ rangeKey: next.key, rangeFrom: next.from, rangeTo: next.to });
@@ -162,11 +146,7 @@ export default function AdminOrdersPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [courierLoading, setCourierLoading] = useState<Record<string, string>>({});
   const [statusSaving, setStatusSaving] = useState<Record<string, boolean>>({});
-  const {
-    value: q,
-    setValue: setQ,
-    debouncedValue: searchQuery,
-  } = useDebouncedSearch("");
+  const { value: q, setValue: setQ, debouncedValue: searchQuery } = useDebouncedSearch("");
 
   const router = useRouter();
 
@@ -347,16 +327,11 @@ export default function AdminOrdersPage() {
   const firstRow = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const lastRow = total === 0 ? 0 : firstRow + items.length - 1;
 
-  const pageTotal = useMemo(
-    () => items.reduce((sum, order) => sum + order.total, 0),
-    [items],
-  );
+  const pageTotal = useMemo(() => items.reduce((sum, order) => sum + order.total, 0), [items]);
 
   function toggleSelected(orderId: string) {
     setSelectedIds((prev) =>
-      prev.includes(orderId)
-        ? prev.filter((id) => id !== orderId)
-        : [...prev, orderId],
+      prev.includes(orderId) ? prev.filter((id) => id !== orderId) : [...prev, orderId],
     );
   }
 
@@ -374,9 +349,7 @@ export default function AdminOrdersPage() {
     } catch (err) {
       // Without this a failed save silently snapped the select back and there
       // was no way to tell it apart from a saved one.
-      setNotice(
-        `Could not update ${order.orderNumber}: ${apiErrorMessage(err)}`,
-      );
+      setNotice(`Could not update ${order.orderNumber}: ${apiErrorMessage(err)}`);
     } finally {
       setStatusSaving((prev) => {
         const next = { ...prev };
@@ -393,9 +366,7 @@ export default function AdminOrdersPage() {
     setNotice(null);
     try {
       const result = await api.sendOrderToSteadfast(order._id, token);
-      setItems((prev) =>
-        prev.map((item) => (item._id === order._id ? result.order : item)),
-      );
+      setItems((prev) => prev.map((item) => (item._id === order._id ? result.order : item)));
       setSelectedIds((prev) => prev.filter((id) => id !== order._id));
       setNotice(`Order ${order.orderNumber} sent to Steadfast.`);
     } catch (err) {
@@ -418,9 +389,7 @@ export default function AdminOrdersPage() {
       // The server persists the sync (including the auto "delivered" flip), so
       // adopt the saved order rather than patching local state.
       const result = await api.syncCourierStatus(order._id, token);
-      setItems((prev) =>
-        prev.map((item) => (item._id === order._id ? result.order : item)),
-      );
+      setItems((prev) => prev.map((item) => (item._id === order._id ? result.order : item)));
       setNotice(
         `Courier status synced for ${order.orderNumber}${
           result.deliveryStatus ? `: ${formatCourierStatus(result.deliveryStatus)}` : ""
@@ -490,9 +459,7 @@ export default function AdminOrdersPage() {
       try {
         const result = await api.sendOrderToSteadfast(order._id, token);
         successful += 1;
-        setItems((prev) =>
-          prev.map((item) => (item._id === order._id ? result.order : item)),
-        );
+        setItems((prev) => prev.map((item) => (item._id === order._id ? result.order : item)));
       } catch (err) {
         failed += 1;
         reason ||= ` ${order.orderNumber}: ${apiErrorMessage(err)}`;
@@ -514,16 +481,15 @@ export default function AdminOrdersPage() {
         </span>
         <div className="flex flex-wrap items-center justify-between gap-3 sm:mt-2 sm:gap-4">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight sm:text-3xl">
-              Orders
-            </h1>
+            <h1 className="text-xl font-semibold tracking-tight sm:text-3xl">Orders</h1>
             <p className="text-xs text-fg-soft sm:mt-1 sm:text-sm">
               {total} order{total === 1 ? "" : "s"} · {rangeText(range)}
               {filtersActive && (
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="ml-2 hidden underline underline-offset-4 hover:text-foreground md:inline">
+                  className="ml-2 hidden underline underline-offset-4 hover:text-foreground md:inline"
+                >
                   Clear filters
                 </button>
               )}
@@ -550,9 +516,7 @@ export default function AdminOrdersPage() {
               ) : (
                 <>
                   <span className="sm:hidden">Sync ({syncableOrders.length})</span>
-                  <span className="hidden sm:inline">
-                    Sync all ({syncableOrders.length})
-                  </span>
+                  <span className="hidden sm:inline">Sync all ({syncableOrders.length})</span>
                 </>
               )}
             </Button>
@@ -607,7 +571,8 @@ export default function AdminOrdersPage() {
                   </span>
                 )}
               </>
-            }>
+            }
+          >
             <div className="mt-1 grid gap-4">
               <OrderFilterFields
                 labelled
@@ -626,7 +591,8 @@ export default function AdminOrdersPage() {
                         readyStock: "all",
                         sort: "newest",
                       })
-                    }>
+                    }
+                  >
                     Reset
                   </Button>
                 )}
@@ -673,7 +639,8 @@ export default function AdminOrdersPage() {
             <button
               type="button"
               onClick={clearFilters}
-              className="min-h-11 px-2 text-sm text-fg-soft underline underline-offset-4">
+              className="min-h-11 px-2 text-sm text-fg-soft underline underline-offset-4"
+            >
               Clear filters
             </button>
           )}
@@ -695,19 +662,12 @@ export default function AdminOrdersPage() {
         {loading ? (
           <Loader />
         ) : error ? (
-          <div className="p-8 text-center text-sm text-red-600">
-            Could not load orders.
-          </div>
+          <div className="p-8 text-center text-sm text-red-600">Could not load orders.</div>
         ) : items.length === 0 ? (
           <div className="p-8 text-center text-sm text-fg-muted">
             <p>No orders match these filters.</p>
             {filtersActive && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="mt-3"
-                onClick={clearFilters}
-              >
+              <Button variant="ghost" size="sm" className="mt-3" onClick={clearFilters}>
                 Reset filters
               </Button>
             )}
@@ -738,13 +698,7 @@ export default function AdminOrdersPage() {
                       </label>
                       <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-bg-soft">
                         {thumb ? (
-                          <Image
-                            src={thumb}
-                            alt=""
-                            fill
-                            sizes="48px"
-                            className="object-cover"
-                          />
+                          <Image src={thumb} alt="" fill sizes="48px" className="object-cover" />
                         ) : (
                           <span className="flex h-full w-full items-center justify-center text-fg-muted">
                             <Package size={18} />
@@ -759,9 +713,7 @@ export default function AdminOrdersPage() {
                           >
                             {o.items[0]?.title ?? "—"}
                           </Link>
-                          <p className="shrink-0 text-sm font-semibold">
-                            {formatBDT(o.total)}
-                          </p>
+                          <p className="shrink-0 text-sm font-semibold">{formatBDT(o.total)}</p>
                         </div>
                         <p className="truncate text-[11px] text-fg-muted">
                           {o.items.length > 1 && `+${o.items.length - 1} more · `}
@@ -791,9 +743,7 @@ export default function AdminOrdersPage() {
                         aria-label={`Status for order ${o.orderNumber}`}
                         disabled={Boolean(statusSaving[o._id])}
                         value={o.status}
-                        onChange={(e) =>
-                          changeStatus(o, e.target.value as Order["status"])
-                        }
+                        onChange={(e) => changeStatus(o, e.target.value as Order["status"])}
                       >
                         {ORDER_STATUSES.map((s) => (
                           <option key={s} value={s}>
@@ -833,14 +783,10 @@ export default function AdminOrdersPage() {
                           size="sm"
                           variant="secondary"
                           className="!px-2.5 !text-xs"
-                          disabled={
-                            !canSendToCourier(o) || Boolean(courierLoading[o._id])
-                          }
+                          disabled={!canSendToCourier(o) || Boolean(courierLoading[o._id])}
                           onClick={() => sendToSteadfast(o)}
                         >
-                          {courierLoading[o._id] === "send"
-                            ? "Sending..."
-                            : "Steadfast"}
+                          {courierLoading[o._id] === "send" ? "Sending..." : "Steadfast"}
                         </Button>
                         {o.courier && (
                           <Button
@@ -871,205 +817,190 @@ export default function AdminOrdersPage() {
             </ul>
 
             <div className="hidden overflow-x-auto md:block">
-            <table className="min-w-[1180px] w-full text-sm">
-              <thead className="bg-white text-left text-xs text-fg-soft">
-                <tr>
-                  <th className="px-4 py-3">
-                    <input
-                      type="checkbox"
-                      checked={allSelectableChecked}
-                      disabled={selectableOrders.length === 0}
-                      onChange={(e) =>
-                        setSelectedIds(
-                          e.target.checked
-                            ? selectableOrders.map((order) => order._id)
-                            : [],
-                        )
-                      }
-                      aria-label="Select all unsent orders"
-                    />
-                  </th>
-                  <th className="px-4 py-3">Order</th>
-                  <th className="px-4 py-3">Customer</th>
-                  <th className="px-4 py-3">Items</th>
-                  <th className="px-4 py-3">Total</th>
-                  <th className="px-4 py-3">Source</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Courier</th>
-                  <th className="px-4 py-3">Placed</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((o) => {
-                  const units = o.items.reduce((n, l) => n + l.quantity, 0);
-                  const allTitles = o.items
-                    .map((line) => `${line.quantity} x ${line.title}`)
-                    .join("\n");
-                  return (
-                    <tr
-                      key={o._id}
-                      {...openOnClick(o)}
-                      className="cursor-pointer border-t border-line bg-white hover:bg-bg-soft"
-                    >
-                      <td data-keep className="cursor-default px-4 py-3">
-                        <input
-                          type="checkbox"
-                          checked={selectedIds.includes(o._id)}
-                          disabled={!canSendToCourier(o)}
-                          onChange={() => toggleSelected(o._id)}
-                          aria-label={`Select order ${o.orderNumber}`}
-                        />
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs">
-                        <Link href={`/admin/orders/${o._id}`}>{o.orderNumber}</Link>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="font-medium">{o.customer.name}</div>
-                        <div className="text-xs text-fg-muted">
-                          {o.customer.phone}
-                        </div>
-                        <ScorePill order={o} />
-                      </td>
-                      {/* What was ordered, not just how many lines — the bare
+              <table className="min-w-[1180px] w-full text-sm">
+                <thead className="bg-white text-left text-xs text-fg-soft">
+                  <tr>
+                    <th className="px-4 py-3">
+                      <input
+                        type="checkbox"
+                        checked={allSelectableChecked}
+                        disabled={selectableOrders.length === 0}
+                        onChange={(e) =>
+                          setSelectedIds(
+                            e.target.checked ? selectableOrders.map((order) => order._id) : [],
+                          )
+                        }
+                        aria-label="Select all unsent orders"
+                      />
+                    </th>
+                    <th className="px-4 py-3">Order</th>
+                    <th className="px-4 py-3">Customer</th>
+                    <th className="px-4 py-3">Items</th>
+                    <th className="px-4 py-3">Total</th>
+                    <th className="px-4 py-3">Source</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Courier</th>
+                    <th className="px-4 py-3">Placed</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((o) => {
+                    const units = o.items.reduce((n, l) => n + l.quantity, 0);
+                    const allTitles = o.items
+                      .map((line) => `${line.quantity} x ${line.title}`)
+                      .join("\n");
+                    return (
+                      <tr
+                        key={o._id}
+                        {...openOnClick(o)}
+                        className="cursor-pointer border-t border-line bg-white hover:bg-bg-soft"
+                      >
+                        <td data-keep className="cursor-default px-4 py-3">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.includes(o._id)}
+                            disabled={!canSendToCourier(o)}
+                            onChange={() => toggleSelected(o._id)}
+                            aria-label={`Select order ${o.orderNumber}`}
+                          />
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs">
+                          <Link href={`/admin/orders/${o._id}`}>{o.orderNumber}</Link>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="font-medium">{o.customer.name}</div>
+                          <div className="text-xs text-fg-muted">{o.customer.phone}</div>
+                          <ScorePill order={o} />
+                        </td>
+                        {/* What was ordered, not just how many lines — the bare
                           count forced a click into every order. */}
-                      <td className="px-4 py-3">
-                        <div
-                          className="flex max-w-[240px] items-center gap-2"
-                          title={allTitles}
-                        >
-                          <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-md bg-bg-soft">
-                            {o.items.find((l) => l.image)?.image ? (
-                              <Image
-                                src={o.items.find((l) => l.image)!.image!}
-                                alt=""
-                                fill
-                                sizes="36px"
-                                className="object-cover"
-                              />
-                            ) : (
-                              <span className="flex h-full w-full items-center justify-center text-fg-muted">
-                                <Package size={14} />
-                              </span>
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="truncate font-medium">
-                              {o.items[0]?.title ?? "—"}
+                        <td className="px-4 py-3">
+                          <div className="flex max-w-[240px] items-center gap-2" title={allTitles}>
+                            <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-md bg-bg-soft">
+                              {o.items.find((l) => l.image)?.image ? (
+                                <Image
+                                  src={o.items.find((l) => l.image)!.image!}
+                                  alt=""
+                                  fill
+                                  sizes="36px"
+                                  className="object-cover"
+                                />
+                              ) : (
+                                <span className="flex h-full w-full items-center justify-center text-fg-muted">
+                                  <Package size={14} />
+                                </span>
+                              )}
                             </div>
-                            <div className="text-xs text-fg-muted">
-                              {o.items.length > 1 &&
-                                `+${o.items.length - 1} more · `}
-                              {units} {units === 1 ? "unit" : "units"}
+                            <div className="min-w-0">
+                              <div className="truncate font-medium">{o.items[0]?.title ?? "—"}</div>
+                              <div className="text-xs text-fg-muted">
+                                {o.items.length > 1 && `+${o.items.length - 1} more · `}
+                                {units} {units === 1 ? "unit" : "units"}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 font-medium">
-                        {formatBDT(o.total)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={cn(
-                            "rounded-full px-2 py-0.5 text-[10px] uppercase tracking-widest",
-                            o.source === "manual"
-                              ? "bg-black text-white"
-                              : "bg-bg-soft text-fg-soft",
-                          )}
-                        >
-                          {o.source}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <Select
-                          className={cn(
-                            "!w-auto !py-1 !text-xs font-medium",
-                            STATUS_SELECT_TONES[ORDER_STATUS_TONES[o.status]],
-                          )}
-                          aria-label={`Status for order ${o.orderNumber}`}
-                          disabled={Boolean(statusSaving[o._id])}
-                          value={o.status}
-                          onChange={(e) =>
-                            changeStatus(o, e.target.value as Order["status"])
-                          }
-                        >
-                          {ORDER_STATUSES.map((s) => (
-                            <option key={s} value={s}>
-                              {ORDER_STATUS_LABELS[s]}
-                            </option>
-                          ))}
-                        </Select>
-                        <div className="mt-1">
-                          <StatusChangedAt order={o} />
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="space-y-1">
+                        </td>
+                        <td className="px-4 py-3 font-medium">{formatBDT(o.total)}</td>
+                        <td className="px-4 py-3">
                           <span
                             className={cn(
-                              "inline-flex rounded-full px-2 py-0.5 text-[10px] uppercase tracking-widest",
-                              needsSettling(o)
-                                ? "bg-red-50 text-red-700"
-                                : o.courier
-                                  ? "bg-emerald-50 text-emerald-700"
-                                  : "bg-bg-soft text-fg-muted",
+                              "rounded-full px-2 py-0.5 text-[10px] uppercase tracking-widest",
+                              o.source === "manual"
+                                ? "bg-black text-white"
+                                : "bg-bg-soft text-fg-soft",
                             )}
                           >
-                            {o.courier
-                              ? getCourierStatusText(o.courier).replaceAll("_", " ")
-                              : "Not sent"}
+                            {o.source}
                           </span>
-                          {o.courier?.trackingCode && (
-                            <div className="font-mono text-[11px] text-fg-muted">
-                              {o.courier.trackingCode}
-                            </div>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-fg-soft">
-                        {formatDateTime(o.createdAt)}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div data-keep className="flex cursor-default flex-wrap justify-end gap-2">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            disabled={
-                              !canSendToCourier(o) || Boolean(courierLoading[o._id])
-                            }
-                            onClick={() => sendToSteadfast(o)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Select
+                            className={cn(
+                              "!w-auto !py-1 !text-xs font-medium",
+                              STATUS_SELECT_TONES[ORDER_STATUS_TONES[o.status]],
+                            )}
+                            aria-label={`Status for order ${o.orderNumber}`}
+                            disabled={Boolean(statusSaving[o._id])}
+                            value={o.status}
+                            onChange={(e) => changeStatus(o, e.target.value as Order["status"])}
                           >
-                            {courierLoading[o._id] === "send"
-                              ? "Sending..."
-                              : "Send to Steadfast"}
-                          </Button>
-                          {o.courier && (
+                            {ORDER_STATUSES.map((s) => (
+                              <option key={s} value={s}>
+                                {ORDER_STATUS_LABELS[s]}
+                              </option>
+                            ))}
+                          </Select>
+                          <div className="mt-1">
+                            <StatusChangedAt order={o} />
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="space-y-1">
+                            <span
+                              className={cn(
+                                "inline-flex rounded-full px-2 py-0.5 text-[10px] uppercase tracking-widest",
+                                needsSettling(o)
+                                  ? "bg-red-50 text-red-700"
+                                  : o.courier
+                                    ? "bg-emerald-50 text-emerald-700"
+                                    : "bg-bg-soft text-fg-muted",
+                              )}
+                            >
+                              {o.courier
+                                ? getCourierStatusText(o.courier).replaceAll("_", " ")
+                                : "Not sent"}
+                            </span>
+                            {o.courier?.trackingCode && (
+                              <div className="font-mono text-[11px] text-fg-muted">
+                                {o.courier.trackingCode}
+                              </div>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-fg-soft">{formatDateTime(o.createdAt)}</td>
+                        <td className="px-4 py-3 text-right">
+                          <div
+                            data-keep
+                            className="flex cursor-default flex-wrap justify-end gap-2"
+                          >
                             <Button
                               size="sm"
-                              variant="ghost"
-                              disabled={Boolean(courierLoading[o._id])}
-                              onClick={() => syncCourierStatus(o)}
+                              variant="secondary"
+                              disabled={!canSendToCourier(o) || Boolean(courierLoading[o._id])}
+                              onClick={() => sendToSteadfast(o)}
                             >
-                              {courierLoading[o._id] === "sync" ? "Syncing..." : "Sync"}
+                              {courierLoading[o._id] === "send"
+                                ? "Sending..."
+                                : "Send to Steadfast"}
                             </Button>
-                          )}
-                          {getCourierTrackUrl(o.courier?.trackingCode) && (
-                            <a
-                              href={getCourierTrackUrl(o.courier?.trackingCode) ?? "#"}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex h-9 items-center rounded-lg border border-black/10 px-3 text-xs font-semibold hover:bg-neutral-100"
-                            >
-                              Track
-                            </a>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                            {o.courier && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                disabled={Boolean(courierLoading[o._id])}
+                                onClick={() => syncCourierStatus(o)}
+                              >
+                                {courierLoading[o._id] === "sync" ? "Syncing..." : "Sync"}
+                              </Button>
+                            )}
+                            {getCourierTrackUrl(o.courier?.trackingCode) && (
+                              <a
+                                href={getCourierTrackUrl(o.courier?.trackingCode) ?? "#"}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex h-9 items-center rounded-lg border border-black/10 px-3 text-xs font-semibold hover:bg-neutral-100"
+                              >
+                                Track
+                              </a>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </>
         )}

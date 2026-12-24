@@ -30,5 +30,4 @@ const DamagedItemSchema = new Schema(
 DamagedItemSchema.index({ createdAt: -1 });
 
 export const DamagedItemModel =
-  mongoose.models.DamagedItem ??
-  mongoose.model("DamagedItem", DamagedItemSchema);
+  mongoose.models.DamagedItem ?? mongoose.model("DamagedItem", DamagedItemSchema);

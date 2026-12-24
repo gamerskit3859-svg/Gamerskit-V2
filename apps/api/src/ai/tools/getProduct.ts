@@ -27,7 +27,9 @@ export default defineTool({
   handler: async ({ productId }) => {
     const product = await getProductDetail(productId);
     if (!product) {
-      throw new AiToolError(`No product found with id or slug "${productId}". Use searchProduct to find it.`);
+      throw new AiToolError(
+        `No product found with id or slug "${productId}". Use searchProduct to find it.`,
+      );
     }
     return { data: { ...product, adminPage: ADMIN_PRODUCTS_PATH } };
   },

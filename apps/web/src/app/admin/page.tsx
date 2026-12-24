@@ -33,18 +33,14 @@ import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { cn } from "@/lib/cn";
 
 type Stats = Awaited<ReturnType<typeof api.stats>>;
-type DeliveredProduct = Awaited<
-  ReturnType<typeof api.deliveredProducts>
->["items"][number];
+type DeliveredProduct = Awaited<ReturnType<typeof api.deliveredProducts>>["items"][number];
 
 export default function AdminDashboard() {
   const role = useAuth((s) => s.user?.role);
   const [range, setRange] = useState<DateRange>(defaultRange());
   const [stats, setStats] = useState<Stats | null>(null);
   const [recent, setRecent] = useState<Order[]>([]);
-  const [top, setTop] = useState<
-    Array<{ _id: string; qty: number; revenue: number }>
-  >([]);
+  const [top, setTop] = useState<Array<{ _id: string; qty: number; revenue: number }>>([]);
   const [delivered, setDelivered] = useState<DeliveredProduct[]>([]);
   // Fixed one-month window, deliberately independent of the range picker above:
   // this panel answers "what went out over the last month", whatever range the
@@ -67,24 +63,12 @@ export default function AdminDashboard() {
       setLoading(true);
       setError(null);
       try {
-        const [
-          statsResult,
-          topResult,
-          deliveredResult,
-          recentResult,
-          categoriesResult,
-        ] =
+        const [statsResult, topResult, deliveredResult, recentResult, categoriesResult] =
           await Promise.allSettled([
             api.stats({ from: range.from, to: range.to }, token),
             api.topProducts({ from: range.from, to: range.to }, token),
-            api.deliveredProducts(
-              { from: deliveredRange.from, to: deliveredRange.to },
-              token,
-            ),
-            api.listOrdersAdmin(
-              { from: range.from, to: range.to, limit: 8 },
-              token,
-            ),
+            api.deliveredProducts({ from: deliveredRange.from, to: deliveredRange.to }, token),
+            api.listOrdersAdmin({ from: range.from, to: range.to, limit: 8 }, token),
             api.listCategoriesAdmin(token),
           ]);
         const balanceResult = await api.getSteadfastBalance(token).catch((err) => err);
@@ -136,9 +120,7 @@ export default function AdminDashboard() {
             {range.label} · {range.from} → {range.to}
           </span>
         }
-        actions={
-          <LinkButton href="/admin/orders/new">+ Custom order</LinkButton>
-        }
+        actions={<LinkButton href="/admin/orders/new">+ Custom order</LinkButton>}
       >
         <div className="mt-4 sm:mt-5">
           <DateRangePicker value={range} onChange={setRange} />
@@ -195,9 +177,7 @@ export default function AdminDashboard() {
         <StatCard
           label="Steadfast Balance"
           icon={Wallet}
-          value={
-            steadfastBalance === null ? "Unavailable" : formatBDT(steadfastBalance)
-          }
+          value={steadfastBalance === null ? "Unavailable" : formatBDT(steadfastBalance)}
           hint={steadfastError ?? "Courier account"}
           loading={loading}
         />
@@ -213,10 +193,7 @@ export default function AdminDashboard() {
           ) : (
             <ul className="divide-y divide-line">
               {top.slice(0, 6).map((t) => (
-                <li
-                  key={t._id}
-                  className="flex justify-between gap-4 py-2 text-sm"
-                >
+                <li key={t._id} className="flex justify-between gap-4 py-2 text-sm">
                   <span className="truncate">{t._id}</span>
                   <span className="whitespace-nowrap text-fg-soft">
                     {t.qty} · {formatBDT(t.revenue)}
@@ -229,11 +206,7 @@ export default function AdminDashboard() {
       </div>
 
       <PanelCard title="Delivered per product" Icon={PackageCheck} className="mt-5">
-        <DeliveredProducts
-          items={delivered}
-          loading={loading}
-          range={deliveredRange}
-        />
+        <DeliveredProducts items={delivered} loading={loading} range={deliveredRange} />
       </PanelCard>
 
       <PanelCard title="Damaged goods" Icon={PackageX} className="mt-5">
@@ -282,9 +255,7 @@ export default function AdminDashboard() {
                 <CategoryIcon category={cat} className="h-10 w-10 bg-white!" />
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold">{cat.name}</div>
-                  <div className="mt-0.5 text-xs text-fg-soft">
-                    {cat.productCount} products
-                  </div>
+                  <div className="mt-0.5 text-xs text-fg-soft">{cat.productCount} products</div>
                 </div>
               </Link>
             ))
@@ -305,80 +276,69 @@ export default function AdminDashboard() {
           <Empty loading={loading} />
         ) : (
           <>
-          {/* Below md the six columns stack into a card per order. */}
-          <ul className="divide-y divide-line md:hidden">
-            {recent.map((o) => (
-              <li key={o._id} className="py-3 first:pt-0">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <Link
-                      href="/admin/orders"
-                      className="block truncate text-sm font-medium hover:underline"
-                    >
-                      {o.customer.name}
-                    </Link>
-                    <p className="truncate font-mono text-[11px] text-fg-muted">
-                      {o.orderNumber}
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-sm font-semibold">
-                    {formatBDT(o.total)}
-                  </span>
-                </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                  <Pill tone={o.source === "manual" ? "info" : "neutral"}>
-                    {o.source}
-                  </Pill>
-                  <span className="text-[11px] capitalize text-fg-soft">
-                    {o.status.replace(/_/g, " ")}
-                  </span>
-                  <span className="ml-auto text-[11px] text-fg-muted">
-                    {formatDateTime(o.createdAt)}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
-
-          <div className="hidden overflow-x-auto md:block">
-            <table className="min-w-[760px] w-full text-sm">
-              <thead className="text-left text-xs text-fg-soft">
-                <tr>
-                  <th className="py-2 pr-3">Order</th>
-                  <th className="py-2 pr-3">Customer</th>
-                  <th className="py-2 pr-3">Source</th>
-                  <th className="py-2 pr-3">Total</th>
-                  <th className="py-2 pr-3">Status</th>
-                  <th className="py-2 pr-3">Placed</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recent.map((o) => (
-                  <tr key={o._id} className="border-t border-line">
-                    <td className="py-2 pr-3 font-mono text-xs">
+            {/* Below md the six columns stack into a card per order. */}
+            <ul className="divide-y divide-line md:hidden">
+              {recent.map((o) => (
+                <li key={o._id} className="py-3 first:pt-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
                       <Link
                         href="/admin/orders"
-                        className="hover:underline"
+                        className="block truncate text-sm font-medium hover:underline"
                       >
-                        {o.orderNumber}
+                        {o.customer.name}
                       </Link>
-                    </td>
-                    <td className="py-2 pr-3">{o.customer.name}</td>
-                    <td className="py-2 pr-3">
-                      <Pill tone={o.source === "manual" ? "info" : "neutral"}>
-                        {o.source}
-                      </Pill>
-                    </td>
-                    <td className="py-2 pr-3">{formatBDT(o.total)}</td>
-                    <td className="py-2 pr-3 capitalize">{o.status}</td>
-                    <td className="py-2 pr-3 text-fg-soft">
+                      <p className="truncate font-mono text-[11px] text-fg-muted">
+                        {o.orderNumber}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-sm font-semibold">{formatBDT(o.total)}</span>
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                    <Pill tone={o.source === "manual" ? "info" : "neutral"}>{o.source}</Pill>
+                    <span className="text-[11px] capitalize text-fg-soft">
+                      {o.status.replace(/_/g, " ")}
+                    </span>
+                    <span className="ml-auto text-[11px] text-fg-muted">
                       {formatDateTime(o.createdAt)}
-                    </td>
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            <div className="hidden overflow-x-auto md:block">
+              <table className="min-w-[760px] w-full text-sm">
+                <thead className="text-left text-xs text-fg-soft">
+                  <tr>
+                    <th className="py-2 pr-3">Order</th>
+                    <th className="py-2 pr-3">Customer</th>
+                    <th className="py-2 pr-3">Source</th>
+                    <th className="py-2 pr-3">Total</th>
+                    <th className="py-2 pr-3">Status</th>
+                    <th className="py-2 pr-3">Placed</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {recent.map((o) => (
+                    <tr key={o._id} className="border-t border-line">
+                      <td className="py-2 pr-3 font-mono text-xs">
+                        <Link href="/admin/orders" className="hover:underline">
+                          {o.orderNumber}
+                        </Link>
+                      </td>
+                      <td className="py-2 pr-3">{o.customer.name}</td>
+                      <td className="py-2 pr-3">
+                        <Pill tone={o.source === "manual" ? "info" : "neutral"}>{o.source}</Pill>
+                      </td>
+                      <td className="py-2 pr-3">{formatBDT(o.total)}</td>
+                      <td className="py-2 pr-3 capitalize">{o.status}</td>
+                      <td className="py-2 pr-3 text-fg-soft">{formatDateTime(o.createdAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </>
         )}
       </PanelCard>
@@ -419,9 +379,7 @@ function DeliveredProducts({
 }) {
   const [q, setQ] = useState("");
   const term = q.trim().toLowerCase();
-  const rows = term
-    ? items.filter((item) => item.title.toLowerCase().includes(term))
-    : items;
+  const rows = term ? items.filter((item) => item.title.toLowerCase().includes(term)) : items;
   const totalQty = rows.reduce((sum, row) => sum + row.qty, 0);
   const totalRevenue = rows.reduce((sum, row) => sum + row.revenue, 0);
 
@@ -429,8 +387,7 @@ function DeliveredProducts({
     <div className="min-w-0">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <p className="text-xs text-fg-muted">
-          Units that reached customers · {range.label.toLowerCase()} ({range.from}{" "}
-          → {range.to})
+          Units that reached customers · {range.label.toLowerCase()} ({range.from} → {range.to})
         </p>
         <Input
           value={q}
@@ -444,9 +401,7 @@ function DeliveredProducts({
       {loading ? (
         <Loader />
       ) : items.length === 0 ? (
-        <div className="text-sm text-fg-muted">
-          No orders were delivered in this window.
-        </div>
+        <div className="text-sm text-fg-muted">No orders were delivered in this window.</div>
       ) : rows.length === 0 ? (
         <div className="text-sm text-fg-muted">
           No delivered product matches &ldquo;{q.trim()}&rdquo;.
@@ -460,15 +415,11 @@ function DeliveredProducts({
               <thead className="sticky top-0 z-10 bg-white text-left text-[11px] text-fg-soft shadow-[0_1px_0_var(--color-line)] sm:text-xs">
                 <tr>
                   <th className="px-2 py-2 font-medium sm:px-3">Product</th>
-                  <th className="px-2 py-2 text-right font-medium sm:px-3">
-                    Delivered
-                  </th>
+                  <th className="px-2 py-2 text-right font-medium sm:px-3">Delivered</th>
                   <th className="hidden px-2 py-2 text-right font-medium sm:table-cell sm:px-3">
                     Orders
                   </th>
-                  <th className="px-2 py-2 text-right font-medium sm:px-3">
-                    Revenue
-                  </th>
+                  <th className="px-2 py-2 text-right font-medium sm:px-3">Revenue</th>
                 </tr>
               </thead>
               <tbody>
@@ -479,8 +430,7 @@ function DeliveredProducts({
                       {/* The orders column is dropped on a phone; its number
                           rides along here so nothing is actually lost. */}
                       <span className="block text-[10px] text-fg-muted sm:hidden">
-                        {row.orders.toLocaleString()}{" "}
-                        {row.orders === 1 ? "order" : "orders"}
+                        {row.orders.toLocaleString()} {row.orders === 1 ? "order" : "orders"}
                       </span>
                     </td>
                     <td className="px-2 py-2 text-right font-semibold tabular-nums sm:px-3">
@@ -498,9 +448,8 @@ function DeliveredProducts({
             </table>
           </div>
           <p className="mt-3 text-xs text-fg-muted">
-            {rows.length} product{rows.length === 1 ? "" : "s"} ·{" "}
-            {totalQty.toLocaleString()} unit{totalQty === 1 ? "" : "s"} ·{" "}
-            {formatBDT(totalRevenue)}
+            {rows.length} product{rows.length === 1 ? "" : "s"} · {totalQty.toLocaleString()} unit
+            {totalQty === 1 ? "" : "s"} · {formatBDT(totalRevenue)}
             {term ? " (filtered)" : ""}
           </p>
         </>
@@ -511,9 +460,7 @@ function DeliveredProducts({
 
 function Empty({ loading }: { loading: boolean }) {
   if (loading) return <Loader />;
-  return (
-    <div className="text-sm text-fg-muted">No data for this range.</div>
-  );
+  return <div className="text-sm text-fg-muted">No data for this range.</div>;
 }
 
 function DamagedStat({
@@ -529,9 +476,7 @@ function DamagedStat({
 }) {
   return (
     <div className="rounded-lg border border-line bg-white p-4">
-      <div className="text-xs font-medium uppercase tracking-wide text-fg-soft">
-        {label}
-      </div>
+      <div className="text-xs font-medium uppercase tracking-wide text-fg-soft">{label}</div>
       <div
         className={cn(
           "mt-1.5 text-xl font-semibold tabular-nums sm:text-2xl",
@@ -570,9 +515,7 @@ function RevenueChart({
     <div className="min-w-0">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div className="text-2xl font-semibold tracking-tight">
-            {formatBDT(total)}
-          </div>
+          <div className="text-2xl font-semibold tracking-tight">{formatBDT(total)}</div>
           <div className="text-xs text-fg-muted">
             {orders} order{orders === 1 ? "" : "s"} in this range
           </div>
@@ -604,14 +547,12 @@ function RevenueChart({
               className="relative z-10 grid h-full items-end gap-1"
               style={{
                 gridTemplateColumns: `repeat(${data.length}, minmax(18px, 1fr))`,
-              }}>
+              }}
+            >
               {data.map((d) => {
                 const height = d.total > 0 ? Math.max(6, (d.total / max) * 100) : 0;
                 return (
-                  <div
-                    key={d._id}
-                    className="group flex h-full flex-col items-center justify-end"
-                  >
+                  <div key={d._id} className="group flex h-full flex-col items-center justify-end">
                     <div className="relative flex w-full flex-1 items-end justify-center">
                       <div className="pointer-events-none absolute bottom-full mb-2 hidden w-max rounded-md bg-black px-2 py-1 text-[11px] text-white shadow-lg group-hover:block">
                         {d._id}: {formatBDT(d.total)} · {d.orders} order

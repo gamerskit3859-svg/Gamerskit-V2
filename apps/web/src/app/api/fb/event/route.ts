@@ -26,9 +26,6 @@ export async function POST(req: Request) {
     const data = await r.json().catch(() => ({}));
     return NextResponse.json(data, { status: r.status });
   } catch (err) {
-    return NextResponse.json(
-      { ok: false, error: String(err) },
-      { status: 502 },
-    );
+    return NextResponse.json({ ok: false, error: String(err) }, { status: 502 });
   }
 }

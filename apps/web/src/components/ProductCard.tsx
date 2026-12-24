@@ -76,7 +76,8 @@ export function ProductCard({ product, index = 0, reveal = true }: ProductCardPr
         delay: Math.min(index * 0.04, 0.3),
         ease: [0.16, 1, 0.3, 1],
       }}
-      className="group flex flex-col overflow-hidden rounded-lg border border-line bg-white ">
+      className="group flex flex-col overflow-hidden rounded-lg border border-line bg-white "
+    >
       <Link href={`/product/${product.slug}`} className="block">
         <div className="relative aspect-square w-full overflow-hidden bg-bg-soft">
           {img ? (
@@ -123,9 +124,7 @@ export function ProductCard({ product, index = 0, reveal = true }: ProductCardPr
               {product.title}
             </h3>
             <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
-              <span className="text-base font-semibold">
-                {formatBDT(effectivePrice)}
-              </span>
+              <span className="text-base font-semibold">{formatBDT(effectivePrice)}</span>
               {hasDiscount && (
                 <span className="text-xs text-fg-muted line-through">
                   {formatBDT(product.price)}
@@ -142,11 +141,7 @@ export function ProductCard({ product, index = 0, reveal = true }: ProductCardPr
       </Link>
 
       <div className="mt-auto flex items-center gap-2 px-3 pb-3 pt-3 md:px-4 md:pb-4">
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={handleBuyNow}
-          className="flex-1 text-xs">
+        <Button variant="primary" size="sm" onClick={handleBuyNow} className="flex-1 text-xs">
           Buy now
         </Button>
         <Button
@@ -155,9 +150,14 @@ export function ProductCard({ product, index = 0, reveal = true }: ProductCardPr
           iconOnly
           onClick={handleAddToCart}
           aria-label={added ? "Added to cart" : "Add to cart"}
-          title={added ? "Added" : "Add to cart"}>
+          title={added ? "Added" : "Add to cart"}
+        >
           {added ? (
-            <Check size={16} strokeWidth={2.6} className="animate-pop text-emerald-600 motion-reduce:animate-none" />
+            <Check
+              size={16}
+              strokeWidth={2.6}
+              className="animate-pop text-emerald-600 motion-reduce:animate-none"
+            />
           ) : (
             <ShoppingBag size={15} />
           )}

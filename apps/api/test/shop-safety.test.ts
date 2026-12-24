@@ -38,7 +38,15 @@ beforeEach(async () => {
       slug: "shirt",
       category,
       price: 700,
-      variants: [{ name: "Size", options: [{ value: "M", stock: 3 }, { value: "L", stock: 4, price: 800 }] }],
+      variants: [
+        {
+          name: "Size",
+          options: [
+            { value: "M", stock: 3 },
+            { value: "L", stock: 4, price: 800 },
+          ],
+        },
+      ],
     },
   ]);
   car = String(a._id);
@@ -90,8 +98,12 @@ describe("Google sign-in", () => {
     google(null);
     const { email } = PEOPLE.admin;
     expect((await signIn({ email, name: "x", providerId: "x" })).status).toBe(400);
-    expect((await signIn({ email, name: "x", providerId: "x", accessToken: "made-up" })).status).toBe(401);
-    expect((await call("POST", "/auth/oauth/facebook", { email, name: "x", providerId: "x" })).status).toBe(404);
+    expect(
+      (await signIn({ email, name: "x", providerId: "x", accessToken: "made-up" })).status,
+    ).toBe(401);
+    expect(
+      (await call("POST", "/auth/oauth/facebook", { email, name: "x", providerId: "x" })).status,
+    ).toBe(404);
   });
 
   it("refuses a token made for another site or an unconfirmed email", async () => {
@@ -105,7 +117,11 @@ describe("Google sign-in", () => {
     google({ email: "new@example.com" });
     const { status, body } = await signIn({ accessToken: "t", email: PEOPLE.admin.email });
     expect(status).toBe(200);
-    expect(body.user).toMatchObject({ email: "new@example.com", role: "customer", name: "Someone" });
+    expect(body.user).toMatchObject({
+      email: "new@example.com",
+      role: "customer",
+      name: "Someone",
+    });
   });
 
   it("says so when it is not set up", async () => {
@@ -120,7 +136,9 @@ describe("who gets into the dashboard", () => {
     expect((await call("GET", "/orders", undefined, { as: "staff" })).status).toBe(200);
     await UserModel.updateOne({ _id: PEOPLE.staff.sub }, { role: "customer" });
     expect((await call("GET", "/orders", undefined, { as: "staff" })).status).toBe(403);
-    expect((await call("POST", "/orders", order({ source: "manual" }), { as: "staff" })).status).toBe(403);
+    expect(
+      (await call("POST", "/orders", order({ source: "manual" }), { as: "staff" })).status,
+    ).toBe(403);
     await UserModel.deleteOne({ _id: PEOPLE.staff.sub });
     expect((await call("GET", "/orders", undefined, { as: "staff" })).status).toBe(403);
   });
@@ -141,9 +159,13 @@ describe("who gets into the dashboard", () => {
   });
 
   it("survives a cookie it cannot read", async () => {
-    const { status } = await call("GET", "/products", undefined, { headers: { cookie: "x=%; y=100%" } });
+    const { status } = await call("GET", "/products", undefined, {
+      headers: { cookie: "x=%; y=100%" },
+    });
     expect(status).toBe(200);
-    expect((await call("GET", "/auth/me", undefined, { headers: { cookie: "x=%" } })).status).toBe(401);
+    expect((await call("GET", "/auth/me", undefined, { headers: { cookie: "x=%" } })).status).toBe(
+      401,
+    );
   });
 });
 
@@ -159,7 +181,9 @@ describe("an order from the shop", () => {
     ["a line with no product", { items: [{ title: "Car", unitPrice: 1, quantity: 1 }] }],
     [
       "a product that is gone",
-      { items: [{ productId: "665f0000000000000000000b", title: "Car", unitPrice: 1, quantity: 1 }] },
+      {
+        items: [{ productId: "665f0000000000000000000b", title: "Car", unitPrice: 1, quantity: 1 }],
+      },
     ],
     ["a payment only staff can record", { paymentMethod: "manual", advance: 2000 }],
   ])("refuses %s", async (_name, extra) => {
@@ -190,7 +214,13 @@ describe("an order staff type in", () => {
         advance: 500,
         items: [
           { productId: car, title: "Car", unitPrice: 2000, quantity: 1 },
-          { productId: shirt, title: "Shirt", unitPrice: 650, quantity: 2, selectedVariants: { Size: "L" } },
+          {
+            productId: shirt,
+            title: "Shirt",
+            unitPrice: 650,
+            quantity: 2,
+            selectedVariants: { Size: "L" },
+          },
           { title: "Gift wrap", unitPrice: 50, quantity: 1, custom: true },
         ],
       }),
@@ -199,13 +229,20 @@ describe("an order staff type in", () => {
     expect(status).toBe(201);
     expect(body.order).toMatchObject({ subtotal: 3350, paidAmount: 500, paymentStatus: "partial" });
     const left = await ProductModel.findById(shirt).lean();
-    expect(left.variants[0].options.map((option: { stock: number }) => option.stock)).toEqual([3, 2]);
+    expect(left.variants[0].options.map((option: { stock: number }) => option.stock)).toEqual([
+      3, 2,
+    ]);
   });
 
   it("is not sent to the courier once it is cancelled", async () => {
     const { body } = await call("POST", "/orders", order({ source: "manual" }), { as: "staff" });
     await OrderModel.updateOne({ _id: body.order._id }, { status: "cancelled" });
-    const sent = await call("POST", `/admin/steadfast/orders/${body.order._id}/create`, {}, { as: "staff" });
+    const sent = await call(
+      "POST",
+      `/admin/steadfast/orders/${body.order._id}/create`,
+      {},
+      { as: "staff" },
+    );
     expect(sent.status).toBe(409);
     expect(sent.body.error).toContain("cancelled");
   });
@@ -216,10 +253,19 @@ describe("searching", () => {
     await call("POST", "/orders", order());
     await OrderModel.updateOne({}, { "customer.phone": "+8801711222333" });
     for (const path of ["/orders?q=", "/admin/customers?q="]) {
-      expect((await call("GET", `${path}${encodeURIComponent("+88017")}`, undefined, { as: "staff" })).body.total).toBe(1);
-      expect((await call("GET", `${path}${encodeURIComponent("(")}`, undefined, { as: "staff" })).body.total).toBe(0);
+      expect(
+        (await call("GET", `${path}${encodeURIComponent("+88017")}`, undefined, { as: "staff" }))
+          .body.total,
+      ).toBe(1);
+      expect(
+        (await call("GET", `${path}${encodeURIComponent("(")}`, undefined, { as: "staff" })).body
+          .total,
+      ).toBe(0);
     }
-    expect((await call("GET", `/admin/users?q=${encodeURIComponent("*")}`, undefined, { as: "admin" })).status).toBe(200);
+    expect(
+      (await call("GET", `/admin/users?q=${encodeURIComponent("*")}`, undefined, { as: "admin" }))
+        .status,
+    ).toBe(200);
   });
 
   it("answers 404 for an id that is none", async () => {
@@ -230,7 +276,11 @@ describe("searching", () => {
 describe("customers", () => {
   it("do not count what was cancelled as spent", async () => {
     await call("POST", "/orders", order());
-    const { body } = await call("POST", "/orders", order({ customer: { ...order().customer, name: "Rahim Uddin" } }));
+    const { body } = await call(
+      "POST",
+      "/orders",
+      order({ customer: { ...order().customer, name: "Rahim Uddin" } }),
+    );
     await OrderModel.updateOne({ _id: body.order._id }, { status: "cancelled" });
     const { body: list } = await call("GET", "/admin/customers", undefined, { as: "staff" });
     expect(list.items).toMatchObject([{ name: "Rahim Uddin", orders: 2, revenue: 2270 }]);
@@ -244,7 +294,13 @@ describe("coupons", () => {
 
   it("count until the end of their last day in Bangladesh", async () => {
     const today = dhakaOrderDateKey();
-    const made = await save({ code: "eid", type: "percent", value: 10, startsAt: today, endsAt: today });
+    const made = await save({
+      code: "eid",
+      type: "percent",
+      value: 10,
+      startsAt: today,
+      endsAt: today,
+    });
     expect(made.status).toBe(201);
     expect((await check()).body.coupon).toMatchObject({ code: "EID", discount: 220 });
     const placed = await call("POST", "/orders", order({ couponCode: "eid" }));
@@ -257,7 +313,13 @@ describe("coupons", () => {
 
   it("can have a date or limit taken off again", async () => {
     const day = addDhakaCalendarDays(dhakaOrderDateKey(), -3);
-    const { body } = await save({ code: "EID", type: "fixed", value: 100, endsAt: day, minOrder: 5000 });
+    const { body } = await save({
+      code: "EID",
+      type: "fixed",
+      value: 100,
+      endsAt: day,
+      minOrder: 5000,
+    });
     expect((await save({ endsAt: null, minOrder: 0 }, body.item._id)).status).toBe(200);
     expect((await check()).status).toBe(200);
   });

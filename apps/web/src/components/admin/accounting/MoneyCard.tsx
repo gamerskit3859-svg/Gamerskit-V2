@@ -27,7 +27,13 @@ function Line({ label, hint, amount }: { label: ReactNode; hint?: ReactNode; amo
 const parcels = (count: number) => `${count} parcel${count === 1 ? "" : "s"}`;
 
 /** What the shop has, owes and still has coming, at this moment. */
-export function MoneyCard({ money, onSaved }: { money: MoneyNow; onSaved: (money: MoneyNow) => void }) {
+export function MoneyCard({
+  money,
+  onSaved,
+}: {
+  money: MoneyNow;
+  onSaved: (money: MoneyNow) => void;
+}) {
   const [editing, setEditing] = useState(false);
   const { count, sinceCount, deliveredNotPaid, outForDelivery, stock } = money;
   const counted = total(count?.accounts ?? []);
@@ -39,7 +45,12 @@ export function MoneyCard({ money, onSaved }: { money: MoneyNow; onSaved: (money
       <div className="flex min-h-9 items-center justify-between gap-3">
         <h2 className="text-base font-semibold tracking-tight">Where your money is</h2>
         {!editing && (
-          <Button size="sm" variant="secondary" className="no-print" onClick={() => setEditing(true)}>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="no-print"
+            onClick={() => setEditing(true)}
+          >
             {count ? "Update" : "Add balances"}
           </Button>
         )}
@@ -62,7 +73,9 @@ export function MoneyCard({ money, onSaved }: { money: MoneyNow; onSaved: (money
               : "Add what you have in the bank, bKash and cash to see it all together."}
           </p>
           <dl className="mt-1 divide-y divide-line">
-            {count?.accounts.map((row, i) => <Line key={i} label={row.name} amount={row.amount} />)}
+            {count?.accounts.map((row, i) => (
+              <Line key={i} label={row.name} amount={row.amount} />
+            ))}
             {sinceCount && (sinceCount.moneyIn > 0 || sinceCount.moneyOut > 0) && (
               <Line
                 label="Since you counted"
@@ -162,8 +175,20 @@ function CountForm({
         void save();
       }}
     >
-      <Rows title="You have" placeholder="Bank, bKash, cash" add="Add account" rows={accounts} onChange={setAccounts} />
-      <Rows title="You owe" placeholder="Supplier’s name" add="Add someone you owe" rows={owed} onChange={setOwed} />
+      <Rows
+        title="You have"
+        placeholder="Bank, bKash, cash"
+        add="Add account"
+        rows={accounts}
+        onChange={setAccounts}
+      />
+      <Rows
+        title="You owe"
+        placeholder="Supplier’s name"
+        add="Add someone you owe"
+        rows={owed}
+        onChange={setOwed}
+      />
       {off !== 0 && (
         <p className={cn("text-xs", off < 0 ? "text-amber-700" : "text-fg-soft")}>
           {off < 0
@@ -205,9 +230,14 @@ function Rows({
     onChange(rows.map((row) => (row.id === id ? { ...row, ...part } : row)));
   return (
     <fieldset className="grid min-w-0 gap-2">
-      <legend className="mb-2 text-xs font-medium uppercase tracking-wide text-fg-soft">{title}</legend>
+      <legend className="mb-2 text-xs font-medium uppercase tracking-wide text-fg-soft">
+        {title}
+      </legend>
       {rows.map((row) => (
-        <div key={row.id} className="grid grid-cols-[minmax(0,1fr)_7.5rem_2.25rem] items-center gap-2">
+        <div
+          key={row.id}
+          className="grid grid-cols-[minmax(0,1fr)_7.5rem_2.25rem] items-center gap-2"
+        >
           <Input
             aria-label="Name"
             placeholder={placeholder}

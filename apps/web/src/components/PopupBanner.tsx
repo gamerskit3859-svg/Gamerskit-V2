@@ -107,7 +107,8 @@ export function PopupDialog({
       }}
       // The dialog's own box is all content, so this is the backdrop.
       onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
-      className="m-auto w-[min(60vw,260px,calc(100dvh-6rem))] max-w-none overflow-hidden rounded-[var(--radius-xl)] bg-background text-foreground shadow-2xl outline-none transition-[scale,opacity] duration-300 ease-out backdrop:bg-scrim/60 starting:scale-95 starting:opacity-0 motion-reduce:transition-none">
+      className="m-auto w-[min(60vw,260px,calc(100dvh-6rem))] max-w-none overflow-hidden rounded-[var(--radius-xl)] bg-background text-foreground shadow-2xl outline-none transition-[scale,opacity] duration-300 ease-out backdrop:bg-scrim/60 starting:scale-95 starting:opacity-0 motion-reduce:transition-none"
+    >
       <OfferLink href={popup.link} onClick={follow} className="relative block aspect-square">
         <Image
           src={optimizeCloudinaryImage(popup.imageUrl, "f_auto,q_auto,c_limit,w_800")}
@@ -123,7 +124,8 @@ export function PopupDialog({
         type="button"
         onClick={() => dialog.current?.close()}
         aria-label="Close"
-        className="absolute right-1.5 top-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-scrim/60 text-on-color backdrop-blur transition hover:bg-scrim/80 active:scale-95">
+        className="absolute right-1.5 top-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-scrim/60 text-on-color backdrop-blur transition hover:bg-scrim/80 active:scale-95"
+      >
         <X size={18} />
       </button>
     </dialog>

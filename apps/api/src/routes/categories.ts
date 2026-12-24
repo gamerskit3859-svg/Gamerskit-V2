@@ -27,9 +27,7 @@ async function withLiveProductCounts(categories: CategoryRecord[]): Promise<Cate
   if (categories.length === 0) return categories;
 
   const ids = categories.map((cat) => cat._id);
-  const slugs = categories
-    .map((cat) => cat.slug)
-    .filter((slug): slug is string => Boolean(slug));
+  const slugs = categories.map((cat) => cat.slug).filter((slug): slug is string => Boolean(slug));
 
   // Counts shown next to a category on the storefront, so they must agree with
   // what the listing will actually render: deactivated products are excluded.
@@ -52,7 +50,7 @@ async function withLiveProductCounts(categories: CategoryRecord[]): Promise<Cate
     productCount: Math.max(
       Number(cat.productCount) || 0,
       countById.get(String(cat._id)) ?? 0,
-      cat.slug ? countBySlug.get(cat.slug) ?? 0 : 0,
+      cat.slug ? (countBySlug.get(cat.slug) ?? 0) : 0,
     ),
   }));
 }
@@ -133,16 +131,12 @@ router.get("/:id", async (req, res) => {
     let category = null;
 
     // First try to find by slug (more common case)
-    category = await CategoryModel.findOne({ slug: id })
-      .select(PUBLIC_CATEGORY_FIELDS)
-      .lean();
+    category = await CategoryModel.findOne({ slug: id }).select(PUBLIC_CATEGORY_FIELDS).lean();
 
     // If not found, try to find by ObjectId (only if it looks like a valid MongoDB ID)
     if (!category && id.match(/^[0-9a-fA-F]{24}$/)) {
       try {
-        category = await CategoryModel.findOne({ _id: id })
-          .select(PUBLIC_CATEGORY_FIELDS)
-          .lean();
+        category = await CategoryModel.findOne({ _id: id }).select(PUBLIC_CATEGORY_FIELDS).lean();
       } catch {
         // Ignore cast errors
       }
@@ -209,7 +203,8 @@ router.post("/", adminRequired, async (req, res) => {
 // Update category (admin only)
 router.patch("/:id", adminRequired, async (req, res) => {
   try {
-    const { slug, name, description, image, icon, parentId, order, active, featured, addOns } = req.body;
+    const { slug, name, description, image, icon, parentId, order, active, featured, addOns } =
+      req.body;
 
     if (parentId && parentId === req.params.id) {
       res.status(400).json({ error: "Category cannot be its own parent." });
@@ -217,9 +212,7 @@ router.patch("/:id", adminRequired, async (req, res) => {
     }
 
     if (parentId) {
-      const categories = await CategoryModel.find({})
-        .select("_id parentId")
-        .lean();
+      const categories = await CategoryModel.find({}).select("_id parentId").lean();
       const childMap = new Map<string, string[]>();
       categories.forEach((cat) => {
         if (!cat.parentId) return;

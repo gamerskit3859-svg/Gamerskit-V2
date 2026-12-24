@@ -131,14 +131,9 @@ export function HeroSlides() {
 
       if (editingId) {
         const result = await api.updateHeroImage(editingId, body, token);
-        setImages((prev) =>
-          prev.map((image) => (image._id === editingId ? result.item : image)),
-        );
+        setImages((prev) => prev.map((image) => (image._id === editingId ? result.item : image)));
       } else {
-        const result = await api.createHeroImage(
-          { ...body, isActive: activeCount < 4 },
-          token,
-        );
+        const result = await api.createHeroImage({ ...body, isActive: activeCount < 4 }, token);
         setImages((prev) => [...prev, result.item].sort((a, b) => a.order - b.order));
       }
 
@@ -176,14 +171,8 @@ export function HeroSlides() {
     setSuccess(null);
 
     try {
-      const result = await api.updateHeroImage(
-        image._id,
-        { isActive: !image.isActive },
-        token,
-      );
-      setImages((prev) =>
-        prev.map((item) => (item._id === image._id ? result.item : item)),
-      );
+      const result = await api.updateHeroImage(image._id, { isActive: !image.isActive }, token);
+      setImages((prev) => prev.map((item) => (item._id === image._id ? result.item : item)));
       setSuccess(result.item.isActive ? "Slide activated." : "Slide hidden.");
     } catch (err) {
       setError(apiErrorMessage(err));
@@ -215,11 +204,7 @@ export function HeroSlides() {
         images.map((image, order) => ({ id: image._id, order })),
         token,
       );
-      setImages(
-        result.items
-          .filter(Boolean)
-          .sort((a, b) => a.order - b.order) as HeroImageItem[],
-      );
+      setImages(result.items.filter(Boolean).sort((a, b) => a.order - b.order) as HeroImageItem[]);
       setSuccess("Home hero slide order saved.");
     } catch (err) {
       setError(apiErrorMessage(err));
@@ -248,12 +233,9 @@ export function HeroSlides() {
       <Card padding="lg">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-lg font-semibold tracking-tight">
-              Hero slides
-            </h2>
+            <h2 className="text-lg font-semibold tracking-tight">Hero slides</h2>
             <p className="mt-1 text-sm text-fg-soft">
-              The large pictures or videos at the top of the home page. Drag to
-              change their order.
+              The large pictures or videos at the top of the home page. Drag to change their order.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -322,7 +304,9 @@ export function HeroSlides() {
                       <span className="flex items-center gap-2">
                         <ImageIcon size={18} />
                         <Video size={18} />
-                        {UPLOAD_PRESET ? "Upload slide image or video" : "Cloudinary upload is disabled"}
+                        {UPLOAD_PRESET
+                          ? "Upload slide image or video"
+                          : "Cloudinary upload is disabled"}
                       </span>
                     )}
                   </button>
@@ -334,27 +318,21 @@ export function HeroSlides() {
               <FieldLabel label="Title">
                 <Input
                   value={heroForm.title}
-                  onChange={(e) =>
-                    setHeroForm({ ...heroForm, title: e.target.value })
-                  }
+                  onChange={(e) => setHeroForm({ ...heroForm, title: e.target.value })}
                   placeholder="Built for the Top 1%"
                 />
               </FieldLabel>
               <FieldLabel label="Subtitle">
                 <Input
                   value={heroForm.subtitle}
-                  onChange={(e) =>
-                    setHeroForm({ ...heroForm, subtitle: e.target.value })
-                  }
+                  onChange={(e) => setHeroForm({ ...heroForm, subtitle: e.target.value })}
                   placeholder="Official RC drift gear..."
                 />
               </FieldLabel>
               <FieldLabel label="Link URL">
                 <Input
                   value={heroForm.link}
-                  onChange={(e) =>
-                    setHeroForm({ ...heroForm, link: e.target.value })
-                  }
+                  onChange={(e) => setHeroForm({ ...heroForm, link: e.target.value })}
                   placeholder="/shop/rc-car"
                 />
               </FieldLabel>
@@ -365,11 +343,7 @@ export function HeroSlides() {
                 </Button>
                 <Button type="submit" disabled={savingHero || !heroForm.mediaUrl}>
                   <Save size={18} />
-                  {savingHero
-                    ? "Saving..."
-                    : editingId
-                      ? "Update slide"
-                      : "Create slide"}
+                  {savingHero ? "Saving..." : editingId ? "Update slide" : "Create slide"}
                 </Button>
               </div>
             </div>
@@ -431,9 +405,7 @@ export function HeroSlides() {
 
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="truncate font-semibold">
-                      {image.title || "Untitled Slide"}
-                    </h3>
+                    <h3 className="truncate font-semibold">{image.title || "Untitled Slide"}</h3>
                     <span
                       className={cn(
                         "rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest",

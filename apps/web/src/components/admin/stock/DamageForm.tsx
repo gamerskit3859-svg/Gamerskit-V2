@@ -65,10 +65,21 @@ export function DamageForm({
         </FieldLabel>
       )}
       <FieldLabel label="How many">
-        <Input type="number" min={1} inputMode="numeric" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+        <Input
+          type="number"
+          min={1}
+          inputMode="numeric"
+          value={quantity}
+          onChange={(e) => setQuantity(e.target.value)}
+        />
       </FieldLabel>
       <FieldLabel label="What happened">
-        <Input maxLength={200} placeholder="Optional" value={reason} onChange={(e) => setReason(e.target.value)} />
+        <Input
+          maxLength={200}
+          placeholder="Optional"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
       </FieldLabel>
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={busy || !valid}>

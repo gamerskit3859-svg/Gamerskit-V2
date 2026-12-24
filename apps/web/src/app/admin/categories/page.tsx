@@ -1,21 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import {
-  CldUploadWidget,
-  type CloudinaryUploadWidgetResults,
-} from "next-cloudinary";
+import { CldUploadWidget, type CloudinaryUploadWidgetResults } from "next-cloudinary";
 import { api, apiErrorMessage } from "@/lib/api";
 import { getAdminToken } from "@/lib/admin-token";
-import {
-  Button,
-  Card,
-  FieldLabel,
-  Input,
-  Select,
-  Textarea,
-  Loader,
-} from "@/components/ui";
+import { Button, Card, FieldLabel, Input, Select, Textarea, Loader } from "@/components/ui";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AddOnPicker } from "@/components/admin/AddOnPicker";
 import { canUpload, IconPicker } from "@/components/admin/IconPicker";
@@ -80,9 +69,7 @@ export default function AdminCategories() {
   const loadCategories = useCallback(async () => {
     try {
       setLoading(true);
-      const result = token
-        ? await api.listCategoriesAdmin(token)
-        : await api.listCategoriesFresh();
+      const result = token ? await api.listCategoriesAdmin(token) : await api.listCategoriesFresh();
       setCategories(result.items);
       setError(null);
     } catch (err) {
@@ -144,8 +131,7 @@ export default function AdminCategories() {
   }
 
   async function deleteCategory(id: string) {
-    if (!token || !confirm("Are you sure you want to delete this category?"))
-      return;
+    if (!token || !confirm("Are you sure you want to delete this category?")) return;
 
     try {
       await api.deleteCategory(id, token);
@@ -169,9 +155,7 @@ export default function AdminCategories() {
               level > 0 && "bg-bg-soft pl-6 md:pl-12",
             )}
           >
-            <span className="font-mono text-xs text-fg-muted md:text-sm">
-              {cat.slug}
-            </span>
+            <span className="font-mono text-xs text-fg-muted md:text-sm">{cat.slug}</span>
             <div>
               <div className="flex flex-wrap items-center gap-2 font-medium">
                 <CategoryIcon category={cat} className="h-9 w-9" />
@@ -182,17 +166,11 @@ export default function AdminCategories() {
                   </span>
                 )}
               </div>
-              {cat.description && (
-                <div className="text-sm text-fg-soft">{cat.description}</div>
-              )}
+              {cat.description && <div className="text-sm text-fg-soft">{cat.description}</div>}
             </div>
             <div className="mt-1 flex items-center gap-3 md:contents">
-              <span className="text-sm text-fg-soft">
-                {cat.active ? "✓ Active" : "Inactive"}
-              </span>
-              <span className="text-sm text-fg-soft">
-                {cat.productCount} products
-              </span>
+              <span className="text-sm text-fg-soft">{cat.active ? "✓ Active" : "Inactive"}</span>
+              <span className="text-sm text-fg-soft">{cat.productCount} products</span>
             </div>
             <div className="mt-2 flex gap-2 md:contents">
               <button
@@ -206,10 +184,7 @@ export default function AdminCategories() {
                 type="button"
                 onClick={() => deleteCategory(cat._id)}
                 className="flex-1 rounded bg-red-100 px-2 py-1.5 text-xs text-red-700 transition hover:bg-red-200 disabled:opacity-50 md:flex-none md:py-1"
-                disabled={
-                  cat.productCount > 0 ||
-                  (cat.subcategories?.length ?? 0) > 0
-                }
+                disabled={cat.productCount > 0 || (cat.subcategories?.length ?? 0) > 0}
               >
                 Delete
               </button>
@@ -227,9 +202,7 @@ export default function AdminCategories() {
   const editingCategory = flatCategories.find((cat) => cat._id === editingId);
   const blockedParentIds = collectDescendantIds(editingCategory);
   if (editingId) blockedParentIds.add(editingId);
-  const parentOptions = flatCategories.filter(
-    (cat) => !blockedParentIds.has(cat._id),
-  );
+  const parentOptions = flatCategories.filter((cat) => !blockedParentIds.has(cat._id));
 
   return (
     <div className="min-h-screen">
@@ -275,9 +248,7 @@ export default function AdminCategories() {
                 <FieldLabel label="Slug" required>
                   <Input
                     value={formData.slug}
-                    onChange={(e) =>
-                      setFormData({ ...formData, slug: e.target.value })
-                    }
+                    onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
                     placeholder="e.g., rc-cars"
                     required
                   />
@@ -285,9 +256,7 @@ export default function AdminCategories() {
                 <FieldLabel label="Name" required>
                   <Input
                     value={formData.name}
-                    onChange={(e) =>
-                      setFormData({ ...formData, name: e.target.value })
-                    }
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     placeholder="e.g., RC Cars"
                     required
                   />
@@ -297,9 +266,7 @@ export default function AdminCategories() {
               <FieldLabel label="Description">
                 <Textarea
                   value={formData.description}
-                  onChange={(e) =>
-                    setFormData({ ...formData, description: e.target.value })
-                  }
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   placeholder="Category description"
                   rows={3}
                 />
@@ -309,9 +276,7 @@ export default function AdminCategories() {
                 <input
                   type="checkbox"
                   checked={formData.featured}
-                  onChange={(e) =>
-                    setFormData({ ...formData, featured: e.target.checked })
-                  }
+                  onChange={(e) => setFormData({ ...formData, featured: e.target.checked })}
                   className="h-4 w-4"
                 />
                 <span>🌟 Mark as Featured Category</span>
@@ -328,9 +293,7 @@ export default function AdminCategories() {
                   </h3>
                   <div className="rounded-lg border-2 border-dashed border-blue-300 bg-white p-4">
                     <CldUploadWidget
-                      uploadPreset={
-                        process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET
-                      }
+                      uploadPreset={process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET}
                       onSuccess={(result: CloudinaryUploadWidgetResults) => {
                         if (result.event === "success") {
                           const info = result.info;
@@ -368,9 +331,7 @@ export default function AdminCategories() {
                         alt="Featured category preview"
                         className="max-h-40 rounded-lg object-cover"
                       />
-                      <p className="mt-2 break-all text-xs text-fg-muted">
-                        {formData.image}
-                      </p>
+                      <p className="mt-2 break-all text-xs text-fg-muted">{formData.image}</p>
                     </div>
                   )}
                 </motion.div>
@@ -393,9 +354,7 @@ export default function AdminCategories() {
               <FieldLabel label="Manual Image URL">
                 <Input
                   value={formData.image}
-                  onChange={(e) =>
-                    setFormData({ ...formData, image: e.target.value })
-                  }
+                  onChange={(e) => setFormData({ ...formData, image: e.target.value })}
                   placeholder="https://..."
                   disabled={formData.featured && canUpload}
                 />
@@ -410,9 +369,7 @@ export default function AdminCategories() {
                 <FieldLabel label="Parent Category">
                   <Select
                     value={formData.parentId}
-                    onChange={(e) =>
-                      setFormData({ ...formData, parentId: e.target.value })
-                    }
+                    onChange={(e) => setFormData({ ...formData, parentId: e.target.value })}
                   >
                     <option value="">None (Root category)</option>
                     {parentOptions.map((cat) => (
@@ -456,11 +413,7 @@ export default function AdminCategories() {
                 <Button type="submit" disabled={isCreating}>
                   {isCreating ? "Saving..." : "Save Category"}
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={resetForm}
-                >
+                <Button type="button" variant="ghost" onClick={resetForm}>
                   Cancel
                 </Button>
               </div>

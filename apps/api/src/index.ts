@@ -1,7 +1,7 @@
 /**
  * This file serves as the main entry point for the API package.
  * It exports the Express application instance created in app.ts.
- * 
+ *
  * For local development, use server.ts which includes the .listen() call.
  * For Vercel deployment, the handler in api/index.js imports from the built version of this app.
  */

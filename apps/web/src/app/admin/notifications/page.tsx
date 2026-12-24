@@ -23,9 +23,7 @@ const READ_KEY = "gk-notif-read";
 function getReadIds(): Set<string> {
   if (typeof window === "undefined") return new Set();
   try {
-    return new Set(
-      JSON.parse(localStorage.getItem(READ_KEY) ?? "[]") as string[],
-    );
+    return new Set(JSON.parse(localStorage.getItem(READ_KEY) ?? "[]") as string[]);
   } catch {
     return new Set();
   }
@@ -161,11 +159,7 @@ export default function NotificationsPage() {
         </div>
       )}
 
-      <Card
-        tone="soft"
-        padding="none"
-        className="divide-y divide-line overflow-hidden"
-      >
+      <Card tone="soft" padding="none" className="divide-y divide-line overflow-hidden">
         {loading ? (
           <Loader />
         ) : filtered.length === 0 ? (
@@ -186,12 +180,7 @@ export default function NotificationsPage() {
                   {iconFor(n.type)}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div
-                    className={cn(
-                      "text-sm",
-                      isRead ? "text-fg-soft" : "font-medium",
-                    )}
-                  >
+                  <div className={cn("text-sm", isRead ? "text-fg-soft" : "font-medium")}>
                     {n.title}
                   </div>
                   <div className="mt-0.5 text-xs text-fg-muted">{n.body}</div>
@@ -204,9 +193,7 @@ export default function NotificationsPage() {
                 <div className="hidden flex-shrink-0 text-xs text-fg-muted sm:block">
                   {formatDateTime(n.at)}
                 </div>
-                {!isRead && (
-                  <div className="mt-2 h-2 w-2 flex-shrink-0 rounded-full bg-blue-500" />
-                )}
+                {!isRead && <div className="mt-2 h-2 w-2 flex-shrink-0 rounded-full bg-blue-500" />}
               </div>
             );
             return n.href ? (

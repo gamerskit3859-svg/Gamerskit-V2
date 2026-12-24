@@ -4,8 +4,7 @@ import { post, type Sender, type ShopEvent } from "./ad-request.js";
 /** Meta drops a version about two years after the next one comes out. */
 const GRAPH_VERSION = "v27.0";
 
-const sha256 = (s: string) =>
-  createHash("sha256").update(s.trim().toLowerCase()).digest("hex");
+const sha256 = (s: string) => createHash("sha256").update(s.trim().toLowerCase()).digest("hex");
 
 function hashUserData(input: ShopEvent["user"]) {
   const phone = input.phone && normalizePhone(input.phone);
@@ -37,7 +36,10 @@ export function normalizePhone(raw: string): string {
 /** x-forwarded-for can be "client, proxy1, proxy2"; Meta wants one IP. */
 export function firstIp(value: string | string[] | undefined): string | undefined {
   const raw = Array.isArray(value) ? value[0] : value;
-  const ip = raw?.split(",")[0]?.trim().replace(/^::ffff:/, "");
+  const ip = raw
+    ?.split(",")[0]
+    ?.trim()
+    .replace(/^::ffff:/, "");
   return ip || undefined;
 }
 

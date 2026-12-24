@@ -7,7 +7,8 @@ export function StorySection() {
         tone="soft"
         padding="none" // Managed via responsive padding in className for precision
         rounded="xl"
-        className="flex flex-col items-center text-center p-8 sm:p-12 md:p-16 lg:p-20">
+        className="flex flex-col items-center text-center p-8 sm:p-12 md:p-16 lg:p-20"
+      >
         <span className="text-xs sm:text-sm font-semibold uppercase tracking-widest text-fg-soft">
           The story
         </span>
@@ -17,16 +18,17 @@ export function StorySection() {
         </h2>
 
         <p className="mt-4 sm:mt-6 mx-auto max-w-xl md:max-w-2xl text-sm sm:text-base md:text-lg lg:text-xl leading-relaxed text-fg-soft opacity-90">
-          From RC drift sessions at Hatirjheel to weekend crawlers in
-          Chattogram, GK Shop is built around the users. Every piece in our
-          catalog is sourced, tested, and supported by people who use it
+          From RC drift sessions at Hatirjheel to weekend crawlers in Chattogram, GK Shop is built
+          around the users. Every piece in our catalog is sourced, tested, and supported by people
+          who use it
         </p>
 
         <LinkButton
           href="/shop"
           variant="primary"
           size="lg"
-          className="mt-8 sm:mt-10 w-full sm:w-auto justify-center">
+          className="mt-8 sm:mt-10 w-full sm:w-auto justify-center"
+        >
           Start browsing
         </LinkButton>
       </Card>

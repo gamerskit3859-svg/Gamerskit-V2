@@ -39,7 +39,11 @@ function pickOption(
     return null;
   }
   const all = product.variants!.flatMap((group) =>
-    (group.options ?? []).map((entry) => ({ group: String(group.name), value: String(entry.value), stock: entry.stock ?? 0 })),
+    (group.options ?? []).map((entry) => ({
+      group: String(group.name),
+      value: String(entry.value),
+      stock: entry.stock ?? 0,
+    })),
   );
   const names = all.map((entry) => `${entry.group}: ${entry.value}`).join("; ");
   if (!wanted) throw new AiToolError(`"${product.title}" has options. Say which one: ${names}`);
@@ -61,15 +65,21 @@ const option = z
       .number()
       .min(0)
       .optional()
-      .describe("Only if this option costs something else. The product's discount in taka comes off this too."),
+      .describe(
+        "Only if this option costs something else. The product's discount in taka comes off this too.",
+      ),
     sku: z.string().trim().max(80).optional(),
     image: photo.optional(),
   })
   .strict();
 const variants = z
-  .array(z.object({ name: z.string().trim().min(1).max(60), options: z.array(option).min(1).max(40) }).strict())
+  .array(
+    z
+      .object({ name: z.string().trim().min(1).max(60), options: z.array(option).min(1).max(40) })
+      .strict(),
+  )
   .max(4)
-  .describe('Choices such as Size or Battery. Each group has a name and options.');
+  .describe("Choices such as Size or Battery. Each group has a name and options.");
 
 const productFields = {
   title: z.string().trim().min(2).max(200),
@@ -81,8 +91,14 @@ const productFields = {
     .min(0)
     .nullable()
     .optional()
-    .describe("Discounted price customers pay, lower than regularPrice. null removes the discount."),
-  buyingPrice: z.number().min(0).optional().describe("What the shop paid for one. Profit figures need it."),
+    .describe(
+      "Discounted price customers pay, lower than regularPrice. null removes the discount.",
+    ),
+  buyingPrice: z
+    .number()
+    .min(0)
+    .optional()
+    .describe("What the shop paid for one. Profit figures need it."),
   images: z.array(photo).max(20).optional().describe("Photo links, main photo first."),
   sizeChartUrl: photo.optional(),
   freeDelivery: z.boolean().optional(),
@@ -146,10 +162,7 @@ const slugify = (text: string) =>
     .replace(/^-+|-+$/g, "")
     .slice(0, 90);
 
-async function freeSlug(
-  title: string,
-  taken: (slug: string) => Promise<unknown>,
-): Promise<string> {
+async function freeSlug(title: string, taken: (slug: string) => Promise<unknown>): Promise<string> {
   const base = slugify(title) || "item";
   for (let n = 1; n < 50; n += 1) {
     const slug = n === 1 ? base : `${base}-${n}`;
@@ -183,7 +196,9 @@ export const catalogTools = [
       if (visibility === "hidden") filter.isActive = false;
       const [rows, total] = await Promise.all([
         ProductModel.find(filter)
-          .select("title slug categorySlug price compareAtPrice buyingPrice stock readyStock isActive images variants")
+          .select(
+            "title slug categorySlug price compareAtPrice buyingPrice stock readyStock isActive images variants",
+          )
           .sort({ title: 1 })
           .skip((page - 1) * 50)
           .limit(50)
@@ -206,10 +221,12 @@ export const catalogTools = [
             readyStock: p.readyStock === true,
             visible: p.isActive !== false,
             photos: p.images?.length ?? 0,
-            options: (p.variants ?? []).map((g: { name: string; options: Array<{ value: string; stock?: number }> }) => ({
-              name: g.name,
-              options: g.options.map((o) => ({ value: o.value, stock: o.stock ?? 0 })),
-            })),
+            options: (p.variants ?? []).map(
+              (g: { name: string; options: Array<{ value: string; stock?: number }> }) => ({
+                name: g.name,
+                options: g.options.map((o) => ({ value: o.value, stock: o.stock ?? 0 })),
+              }),
+            ),
           })),
         },
       };
@@ -261,7 +278,12 @@ export const catalogTools = [
     schema: z
       .object({
         ...productFields,
-        stock: z.number().int().min(0).default(0).describe("Ignored when there are variants: each option has its own."),
+        stock: z
+          .number()
+          .int()
+          .min(0)
+          .default(0)
+          .describe("Ignored when there are variants: each option has its own."),
         variants: variants.optional(),
       })
       .strict(),
@@ -274,19 +296,17 @@ export const catalogTools = [
         );
       }
       const fields = await toProduct(input);
-      const { item } = await ctx.api<{ item: { _id: string; slug: string; isActive: boolean; stock: number } }>(
-        "POST",
-        "/api/products",
-        {
-          body: {
-            ...fields,
-            slug: await freeSlug(input.title, (slug) => ProductModel.exists({ slug })),
-            stock,
-            variants: groups ? toVariants(groups) : [],
-            isActive: input.images?.length ? (input.visible ?? true) : false,
-          },
+      const { item } = await ctx.api<{
+        item: { _id: string; slug: string; isActive: boolean; stock: number };
+      }>("POST", "/api/products", {
+        body: {
+          ...fields,
+          slug: await freeSlug(input.title, (slug) => ProductModel.exists({ slug })),
+          stock,
+          variants: groups ? toVariants(groups) : [],
+          isActive: input.images?.length ? (input.visible ?? true) : false,
         },
-      );
+      });
       return {
         data: {
           id: item._id,
@@ -327,7 +347,8 @@ export const catalogTools = [
       }
       if (changes.isActive === true) {
         const photos = (input.images ?? product.images) as string[] | undefined;
-        if (!photos?.length) throw new AiToolError("Add at least one photo before showing this product.");
+        if (!photos?.length)
+          throw new AiToolError("Add at least one photo before showing this product.");
       }
       const before = valuesBefore(product, changes);
       await ctx.api("PATCH", `/api/products/${product._id}`, {
@@ -335,8 +356,15 @@ export const catalogTools = [
         body: groups?.length === 0 ? { ...changes, stock: product.stock ?? 0 } : changes,
       });
       return {
-        data: { id: String(product._id), title: input.title ?? product.title, changed: changes, before },
-        summary: `Changed ${Object.keys(input).concat(groups ? "options" : []).join(", ")} of "${product.title}"`,
+        data: {
+          id: String(product._id),
+          title: input.title ?? product.title,
+          changed: changes,
+          before,
+        },
+        summary: `Changed ${Object.keys(input)
+          .concat(groups ? "options" : [])
+          .join(", ")} of "${product.title}"`,
         before,
       };
     },
@@ -352,7 +380,11 @@ export const catalogTools = [
     schema: z
       .object({
         product: z.string().trim().min(1).describe("Product id, slug or exact title."),
-        option: z.string().trim().optional().describe('The option\'s value, e.g. "M". Needed when the product has options.'),
+        option: z
+          .string()
+          .trim()
+          .optional()
+          .describe('The option\'s value, e.g. "M". Needed when the product has options.'),
         setTo: z.number().int().min(0).max(100_000).optional(),
         changeBy: z.number().int().min(-100_000).max(100_000).optional(),
       })
@@ -369,9 +401,13 @@ export const catalogTools = [
       if (change < 0 && was + change < 0) {
         throw new AiToolError(`Only ${was} in stock, so it cannot go down by ${-change}.`);
       }
-      const { item } = await ctx.api<{ item: { stock: number } }>("POST", "/api/admin/stock/adjust", {
-        body: { productId: String(product._id), selected: chosen?.selected ?? {}, change },
-      });
+      const { item } = await ctx.api<{ item: { stock: number } }>(
+        "POST",
+        "/api/admin/stock/adjust",
+        {
+          body: { productId: String(product._id), selected: chosen?.selected ?? {}, change },
+        },
+      );
       return {
         data: { product: product.title, was, now: was + change, totalStock: item.stock },
         summary: `Stock of "${product.title}"${chosen ? ` (${chosen.label})` : ""}: ${was} to ${was + change}`,
@@ -390,7 +426,11 @@ export const catalogTools = [
     schema: z
       .object({
         product: z.string().trim().min(1).describe("Product id, slug or exact title."),
-        option: z.string().trim().optional().describe('The option\'s value, e.g. "M". Needed when the product has options.'),
+        option: z
+          .string()
+          .trim()
+          .optional()
+          .describe('The option\'s value, e.g. "M". Needed when the product has options.'),
         quantity: z.number().int().min(1).max(10_000),
         reason: z.string().trim().max(200).optional(),
       })
@@ -404,7 +444,11 @@ export const catalogTools = [
         { body: { quantity, reason, selected: chosen?.selected ?? {} } },
       );
       return {
-        data: { product: product.title, totalStock: result.item.stock, loss: result.damaged.totalCost },
+        data: {
+          product: product.title,
+          totalStock: result.item.stock,
+          loss: result.damaged.totalCost,
+        },
         summary: `Wrote off ${quantity} x "${product.title}"${chosen ? ` (${chosen.label})` : ""} (${taka(result.damaged.totalCost)})`,
         before: { stock: chosen?.stock ?? product.stock ?? 0 },
       };
@@ -415,7 +459,8 @@ export const catalogTools = [
     name: "listDamagedStock",
     title: "Damaged stock",
     type: "read",
-    description: "Units written off as damaged in a period, with the reason and what they cost the shop.",
+    description:
+      "Units written off as damaged in a period, with the reason and what they cost the shop.",
     schema: z.object(periodFields),
     handler: async (input, ctx) => {
       const { from, to } = resolvePeriod(input);
@@ -462,7 +507,8 @@ export const catalogTools = [
     name: "createCategory",
     title: "Add a category",
     type: "change",
-    description: "Add a category, optionally inside another one. Its icon can be chosen on the admin's Categories page.",
+    description:
+      "Add a category, optionally inside another one. Its icon can be chosen on the admin's Categories page.",
     schema: z
       .object({
         name: z.string().trim().min(2).max(80),
@@ -474,16 +520,24 @@ export const catalogTools = [
       })
       .strict(),
     handler: async ({ parent, ...input }, ctx) => {
-      if (await CategoryModel.exists({ name: { $regex: `^${escapeRegex(input.name)}$`, $options: "i" } })) {
+      if (
+        await CategoryModel.exists({
+          name: { $regex: `^${escapeRegex(input.name)}$`, $options: "i" },
+        })
+      ) {
         throw new AiToolError(`There is already a category called "${input.name}".`);
       }
-      const { item } = await ctx.api<{ item: { _id: string; slug: string } }>("POST", "/api/categories", {
-        body: {
-          ...input,
-          slug: await freeSlug(input.name, (slug) => CategoryModel.exists({ slug })),
-          parentId: parent ? String((await findCategory(parent))._id) : null,
+      const { item } = await ctx.api<{ item: { _id: string; slug: string } }>(
+        "POST",
+        "/api/categories",
+        {
+          body: {
+            ...input,
+            slug: await freeSlug(input.name, (slug) => CategoryModel.exists({ slug })),
+            parentId: parent ? String((await findCategory(parent))._id) : null,
+          },
         },
-      });
+      );
       return {
         data: { id: item._id, name: input.name, slug: item.slug },
         summary: `Added category "${input.name}"`,
@@ -503,7 +557,12 @@ export const catalogTools = [
         category: z.string().trim().min(1).describe("Category name, slug or id."),
         name: z.string().trim().min(2).max(80).optional(),
         description: z.string().trim().max(500).optional(),
-        parent: z.string().trim().nullable().optional().describe("Parent name, slug or id. null moves it to the top level."),
+        parent: z
+          .string()
+          .trim()
+          .nullable()
+          .optional()
+          .describe("Parent name, slug or id. null moves it to the top level."),
         image: photo.optional(),
         order: z.number().int().min(0).optional(),
         featured: z.boolean().optional(),
@@ -535,7 +594,8 @@ export const catalogTools = [
     name: "listCoupons",
     title: "Coupons",
     type: "read",
-    description: "Every coupon code with its discount, limits, dates, how often it was used and whether it is on.",
+    description:
+      "Every coupon code with its discount, limits, dates, how often it was used and whether it is on.",
     schema: z.object({}).strict(),
     handler: async (_input, ctx) => ({ data: await ctx.api("GET", "/api/admin/coupons") }),
   }),
@@ -548,8 +608,16 @@ export const catalogTools = [
       "Add a coupon, or change the one that already has this code. A new one needs type and value. Set active to false to switch it off.",
     schema: z
       .object({
-        code: z.string().trim().min(2).max(40).transform((code) => code.toUpperCase()),
-        type: z.enum(["fixed", "percent"]).optional().describe('"fixed" is taka off, "percent" is a share.'),
+        code: z
+          .string()
+          .trim()
+          .min(2)
+          .max(40)
+          .transform((code) => code.toUpperCase()),
+        type: z
+          .enum(["fixed", "percent"])
+          .optional()
+          .describe('"fixed" is taka off, "percent" is a share.'),
         value: z.number().min(0).optional(),
         minOrder: z.number().min(0).optional(),
         maxRedemptions: z.number().int().min(0).optional().describe("0 means no limit."),
@@ -563,11 +631,17 @@ export const catalogTools = [
       const type = changes.type ?? existing?.type;
       const value = changes.value ?? existing?.value;
       if (!type || value === undefined) throw new AiToolError("A new coupon needs type and value.");
-      if (type === "percent" && value > 100) throw new AiToolError("A percent coupon cannot be more than 100.");
-      if (existing && Object.keys(changes).length === 0) throw new AiToolError("Nothing to change was given.");
+      if (type === "percent" && value > 100)
+        throw new AiToolError("A percent coupon cannot be more than 100.");
+      if (existing && Object.keys(changes).length === 0)
+        throw new AiToolError("Nothing to change was given.");
       const { item } = existing
-        ? await ctx.api<{ item: unknown }>("PATCH", `/api/admin/coupons/${existing._id}`, { body: changes })
-        : await ctx.api<{ item: unknown }>("POST", "/api/admin/coupons", { body: { code, ...changes } });
+        ? await ctx.api<{ item: unknown }>("PATCH", `/api/admin/coupons/${existing._id}`, {
+            body: changes,
+          })
+        : await ctx.api<{ item: unknown }>("POST", "/api/admin/coupons", {
+            body: { code, ...changes },
+          });
       return {
         data: { coupon: item },
         summary: `${existing ? "Changed" : "Added"} coupon ${code}`,

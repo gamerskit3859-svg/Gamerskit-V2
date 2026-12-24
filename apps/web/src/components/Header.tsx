@@ -13,10 +13,9 @@ import { useCart } from "@/lib/cart";
 import { COOKIE_SESSION, useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 
-const AuthDrawer = dynamic(
-  () => import("./AuthDrawer").then((mod) => mod.AuthDrawer),
-  { ssr: false },
-);
+const AuthDrawer = dynamic(() => import("./AuthDrawer").then((mod) => mod.AuthDrawer), {
+  ssr: false,
+});
 
 const NAV_LINKS = [
   { label: "Home", href: "/" },
@@ -38,9 +37,7 @@ function filterCategoryTree(items: NavCategory[]): NavCategory[] {
     .filter((item) => item.active !== false && item.slug)
     .map((item) => ({
       ...item,
-      subcategories: item.subcategories
-        ? filterCategoryTree(item.subcategories)
-        : [],
+      subcategories: item.subcategories ? filterCategoryTree(item.subcategories) : [],
     }));
 }
 
@@ -66,15 +63,11 @@ export function Header() {
   const [pillStyle, setPillStyle] = useState({ left: 0, width: 0 });
   const [authDrawerOpen, setAuthDrawerOpen] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
-  const [expandedCategories, setExpandedCategories] = useState<
-    Record<string, boolean>
-  >({});
+  const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
   const [categories, setCategories] = useState<NavCategory[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [categoriesFailed, setCategoriesFailed] = useState(false);
-  const [authDrawerTab, setAuthDrawerTab] = useState<"login" | "register">(
-    "login",
-  );
+  const [authDrawerTab, setAuthDrawerTab] = useState<"login" | "register">("login");
 
   const navRef = useRef<HTMLUListElement>(null);
   const itemRefs = useRef<(HTMLLIElement | null)[]>([]);
@@ -97,10 +90,7 @@ export function Header() {
   }, []);
 
   const publishCurrentNavState = useCallback(
-    (
-      visible = navVisibleRef.current,
-      topOffset = getAnnouncementTopOffset(),
-    ) => {
+    (visible = navVisibleRef.current, topOffset = getAnnouncementTopOffset()) => {
       publishNavState(visible, topOffset);
     },
     [publishNavState],
@@ -122,8 +112,7 @@ export function Header() {
     api
       .me()
       .then(({ user: currentUser }) => {
-        if (!cancelled)
-          setSession({ token: COOKIE_SESSION, user: currentUser });
+        if (!cancelled) setSession({ token: COOKIE_SESSION, user: currentUser });
       })
       .catch(() => null);
     return () => {
@@ -237,9 +226,7 @@ export function Header() {
 
       return (
         <div key={category._id}>
-          <div
-            className="flex items-center gap-1"
-            style={{ paddingLeft: depth * 14 }}>
+          <div className="flex items-center gap-1" style={{ paddingLeft: depth * 14 }}>
             <Link
               href={`/shop?category=${encodeURIComponent(category.slug)}`}
               onClick={() => setCategoriesOpen(false)}
@@ -248,7 +235,8 @@ export function Header() {
                 depth === 0
                   ? "font-semibold text-foreground"
                   : "font-medium text-fg-soft hover:text-foreground",
-              )}>
+              )}
+            >
               <span className="block truncate">{category.name}</span>
             </Link>
             {hasChildren && (
@@ -262,21 +250,17 @@ export function Header() {
                 }
                 className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-fg-muted hover:bg-bg-soft hover:text-foreground"
                 aria-label={`${expanded ? "Collapse" : "Expand"} ${category.name}`}
-                aria-expanded={expanded}>
+                aria-expanded={expanded}
+              >
                 <ChevronDown
                   size={14}
-                  className={cn(
-                    "transition-transform",
-                    expanded && "rotate-180",
-                  )}
+                  className={cn("transition-transform", expanded && "rotate-180")}
                 />
               </button>
             )}
           </div>
           {hasChildren && expanded && (
-            <div className="mt-0.5">
-              {renderDesktopCategoryTree(children, depth + 1)}
-            </div>
+            <div className="mt-0.5">{renderDesktopCategoryTree(children, depth + 1)}</div>
           )}
         </div>
       );
@@ -294,41 +278,33 @@ export function Header() {
   return (
     <>
       <nav
-        className={cn(
-          "lg-navbar",
-          scrolled && "scrolled",
-          !navVisible && "nav-hidden",
-        )}
-        aria-label="Primary">
+        className={cn("lg-navbar", scrolled && "scrolled", !navVisible && "nav-hidden")}
+        aria-label="Primary"
+      >
         <div className="lg-inner pt-5 md:backdrop-blur-xl">
           <div className="flex items-center gap-2">
-          {pathname.startsWith("/product/") && (
-            <span className="md:hidden">
-              <button type="button" onClick={goBack} className="lg-icon-btn" aria-label="Back">
-                <ArrowLeft size={18} strokeWidth={1.8} />
-              </button>
-            </span>
-          )}
-          <Link href="/" className="lg-logo" aria-label="GK Shop home">
-            <Image
-              src="/brand/logo.png"
-              alt=""
-              width={26}
-              height={26}
-              priority
-              className="h-[26px] w-[26px] object-contain"
-            />
-            <span className="text-sm font-semibold tracking-[-0.02em]">
-              GK Shop
-            </span>
-          </Link>
+            {pathname.startsWith("/product/") && (
+              <span className="md:hidden">
+                <button type="button" onClick={goBack} className="lg-icon-btn" aria-label="Back">
+                  <ArrowLeft size={18} strokeWidth={1.8} />
+                </button>
+              </span>
+            )}
+            <Link href="/" className="lg-logo" aria-label="GK Shop home">
+              <Image
+                src="/brand/logo.png"
+                alt=""
+                width={26}
+                height={26}
+                priority
+                className="h-[26px] w-[26px] object-contain"
+              />
+              <span className="text-sm font-semibold tracking-[-0.02em]">GK Shop</span>
+            </Link>
           </div>
 
           <div className="hidden md:block">
-            <ul
-              className="lg-links"
-              ref={navRef}
-              onMouseLeave={() => setActiveIndex(null)}>
+            <ul className="lg-links" ref={navRef} onMouseLeave={() => setActiveIndex(null)}>
               <div
                 className={cn("lg-pill", activeIndex !== null && "visible")}
                 style={{ left: pillStyle.left, width: pillStyle.width }}
@@ -343,7 +319,8 @@ export function Header() {
                   onMouseEnter={() => {
                     setActiveIndex(i);
                     updatePill(i);
-                  }}>
+                  }}
+                >
                   <Link href={link.href}>{link.label}</Link>
                 </li>
               ))}
@@ -352,19 +329,18 @@ export function Header() {
                   setActiveIndex(null);
                   setCategoriesOpen(true);
                 }}
-                onMouseLeave={() => setCategoriesOpen(false)}>
+                onMouseLeave={() => setCategoriesOpen(false)}
+              >
                 <button
                   type="button"
                   className="lg-nav-trigger"
                   onClick={() => setCategoriesOpen((open) => !open)}
-                  aria-expanded={categoriesOpen}>
+                  aria-expanded={categoriesOpen}
+                >
                   Categories
                   <ChevronDown
                     size={14}
-                    className={cn(
-                      "transition-transform",
-                      categoriesOpen && "rotate-180",
-                    )}
+                    className={cn("transition-transform", categoriesOpen && "rotate-180")}
                   />
                 </button>
                 <AnimatePresence>
@@ -374,7 +350,8 @@ export function Header() {
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: 8 }}
                       transition={{ duration: 0.16 }}
-                      className="absolute left-1/2 top-full z-[70] mt-3 w-64 -translate-x-1/2 rounded-2xl border border-white/70 bg-white/95 p-2 shadow-[0_18px_60px_rgba(0,0,0,0.18)] backdrop-blur-xl">
+                      className="absolute left-1/2 top-full z-[70] mt-3 w-64 -translate-x-1/2 rounded-2xl border border-white/70 bg-white/95 p-2 shadow-[0_18px_60px_rgba(0,0,0,0.18)] backdrop-blur-xl"
+                    >
                       {categoriesLoading ? (
                         <div className="space-y-2 p-2">
                           <div className="h-8 shimmer rounded-xl bg-gray-100" />
@@ -383,9 +360,7 @@ export function Header() {
                         </div>
                       ) : categories.length === 0 ? (
                         <div className="rounded-xl px-3 py-4 text-center text-sm text-fg-soft">
-                          {categoriesFailed
-                            ? "Categories could not load."
-                            : "No categories yet."}
+                          {categoriesFailed ? "Categories could not load." : "No categories yet."}
                         </div>
                       ) : (
                         <div className="max-h-[360px] overflow-y-auto">
@@ -407,7 +382,8 @@ export function Header() {
                 <Link
                   href={accountHref}
                   className="lg-icon-btn"
-                  aria-label={isAdminUser ? "Admin dashboard" : "My account"}>
+                  aria-label={isAdminUser ? "Admin dashboard" : "My account"}
+                >
                   <User size={16} strokeWidth={1.8} />
                 </Link>
               ) : (
@@ -415,7 +391,8 @@ export function Header() {
                   type="button"
                   onClick={() => openAuth("login")}
                   className="lg-icon-btn"
-                  aria-label="Sign in">
+                  aria-label="Sign in"
+                >
                   <User size={14} strokeWidth={2} />
                 </button>
               )}

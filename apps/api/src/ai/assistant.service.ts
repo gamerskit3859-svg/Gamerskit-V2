@@ -123,7 +123,11 @@ async function runTool(block: Anthropic.ToolUseBlock, ctx: AiToolContext): Promi
   try {
     const output = await tool.handler(parsed.data, ctx);
     return {
-      result: { type: "tool_result", tool_use_id: block.id, content: serializeToolData(output.data) },
+      result: {
+        type: "tool_result",
+        tool_use_id: block.id,
+        content: serializeToolData(output.data),
+      },
       proposal: output.proposal,
     };
   } catch (err) {
@@ -132,7 +136,9 @@ async function runTool(block: Anthropic.ToolUseBlock, ctx: AiToolContext): Promi
     // message so stack traces and internals never reach the model.
     if (err instanceof AiToolError) return fail(err.message);
     console.error(`[ai] tool ${tool.name} failed:`, err);
-    return fail(`${tool.name} failed with an internal error. Tell the admin the data could not be loaded.`);
+    return fail(
+      `${tool.name} failed with an internal error. Tell the admin the data could not be loaded.`,
+    );
   }
 }
 
@@ -142,14 +148,29 @@ async function runTool(block: Anthropic.ToolUseBlock, ctx: AiToolContext): Promi
  * which extends APIError.
  */
 function toHttpError(err: unknown): unknown {
-  if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.PermissionDeniedError) {
-    return new HttpError(503, "The AI provider rejected the API key. Check ANTHROPIC_API_KEY.", "ai_auth_failed");
+  if (
+    err instanceof Anthropic.AuthenticationError ||
+    err instanceof Anthropic.PermissionDeniedError
+  ) {
+    return new HttpError(
+      503,
+      "The AI provider rejected the API key. Check ANTHROPIC_API_KEY.",
+      "ai_auth_failed",
+    );
   }
   if (err instanceof Anthropic.NotFoundError) {
-    return new HttpError(503, `AI model "${env.AI_MODEL}" was not found. Check AI_MODEL.`, "ai_model_not_found");
+    return new HttpError(
+      503,
+      `AI model "${env.AI_MODEL}" was not found. Check AI_MODEL.`,
+      "ai_model_not_found",
+    );
   }
   if (err instanceof Anthropic.RateLimitError) {
-    return new HttpError(429, "The AI provider is rate limiting requests. Try again shortly.", "ai_rate_limited");
+    return new HttpError(
+      429,
+      "The AI provider is rate limiting requests. Try again shortly.",
+      "ai_rate_limited",
+    );
   }
   if (err instanceof Anthropic.APIConnectionTimeoutError) {
     return new HttpError(504, "The AI provider took too long to answer. Try again.", "ai_timeout");
@@ -188,7 +209,12 @@ export async function runAssistant(turns: ChatTurn[], ctx: AiToolContext): Promi
   const tools = getToolSchemas();
   const system = buildSystemBlocks();
 
-  const usage: ChatUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
+  const usage: ChatUsage = {
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+  };
   const proposals: PendingActionView[] = [];
   const toolsCalled: string[] = [];
 

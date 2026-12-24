@@ -29,12 +29,8 @@ export function AdminPageHeader({
       </span>
       <div className="flex flex-col gap-3 sm:mt-2 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight sm:text-3xl">
-            {title}
-          </h1>
-          {description && (
-            <p className="mt-1 text-xs text-fg-soft sm:text-sm">{description}</p>
-          )}
+          <h1 className="text-xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
+          {description && <p className="mt-1 text-xs text-fg-soft sm:text-sm">{description}</p>}
         </div>
         {actions && (
           <div className="flex flex-wrap items-center gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">

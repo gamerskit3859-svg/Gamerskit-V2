@@ -36,15 +36,12 @@ export const env = {
   FB_CAPI_TOKEN: process.env.FB_CAPI_TOKEN ?? "",
   ADMIN_EMAIL: process.env.ADMIN_EMAIL ?? "admin@gamerskit.local",
   ADMIN_PASSWORD: process.env.ADMIN_PASSWORD ?? "admin123",
-  GAMERSKIT_LEGACY_API:
-    process.env.GAMERSKIT_LEGACY_API ?? "https://gamerskit-server.vercel.app",
+  GAMERSKIT_LEGACY_API: process.env.GAMERSKIT_LEGACY_API ?? "https://gamerskit-server.vercel.app",
   // "Continue with Google": the same client id the website is built with.
-  GOOGLE_CLIENT_ID:
-    process.env.GOOGLE_CLIENT_ID || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "",
+  GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "",
   STEADFAST_API_KEY: process.env.STEADFAST_API_KEY ?? "",
   STEADFAST_SECRET_KEY: process.env.STEADFAST_SECRET_KEY ?? "",
-  STEADFAST_BASE_URL:
-    process.env.STEADFAST_BASE_URL ?? "https://portal.packzy.com/api/v1",
+  STEADFAST_BASE_URL: process.env.STEADFAST_BASE_URL ?? "https://portal.packzy.com/api/v1",
   // Optional. Left empty, the token Steadfast must show us is worked out from
   // JWT_SECRET; either way the admin's Courier page displays it.
   STEADFAST_WEBHOOK_TOKEN: process.env.STEADFAST_WEBHOOK_TOKEN ?? "",

@@ -44,7 +44,11 @@ export function useStockBoard(): { rows: BoardRow[] | null; error: string | null
 
 export function matches(row: BoardRow, query: string): boolean {
   const title = row.product.title.toLowerCase();
-  return query.trim().toLowerCase().split(/\s+/).every((word) => title.includes(word));
+  return query
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .every((word) => title.includes(word));
 }
 
 /** Names one unit across all products. */

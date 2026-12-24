@@ -22,16 +22,8 @@ import { cn } from "@/lib/cn";
 import { trackAddToCart, trackViewContent } from "@/lib/tracking";
 import { flyToBag } from "@/lib/fly-to-bag";
 import { formatBDT } from "@/lib/format";
-import {
-  getEffectivePrice,
-  getOptionEffectivePrice,
-  type PricedProduct,
-} from "@/lib/pricing";
-import type {
-  Product,
-  ProductVariant,
-  ProductVariantOption,
-} from "@/types/shared";
+import { getEffectivePrice, getOptionEffectivePrice, type PricedProduct } from "@/lib/pricing";
+import type { Product, ProductVariant, ProductVariantOption } from "@/types/shared";
 import { Button, Card, Section, Loader } from "@/components/ui";
 import { AnimatedPrice } from "@/components/AnimatedPrice";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -106,12 +98,8 @@ export function ProductPageClient({
     return (
       <ProductShell>
         <Card tone="soft" padding="lg" className="text-center">
-          <h1 className="heading text-xl sm:text-2xl">
-            Product not found.
-          </h1>
-          <p className="mt-2 text-sm text-fg-soft">
-            This product may be unavailable or moved.
-          </p>
+          <h1 className="heading text-xl sm:text-2xl">Product not found.</h1>
+          <p className="mt-2 text-sm text-fg-soft">This product may be unavailable or moved.</p>
         </Card>
       </ProductShell>
     );
@@ -257,7 +245,8 @@ function ProductDetail({ product }: { product: Product }) {
             <button
               type="button"
               onClick={() => setSizeChartOpen(true)}
-              className="flex items-center gap-1.5 self-start text-xs font-medium text-fg-muted underline-offset-2 hover:text-foreground hover:underline">
+              className="flex items-center gap-1.5 self-start text-xs font-medium text-fg-muted underline-offset-2 hover:text-foreground hover:underline"
+            >
               <Ruler size={13} />
               Size chart
             </button>
@@ -268,30 +257,29 @@ function ProductDetail({ product }: { product: Product }) {
           {/* Inline actions: the mobile bar shows while the buttons are off screen */}
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-3">
-              <QuantityStepper
-                qty={qty}
-                onChange={(next) => setQty(Math.max(1, next))}
-              />
+              <QuantityStepper qty={qty} onChange={(next) => setQty(Math.max(1, next))} />
               <AnimatePresence>
                 {added && (
                   <motion.span
                     initial={{ opacity: 0, x: 8 }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0 }}
-                    className="rounded-full border border-green-100 bg-green-50 px-3 py-1 text-xs font-medium text-green-600">
+                    className="rounded-full border border-green-100 bg-green-50 px-3 py-1 text-xs font-medium text-green-600"
+                  >
                     Added to bag
                   </motion.span>
                 )}
               </AnimatePresence>
             </div>
             <div ref={actionsRef} className="grid grid-cols-2 gap-2 sm:gap-3">
-              <Button
-                variant="secondary"
-                onClick={handleAdd}
-                disabled={!canAddToCart}>
+              <Button variant="secondary" onClick={handleAdd} disabled={!canAddToCart}>
                 {added ? (
                   <>
-                    <Check size={16} strokeWidth={2.6} className="animate-pop text-emerald-600 motion-reduce:animate-none" />
+                    <Check
+                      size={16}
+                      strokeWidth={2.6}
+                      className="animate-pop text-emerald-600 motion-reduce:animate-none"
+                    />
                     Added
                   </>
                 ) : (
@@ -342,15 +330,18 @@ function ProductDetail({ product }: { product: Product }) {
         createPortal(
           <div
             className="fixed inset-0 z-[999] flex items-center justify-center bg-scrim/70 p-4 backdrop-blur-sm"
-            onClick={() => setSizeChartOpen(false)}>
+            onClick={() => setSizeChartOpen(false)}
+          >
             <div
               className="relative max-h-[90vh] w-full max-w-2xl overflow-auto rounded-2xl bg-white shadow-2xl"
-              onClick={(e) => e.stopPropagation()}>
+              onClick={(e) => e.stopPropagation()}
+            >
               <button
                 type="button"
                 onClick={() => setSizeChartOpen(false)}
                 className="absolute right-3 top-3 z-10 rounded-full bg-white/90 p-1.5 shadow hover:bg-white"
-                aria-label="Close size chart">
+                aria-label="Close size chart"
+              >
                 <X size={18} />
               </button>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -475,7 +466,8 @@ function ProductImageGallery({ images, alt, activeImage }: GalleryProps) {
       className="-mx-4 flex flex-col gap-3 sm:mx-0 sm:gap-4"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
-      onTouchStart={() => setUserChose(true)}>
+      onTouchStart={() => setUserChose(true)}
+    >
       {/* Main image: edge to edge on phones */}
       <div className="group relative aspect-square w-full overflow-hidden bg-bg-soft sm:rounded-[2rem] sm:border sm:border-line">
         {/* Autoplay progress bar */}
@@ -499,11 +491,10 @@ function ProductImageGallery({ images, alt, activeImage }: GalleryProps) {
           ref={scrollRef}
           onScroll={handleScroll}
           className="flex h-full w-full snap-x snap-mandatory overflow-x-auto"
-          style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}>
+          style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+        >
           {images.map((src, i) => (
-            <div
-              key={`${src}-${i}`}
-              className="relative h-full w-full flex-shrink-0 snap-center">
+            <div key={`${src}-${i}`} className="relative h-full w-full flex-shrink-0 snap-center">
               <Image
                 src={src}
                 alt={`${alt} – image ${i + 1}`}
@@ -525,7 +516,8 @@ function ProductImageGallery({ images, alt, activeImage }: GalleryProps) {
             {/* Phones: a counter instead of dots and thumbnails */}
             <span
               aria-live="polite"
-              className="absolute bottom-3 right-3 rounded-full bg-white/85 px-2.5 py-1 text-xs font-medium text-neutral-900 backdrop-blur sm:hidden">
+              className="absolute bottom-3 right-3 rounded-full bg-white/85 px-2.5 py-1 text-xs font-medium text-neutral-900 backdrop-blur sm:hidden"
+            >
               {index + 1} / {images.length}
             </span>
 
@@ -560,14 +552,9 @@ function ProductImageGallery({ images, alt, activeImage }: GalleryProps) {
                 i === index
                   ? "scale-95 border-black"
                   : "border-transparent opacity-50 hover:opacity-75"
-              }`}>
-              <Image
-                src={src}
-                alt=""
-                fill
-                className="object-cover"
-                sizes="80px"
-              />
+              }`}
+            >
+              <Image src={src} alt="" fill className="object-cover" sizes="80px" />
             </button>
           ))}
         </div>
@@ -592,7 +579,8 @@ function GalleryArrow({
       aria-label={isLeft ? "Previous image" : "Next image"}
       className={`absolute top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/80 opacity-0 shadow-sm backdrop-blur transition-opacity hover:bg-white group-hover:opacity-100 md:flex ${
         isLeft ? "left-4" : "right-4"
-      }`}>
+      }`}
+    >
       {isLeft ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}
     </button>
   );
@@ -609,15 +597,11 @@ function ProductHeading({
   price: number;
   comparePrice?: number;
 }) {
-  const discountPct = comparePrice
-    ? Math.round((1 - price / comparePrice) * 100)
-    : 0;
+  const discountPct = comparePrice ? Math.round((1 - price / comparePrice) * 100) : 0;
 
   return (
     <div className="flex flex-col gap-2.5 sm:gap-4">
-      <h1 className="heading text-xl leading-tight sm:text-3xl md:text-4xl">
-        {product.title}
-      </h1>
+      <h1 className="heading text-xl leading-tight sm:text-3xl md:text-4xl">{product.title}</h1>
 
       <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
         <AnimatedPrice value={price} className="text-2xl font-semibold sm:text-3xl" />
@@ -696,10 +680,9 @@ function VariantGroupPicker({
         role="radiogroup"
         aria-label={groupLabel(group)}
         className={cn(
-          kind === "tile"
-            ? "grid grid-cols-2 gap-2 sm:grid-cols-3"
-            : "flex flex-wrap gap-2",
-        )}>
+          kind === "tile" ? "grid grid-cols-2 gap-2 sm:grid-cols-3" : "flex flex-wrap gap-2",
+        )}
+      >
         {group.options.map((option) => {
           const active = option.value === value;
           const common = {
@@ -717,28 +700,18 @@ function VariantGroupPicker({
               <button
                 key={option.value}
                 {...common}
-                className="flex w-[76px] flex-col items-center gap-1.5 text-center">
+                className="flex w-[76px] flex-col items-center gap-1.5 text-center"
+              >
                 <span
                   className={cn(
                     "relative block h-[76px] w-[76px] overflow-hidden rounded-sm border bg-bg-soft transition active:scale-95",
                     ring,
-                  )}>
-                  <Image
-                    src={option.image}
-                    alt=""
-                    fill
-                    className="object-cover"
-                    sizes="76px"
-                  />
+                  )}
+                >
+                  <Image src={option.image} alt="" fill className="object-cover" sizes="76px" />
                 </span>
-                <span className="line-clamp-2 text-xs leading-tight">
-                  {option.value}
-                </span>
-                {showPrices && (
-                  <span className="text-xs text-fg-muted">
-                    {optionPrice(option)}
-                  </span>
-                )}
+                <span className="line-clamp-2 text-xs leading-tight">{option.value}</span>
+                {showPrices && <span className="text-xs text-fg-muted">{optionPrice(option)}</span>}
               </button>
             );
           }
@@ -753,7 +726,8 @@ function VariantGroupPicker({
                   "flex h-11 min-w-12 items-center justify-center rounded-sm border px-3 text-sm font-semibold uppercase transition active:scale-95",
                   ring,
                   active ? "bg-foreground text-background" : "",
-                )}>
+                )}
+              >
                 {optionLabel(group, option.value)}
               </button>
             );
@@ -768,14 +742,11 @@ function VariantGroupPicker({
                 "flex min-h-14 flex-col justify-center rounded-md border px-3 py-2 text-left transition active:scale-[0.97]",
                 kind === "image" ? "w-[76px]" : "",
                 ring,
-              )}>
-              <span className="text-sm font-medium leading-tight">
-                {option.value}
-              </span>
+              )}
+            >
+              <span className="text-sm font-medium leading-tight">{option.value}</span>
               {showPrices && (
-                <span className="mt-0.5 text-xs text-fg-soft">
-                  {optionPrice(option)}
-                </span>
+                <span className="mt-0.5 text-xs text-fg-soft">{optionPrice(option)}</span>
               )}
             </button>
           );
@@ -812,9 +783,7 @@ function SizeMeasurements({
     rows.every(
       (row) =>
         row.measures.length === labels.length &&
-        row.measures.every(
-          (m, i) => m.label.toLowerCase() === labels[i].toLowerCase(),
-        ),
+        row.measures.every((m, i) => m.label.toLowerCase() === labels[i].toLowerCase()),
     );
 
   return (
@@ -826,7 +795,8 @@ function SizeMeasurements({
             className="grid animate-fade-up gap-2 motion-reduce:animate-none"
             style={{
               gridTemplateColumns: `repeat(${Math.min(current.measures.length, 4)}, minmax(0, 1fr))`,
-            }}>
+            }}
+          >
             {current.measures.map((m) => (
               <div key={m.label} className="rounded-sm bg-bg-soft px-3 py-2">
                 <dt className="text-xs text-fg-muted">{m.label}</dt>
@@ -835,9 +805,7 @@ function SizeMeasurements({
             ))}
           </dl>
         ) : (
-          <p className="rounded-sm bg-bg-soft px-3 py-2 text-sm text-fg-soft">
-            {current.details}
-          </p>
+          <p className="rounded-sm bg-bg-soft px-3 py-2 text-sm text-fg-soft">{current.details}</p>
         ))}
 
       {tableable && (
@@ -846,7 +814,8 @@ function SizeMeasurements({
             type="button"
             aria-expanded={showAll}
             onClick={() => setShowAll((v) => !v)}
-            className="mt-2.5 text-xs font-medium text-foreground underline underline-offset-2">
+            className="mt-2.5 text-xs font-medium text-foreground underline underline-offset-2"
+          >
             {showAll ? "Hide size table" : "Compare all sizes"}
           </button>
           {showAll && (
@@ -871,7 +840,8 @@ function SizeMeasurements({
                       className={cn(
                         "cursor-pointer border-b border-line last:border-0",
                         active ? "bg-bg-soft font-semibold" : "",
-                      )}>
+                      )}
+                    >
                       <td className="py-2 pl-2 pr-2">{row.code}</td>
                       {row.measures.map((m) => (
                         <td key={m.label} className="py-2 pr-2">
@@ -918,7 +888,8 @@ function ProductDescription({ description }: { description: string }) {
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="mt-1 text-sm font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          className="mt-1 text-sm font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           {expanded ? "See less" : "See more"}
         </button>
       )}
@@ -952,15 +923,14 @@ function MobileBuyBar({
           className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-white/90 px-4 pt-2.5 backdrop-blur-xl md:hidden"
           style={{
             paddingBottom: "calc(0.625rem + env(safe-area-inset-bottom))",
-          }}>
+          }}
+        >
           <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="text-base font-semibold leading-tight">
                 <AnimatedPrice value={total} />
               </p>
-              {detail && (
-                <p className="truncate text-xs text-fg-muted">{detail}</p>
-              )}
+              {detail && <p className="truncate text-xs text-fg-muted">{detail}</p>}
             </div>
             <Button className="flex-1" onClick={onBuy} disabled={!canBuy}>
               Buy now
@@ -974,13 +944,7 @@ function MobileBuyBar({
 
 // ─── Quantity stepper ─────────────────────────────────────────────────────────
 
-function QuantityStepper({
-  qty,
-  onChange,
-}: {
-  qty: number;
-  onChange: (next: number) => void;
-}) {
+function QuantityStepper({ qty, onChange }: { qty: number; onChange: (next: number) => void }) {
   return (
     <div className="flex h-11 items-center overflow-hidden rounded-full border border-line-strong bg-white">
       <StepperButton
@@ -1016,7 +980,8 @@ function StepperButton({
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="flex h-full w-11 items-center justify-center transition-colors hover:bg-bg-soft active:bg-line">
+      className="flex h-full w-11 items-center justify-center transition-colors hover:bg-bg-soft active:bg-line"
+    >
       {icon}
     </button>
   );
@@ -1028,15 +993,8 @@ export function RelatedProductsSection({ products }: { products: Product[] }) {
   if (!products.length) return null;
 
   return (
-    <Section
-      width="full"
-      flush
-      spacing="md"
-      className="mt-10 border-t border-line sm:mt-14">
-      <SectionHeader
-        eyebrow="You may also like"
-        title="From the same category."
-      />
+    <Section width="full" flush spacing="md" className="mt-10 border-t border-line sm:mt-14">
+      <SectionHeader eyebrow="You may also like" title="From the same category." />
       <ProductGrid products={products} />
     </Section>
   );

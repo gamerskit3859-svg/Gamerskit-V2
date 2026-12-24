@@ -15,5 +15,4 @@ const CouponSchema = new Schema(
   { timestamps: true },
 );
 
-export const CouponModel =
-  mongoose.models.Coupon ?? mongoose.model("Coupon", CouponSchema);
+export const CouponModel = mongoose.models.Coupon ?? mongoose.model("Coupon", CouponSchema);

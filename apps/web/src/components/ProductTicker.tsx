@@ -68,7 +68,8 @@ export function ProductTicker({ products }: { products: Product[] }) {
     };
 
     const go = () => {
-      if (glide || flick || rest || finger || pointedAt || focused || !visible || !listWidth) return;
+      if (glide || flick || rest || finger || pointedAt || focused || !visible || !listWidth)
+        return;
       glide = track.animate(
         [
           { transform: "translate3d(0, 0, 0)" },
@@ -140,7 +141,10 @@ export function ProductTicker({ products }: { products: Product[] }) {
     const move = (e: PointerEvent) => {
       if (e.pointerId !== finger?.id) return;
       if (Math.abs(e.clientX - finger.startX) > 8) swiped = true;
-      trail = [...trail.filter((p) => e.timeStamp - p.time < 100), { x: e.clientX, time: e.timeStamp }];
+      trail = [
+        ...trail.filter((p) => e.timeStamp - p.time < 100),
+        { x: e.clientX, time: e.timeStamp },
+      ];
       place(finger.startOffset + finger.startX - e.clientX);
     };
     const up = (e: PointerEvent) => {
@@ -177,7 +181,8 @@ export function ProductTicker({ products }: { products: Product[] }) {
       if (!item?.parentElement || !target.matches(":focus-visible")) return;
       focused = true;
       stop();
-      const left = item.getBoundingClientRect().left - item.parentElement.getBoundingClientRect().left;
+      const left =
+        item.getBoundingClientRect().left - item.parentElement.getBoundingClientRect().left;
       place(Math.max(0, left - 20));
     };
     const focusOut = () => {
@@ -239,18 +244,27 @@ export function ProductTicker({ products }: { products: Product[] }) {
     <div className="relative -mx-5 before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:z-10 before:w-5 before:bg-gradient-to-r before:from-background before:to-transparent after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:z-10 after:w-5 after:bg-gradient-to-l after:from-background after:to-transparent lg:mx-0 [&_.glass-dark]:backdrop-filter-none!">
       <div
         ref={stripRef}
-        className="no-scrollbar touch-pan-y touch-pinch-zoom overflow-x-clip motion-reduce:touch-auto motion-reduce:overflow-x-auto">
-        <div ref={trackRef} className="flex w-max will-change-transform motion-reduce:will-change-auto">
+        className="no-scrollbar touch-pan-y touch-pinch-zoom overflow-x-clip motion-reduce:touch-auto motion-reduce:overflow-x-auto"
+      >
+        <div
+          ref={trackRef}
+          className="flex w-max will-change-transform motion-reduce:will-change-auto"
+        >
           {Array.from({ length: copies }, (_, copy) => (
             <ul
               key={copy}
               aria-hidden={copy > 0 || undefined}
               ref={copy > 0 ? skipWithKeyboard : undefined}
-              className="flex shrink-0">
+              className="flex shrink-0"
+            >
               {products.map((product, i) => (
                 // The gap is part of each item, so every list is equally wide.
                 <li key={product._id} className="grid w-[184px] shrink-0 pr-3 md:w-[284px] md:pr-6">
-                  <ProductCard product={product} index={copy * products.length + i} reveal={false} />
+                  <ProductCard
+                    product={product}
+                    index={copy * products.length + i}
+                    reveal={false}
+                  />
                 </li>
               ))}
             </ul>

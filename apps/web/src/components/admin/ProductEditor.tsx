@@ -8,10 +8,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CldUploadWidget } from "next-cloudinary";
-import type {
-  CloudinaryUploadWidgetError,
-  CloudinaryUploadWidgetResults,
-} from "next-cloudinary";
+import type { CloudinaryUploadWidgetError, CloudinaryUploadWidgetResults } from "next-cloudinary";
 import { Upload, X, AlertCircle, CheckCircle2 } from "lucide-react";
 import { api, apiErrorMessage } from "@/lib/api";
 import { flattenCategories } from "@/lib/categories";
@@ -95,9 +92,7 @@ export function getProductCategoryValue(category: ProductCategory): string {
 }
 
 function fromProduct(p: Product, categories: Category[]): DraftProduct {
-  const categoryValue = getProductCategoryValue(
-    p.category as ProductCategory,
-  );
+  const categoryValue = getProductCategoryValue(p.category as ProductCategory);
 
   const matchedCategory = categories.find(
     (c) => c._id === categoryValue || c.slug === categoryValue,
@@ -205,10 +200,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
     router.push("/admin/products");
   }
 
-  const title = useMemo(
-    () => (editing ? `Edit ${editing.title}` : "New product"),
-    [editing],
-  );
+  const title = useMemo(() => (editing ? `Edit ${editing.title}` : "New product"), [editing]);
 
   const [uploadState, setUploadState] = useState<
     | { kind: "idle" }
@@ -266,9 +258,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
 
     const body: Partial<Product> = {
       title: draft.title.trim(),
-      slug:
-        draft.slug.trim() ||
-        draft.title.trim().toLowerCase().replace(/\s+/g, "-"),
+      slug: draft.slug.trim() || draft.title.trim().toLowerCase().replace(/\s+/g, "-"),
       category: selectedCategory._id,
       price: Number(draft.price),
       // Null, not left out: that is what takes an old discount off.
@@ -330,9 +320,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
   function updateVariantGroup(index: number, name: string) {
     setDraft((prev) => ({
       ...prev,
-      variants: prev.variants.map((group, i) =>
-        i === index ? { ...group, name } : group,
-      ),
+      variants: prev.variants.map((group, i) => (i === index ? { ...group, name } : group)),
     }));
   }
 
@@ -387,10 +375,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
         i === groupIndex
           ? {
               ...group,
-              options: [
-                ...group.options,
-                { value: "", stock: 0, sku: "", price: undefined },
-              ],
+              options: [...group.options, { value: "", stock: 0, sku: "", price: undefined }],
             }
           : group,
       ),
@@ -467,8 +452,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
     );
   }
 
-  const saveDisabled =
-    busy || !draft.title.trim() || !draft.category || categoriesLoading;
+  const saveDisabled = busy || !draft.title.trim() || !draft.category || categoriesLoading;
   const actions = (
     <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
       <Button variant="ghost" onClick={leave} disabled={busy}>
@@ -493,11 +477,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
         }
       >
         <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          <button
-            type="button"
-            onClick={leave}
-            className="text-fg-soft hover:text-foreground"
-          >
+          <button type="button" onClick={leave} className="text-fg-soft hover:text-foreground">
             ← All products
           </button>
           {editing && editing.isActive !== false && (
@@ -513,587 +493,536 @@ export function ProductEditor({ productId }: { productId?: string }) {
       </AdminPageHeader>
 
       <Card padding="lg" className="mt-4 max-w-3xl">
+        <div className="space-y-3">
+          <FieldLabel label="Title">
+            <Input
+              value={draft.title}
+              onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+            />
+          </FieldLabel>
 
-              <div className="space-y-3">
-                <FieldLabel label="Title">
-                  <Input
-                    value={draft.title}
-                    onChange={(e) =>
-                      setDraft({ ...draft, title: e.target.value })
-                    }
-                  />
-                </FieldLabel>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FieldLabel label="Slug">
+              <Input
+                className="font-mono"
+                value={draft.slug}
+                onChange={(e) => setDraft({ ...draft, slug: e.target.value })}
+                placeholder="auto from title"
+              />
+            </FieldLabel>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <FieldLabel label="Slug">
-                    <Input
-                      className="font-mono"
-                      value={draft.slug}
-                      onChange={(e) =>
-                        setDraft({ ...draft, slug: e.target.value })
-                      }
-                      placeholder="auto from title"
-                    />
-                  </FieldLabel>
+            <FieldLabel label="Category">
+              <Select
+                value={draft.category}
+                onChange={(e) => setDraft({ ...draft, category: e.target.value })}
+                disabled={categoriesLoading}
+              >
+                <option value="" disabled>
+                  Select category
+                </option>
 
-                  <FieldLabel label="Category">
-                    <Select
-                      value={draft.category}
-                      onChange={(e) =>
-                        setDraft({ ...draft, category: e.target.value })
-                      }
-                      disabled={categoriesLoading}
-                    >
-                      <option value="" disabled>
-                        Select category
-                      </option>
+                {categories.map((c) => (
+                  <option key={c._id} value={c.slug}>
+                    {"– ".repeat(c.depth)}
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+            </FieldLabel>
+          </div>
 
-                      {categories.map((c) => (
-                        <option key={c._id} value={c.slug}>
-                          {"– ".repeat(c.depth)}
-                          {c.name}
-                        </option>
-                      ))}
-                    </Select>
-                  </FieldLabel>
-                </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FieldLabel label="Selling price (৳)">
+              <Input
+                type="number"
+                value={draft.price}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    price: Number(e.target.value),
+                  })
+                }
+              />
+            </FieldLabel>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <FieldLabel label="Selling price (৳)">
-                    <Input
-                      type="number"
-                      value={draft.price}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          price: Number(e.target.value),
-                        })
-                      }
-                    />
-                  </FieldLabel>
+            <FieldLabel label="Discount price (৳)">
+              <Input
+                type="number"
+                value={draft.compareAtPrice || ""}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    compareAtPrice: Number(e.target.value),
+                  })
+                }
+                placeholder="0"
+              />
+              <p className="mt-1 text-[11px] text-fg-muted">
+                Must be lower than selling price. The selling price will show crossed out.
+              </p>
+            </FieldLabel>
+          </div>
 
-                  <FieldLabel label="Discount price (৳)">
-                    <Input
-                      type="number"
-                      value={draft.compareAtPrice || ""}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          compareAtPrice: Number(e.target.value),
-                        })
-                      }
-                      placeholder="0"
-                    />
-                    <p className="mt-1 text-[11px] text-fg-muted">
-                      Must be lower than selling price. The selling price will show crossed out.
-                    </p>
-                  </FieldLabel>
-                </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FieldLabel label="Buying price (৳)">
+              <Input
+                type="number"
+                value={draft.buyingPrice}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    buyingPrice: Number(e.target.value),
+                  })
+                }
+                placeholder="0"
+              />
+              <p className="mt-1 text-[11px] text-fg-muted">
+                Wholesale cost per unit. Used to compute gross profit in reports.
+              </p>
+            </FieldLabel>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <FieldLabel label="Buying price (৳)">
-                    <Input
-                      type="number"
-                      value={draft.buyingPrice}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          buyingPrice: Number(e.target.value),
-                        })
-                      }
-                      placeholder="0"
-                    />
-                    <p className="mt-1 text-[11px] text-fg-muted">
-                      Wholesale cost per unit. Used to compute gross profit in
-                      reports.
-                    </p>
-                  </FieldLabel>
+            <FieldLabel label="Stock">
+              <Input
+                type="number"
+                value={draft.stock}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    stock: Number(e.target.value),
+                  })
+                }
+              />
+            </FieldLabel>
+          </div>
 
-                  <FieldLabel label="Stock">
-                    <Input
-                      type="number"
-                      value={draft.stock}
-                      onChange={(e) =>
-                        setDraft({
-                          ...draft,
-                          stock: Number(e.target.value),
-                        })
-                      }
-                    />
-                  </FieldLabel>
-                </div>
+          <label className="flex items-start gap-2 rounded-lg border border-line bg-bg-soft p-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={draft.isActive}
+              onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })}
+            />
+            <span>
+              <span className="font-medium">Active on the storefront</span>
+              <span className="block text-xs text-fg-muted">
+                Off hides it from every listing, search, category count and the shopping feeds, and
+                its product page returns 404. It stays here in the admin with its stock and history
+                intact.
+              </span>
+            </span>
+          </label>
 
-                <label className="flex items-start gap-2 rounded-lg border border-line bg-bg-soft p-3 text-sm">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5"
-                    checked={draft.isActive}
-                    onChange={(e) =>
-                      setDraft({ ...draft, isActive: e.target.checked })
-                    }
-                  />
-                  <span>
-                    <span className="font-medium">Active on the storefront</span>
-                    <span className="block text-xs text-fg-muted">
-                      Off hides it from every listing, search, category count and
-                      the shopping feeds, and its product page returns 404. It
-                      stays here in the admin with its stock and history intact.
-                    </span>
-                  </span>
-                </label>
+          <label className="flex items-start gap-2 rounded-lg border border-line bg-bg-soft p-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={draft.readyStock}
+              onChange={(e) => setDraft({ ...draft, readyStock: e.target.checked })}
+            />
+            <span>
+              <span className="font-medium">Ready stock</span>
+              <span className="block text-xs text-fg-muted">
+                On the shelf and shippable today. Internal only — customers never see this. Use it
+                to filter orders you can dispatch straight away.
+              </span>
+            </span>
+          </label>
 
-                <label className="flex items-start gap-2 rounded-lg border border-line bg-bg-soft p-3 text-sm">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5"
-                    checked={draft.readyStock}
-                    onChange={(e) =>
-                      setDraft({ ...draft, readyStock: e.target.checked })
-                    }
-                  />
-                  <span>
-                    <span className="font-medium">Ready stock</span>
-                    <span className="block text-xs text-fg-muted">
-                      On the shelf and shippable today. Internal only — customers
-                      never see this. Use it to filter orders you can dispatch
-                      straight away.
-                    </span>
-                  </span>
-                </label>
+          <label className="flex items-start gap-2 rounded-lg border border-line bg-bg-soft p-3 text-sm">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={draft.freeDelivery}
+              onChange={(e) => setDraft({ ...draft, freeDelivery: e.target.checked })}
+            />
+            <span>
+              <span className="font-medium">Free delivery</span>
+              <span className="block text-xs text-fg-muted">
+                The whole order ships for ৳0 when this product is in it, whatever else the customer
+                buys.
+              </span>
+            </span>
+          </label>
 
-                <label className="flex items-start gap-2 rounded-lg border border-line bg-bg-soft p-3 text-sm">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5"
-                    checked={draft.freeDelivery}
-                    onChange={(e) =>
-                      setDraft({ ...draft, freeDelivery: e.target.checked })
-                    }
-                  />
-                  <span>
-                    <span className="font-medium">Free delivery</span>
-                    <span className="block text-xs text-fg-muted">
-                      The whole order ships for ৳0 when this product is in it,
-                      whatever else the customer buys.
-                    </span>
-                  </span>
-                </label>
+          <AddOnPicker
+            value={draft.addOns}
+            onChange={(addOns) => setDraft((prev) => ({ ...prev, addOns }))}
+            excludeId={editing?._id}
+            hint="Offered on this product's page and in the cart, such as a spare battery with a car. Leave empty to use the category's add-ons."
+          />
 
-                <AddOnPicker
-                  value={draft.addOns}
-                  onChange={(addOns) => setDraft((prev) => ({ ...prev, addOns }))}
-                  excludeId={editing?._id}
-                  hint="Offered on this product's page and in the cart, such as a spare battery with a car. Leave empty to use the category's add-ons."
-                />
+          <FieldLabel label="Size chart URL">
+            <Input
+              type="text"
+              value={draft.sizeChartUrl}
+              onChange={(e) => setDraft({ ...draft, sizeChartUrl: e.target.value })}
+              placeholder="https://... (image URL for the size chart)"
+            />
+            <p className="mt-1 text-[11px] text-fg-muted">
+              Optional. A &quot;Size Chart&quot; button will appear on the product page.
+            </p>
+          </FieldLabel>
 
-                <FieldLabel label="Size chart URL">
-                  <Input
-                    type="text"
-                    value={draft.sizeChartUrl}
-                    onChange={(e) =>
-                      setDraft({ ...draft, sizeChartUrl: e.target.value })
-                    }
-                    placeholder="https://... (image URL for the size chart)"
-                  />
-                  <p className="mt-1 text-[11px] text-fg-muted">
-                    Optional. A &quot;Size Chart&quot; button will appear on the product page.
-                  </p>
-                </FieldLabel>
-
-                <FieldLabel label="Product Images">
-                  <div className="space-y-3">
-                    {draft.images.length > 0 && (
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
-                        {draft.images.map((url, index) => (
-                          <div key={url} className="group relative">
-                            <div className="relative aspect-square overflow-hidden rounded-lg border border-line bg-bg-soft">
-                              <Image
-                                src={url}
-                                alt={`Product image ${index + 1}`}
-                                fill
-                                className="object-cover"
-                                sizes="(max-width: 768px) 50vw, 25vw"
-                              />
-
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setDraft({
-                                    ...draft,
-                                    images: draft.images.filter(
-                                      (_, i) => i !== index,
-                                    ),
-                                  });
-                                }}
-                                className="absolute right-1 top-1 rounded-full bg-red-500 p-1 text-on-color opacity-0 transition-opacity hover:bg-red-600 dark:hover:bg-red-500 group-hover:opacity-100"
-                              >
-                                <X size={12} />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {uploadPreset ? (
-                      <CldUploadWidget
-                        uploadPreset={uploadPreset}
-                        onOpen={() => setUploadState({ kind: "uploading" })}
-                        onQueuesEnd={(
-                          results: CloudinaryUploadWidgetResults,
-                        ) => {
-                          const info = results?.info;
-
-                          if (info && typeof info === "object") {
-                            // no-op
-                          }
-                        }}
-                        onSuccess={(result: CloudinaryUploadWidgetResults) => {
-                          if (
-                            result.event === "success" &&
-                            result.info &&
-                            typeof result.info === "object" &&
-                            "secure_url" in result.info &&
-                            typeof result.info.secure_url === "string"
-                          ) {
-                            const url = result.info.secure_url;
-
-                            setDraft((d) => ({
-                              ...d,
-                              images: d.images.includes(url)
-                                ? d.images
-                                : [...d.images, url],
-                            }));
-
-                            setUploadState((s) => ({
-                              kind: "success",
-                              count: s.kind === "success" ? s.count + 1 : 1,
-                            }));
-                          }
-                        }}
-                        onError={(error: CloudinaryUploadWidgetError) => {
-                          const message =
-                            typeof error === "string"
-                              ? error
-                              : (error as { statusText?: string })
-                                  ?.statusText ??
-                                "Upload failed. Please try again.";
-
-                          setUploadState({ kind: "error", message });
-                        }}
-                        options={{
-                          maxFiles: 10,
-                          maxFileSize: 5_000_000,
-                          resourceType: "image",
-                          clientAllowedFormats: [
-                            "jpg",
-                            "jpeg",
-                            "png",
-                            "webp",
-                          ],
-                          multiple: true,
-                        }}
-                      >
-                        {({ open, isLoading }) => (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setUploadState({ kind: "idle" });
-                              open();
-                            }}
-                            disabled={isLoading}
-                            className="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-line bg-bg-soft py-8 text-sm text-fg-muted transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50"
-                          >
-                            <Upload size={20} />
-
-                            {isLoading || uploadState.kind === "uploading"
-                              ? "Uploading…"
-                              : "Click to upload images"}
-                          </button>
-                        )}
-                      </CldUploadWidget>
-                    ) : (
-                      <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-                        <AlertCircle
-                          size={14}
-                          className="mt-0.5 flex-shrink-0"
+          <FieldLabel label="Product Images">
+            <div className="space-y-3">
+              {draft.images.length > 0 && (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                  {draft.images.map((url, index) => (
+                    <div key={url} className="group relative">
+                      <div className="relative aspect-square overflow-hidden rounded-lg border border-line bg-bg-soft">
+                        <Image
+                          src={url}
+                          alt={`Product image ${index + 1}`}
+                          fill
+                          className="object-cover"
+                          sizes="(max-width: 768px) 50vw, 25vw"
                         />
 
-                        <div>
-                          Image upload is disabled — the{" "}
-                          <code className="font-mono">
-                            NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET
-                          </code>{" "}
-                          environment variable is not set.
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDraft({
+                              ...draft,
+                              images: draft.images.filter((_, i) => i !== index),
+                            });
+                          }}
+                          className="absolute right-1 top-1 rounded-full bg-red-500 p-1 text-on-color opacity-0 transition-opacity hover:bg-red-600 dark:hover:bg-red-500 group-hover:opacity-100"
+                        >
+                          <X size={12} />
+                        </button>
                       </div>
-                    )}
-
-                    {uploadState.kind === "success" && (
-                      <div className="flex items-center gap-2 rounded-md bg-green-50 px-3 py-2 text-xs text-green-700">
-                        <CheckCircle2 size={14} />
-                        Uploaded {uploadState.count}{" "}
-                        {uploadState.count === 1 ? "image" : "images"} to
-                        Cloudinary.
-                      </div>
-                    )}
-
-                    {uploadState.kind === "error" && (
-                      <div className="flex items-center gap-2 rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">
-                        <AlertCircle size={14} />
-                        {uploadState.message}
-                      </div>
-                    )}
-
-                    <p className="text-xs text-fg-muted">
-                      Upload up to 10 images. Max 5MB each. Supported formats:
-                      JPG, PNG, WebP.
-                    </p>
-                  </div>
-                </FieldLabel>
-
-                <FieldLabel label="Description">
-                  <Textarea
-                    className="h-20"
-                    value={draft.description}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        description: e.target.value,
-                      })
-                    }
-                  />
-                </FieldLabel>
-
-                <div className="rounded-lg border border-line bg-white p-4">
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-semibold text-foreground">
-                        Product variants
-                      </p>
-                      <p className="text-xs text-fg-muted">
-                        Add groups like Size, Color, Storage, Edition, or
-                        Material. Variant stock is used instead of base stock.
-                      </p>
                     </div>
-                    <Button size="sm" variant="ghost" onClick={addVariantGroup}>
-                      Add variant group
-                    </Button>
+                  ))}
+                </div>
+              )}
+
+              {uploadPreset ? (
+                <CldUploadWidget
+                  uploadPreset={uploadPreset}
+                  onOpen={() => setUploadState({ kind: "uploading" })}
+                  onQueuesEnd={(results: CloudinaryUploadWidgetResults) => {
+                    const info = results?.info;
+
+                    if (info && typeof info === "object") {
+                      // no-op
+                    }
+                  }}
+                  onSuccess={(result: CloudinaryUploadWidgetResults) => {
+                    if (
+                      result.event === "success" &&
+                      result.info &&
+                      typeof result.info === "object" &&
+                      "secure_url" in result.info &&
+                      typeof result.info.secure_url === "string"
+                    ) {
+                      const url = result.info.secure_url;
+
+                      setDraft((d) => ({
+                        ...d,
+                        images: d.images.includes(url) ? d.images : [...d.images, url],
+                      }));
+
+                      setUploadState((s) => ({
+                        kind: "success",
+                        count: s.kind === "success" ? s.count + 1 : 1,
+                      }));
+                    }
+                  }}
+                  onError={(error: CloudinaryUploadWidgetError) => {
+                    const message =
+                      typeof error === "string"
+                        ? error
+                        : ((error as { statusText?: string })?.statusText ??
+                          "Upload failed. Please try again.");
+
+                    setUploadState({ kind: "error", message });
+                  }}
+                  options={{
+                    maxFiles: 10,
+                    maxFileSize: 5_000_000,
+                    resourceType: "image",
+                    clientAllowedFormats: ["jpg", "jpeg", "png", "webp"],
+                    multiple: true,
+                  }}
+                >
+                  {({ open, isLoading }) => (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUploadState({ kind: "idle" });
+                        open();
+                      }}
+                      disabled={isLoading}
+                      className="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-line bg-bg-soft py-8 text-sm text-fg-muted transition-colors hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50"
+                    >
+                      <Upload size={20} />
+
+                      {isLoading || uploadState.kind === "uploading"
+                        ? "Uploading…"
+                        : "Click to upload images"}
+                    </button>
+                  )}
+                </CldUploadWidget>
+              ) : (
+                <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                  <AlertCircle size={14} className="mt-0.5 flex-shrink-0" />
+
+                  <div>
+                    Image upload is disabled — the{" "}
+                    <code className="font-mono">NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET</code>{" "}
+                    environment variable is not set.
                   </div>
+                </div>
+              )}
 
-                  {draft.variants.length === 0 ? (
-                    <p className="rounded-lg border border-dashed border-line p-4 text-sm text-fg-muted">
-                      No variants. This product will use the base stock field.
-                    </p>
-                  ) : (
-                    <div className="space-y-4">
-                      {draft.variants.map((group, groupIndex) => {
-                        const duplicateValues = new Set<string>();
-                        const seenValues = new Set<string>();
-                        group.options.forEach((option) => {
-                          const key = option.value.trim().toLowerCase();
-                          if (!key) return;
-                          if (seenValues.has(key)) duplicateValues.add(key);
-                          seenValues.add(key);
-                        });
+              {uploadState.kind === "success" && (
+                <div className="flex items-center gap-2 rounded-md bg-green-50 px-3 py-2 text-xs text-green-700">
+                  <CheckCircle2 size={14} />
+                  Uploaded {uploadState.count} {uploadState.count === 1 ? "image" : "images"} to
+                  Cloudinary.
+                </div>
+              )}
 
-                        return (
-                          <div
-                            key={groupIndex}
-                            className="rounded-lg border border-line bg-bg-soft p-3">
-                            <div className="mb-3 flex gap-2">
-                              <VariantNameField
-                                value={group.name}
-                                onChange={(name) =>
-                                  updateVariantGroup(groupIndex, name)
+              {uploadState.kind === "error" && (
+                <div className="flex items-center gap-2 rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">
+                  <AlertCircle size={14} />
+                  {uploadState.message}
+                </div>
+              )}
+
+              <p className="text-xs text-fg-muted">
+                Upload up to 10 images. Max 5MB each. Supported formats: JPG, PNG, WebP.
+              </p>
+            </div>
+          </FieldLabel>
+
+          <FieldLabel label="Description">
+            <Textarea
+              className="h-20"
+              value={draft.description}
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  description: e.target.value,
+                })
+              }
+            />
+          </FieldLabel>
+
+          <div className="rounded-lg border border-line bg-white p-4">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-foreground">Product variants</p>
+                <p className="text-xs text-fg-muted">
+                  Add groups like Size, Color, Storage, Edition, or Material. Variant stock is used
+                  instead of base stock.
+                </p>
+              </div>
+              <Button size="sm" variant="ghost" onClick={addVariantGroup}>
+                Add variant group
+              </Button>
+            </div>
+
+            {draft.variants.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-line p-4 text-sm text-fg-muted">
+                No variants. This product will use the base stock field.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {draft.variants.map((group, groupIndex) => {
+                  const duplicateValues = new Set<string>();
+                  const seenValues = new Set<string>();
+                  group.options.forEach((option) => {
+                    const key = option.value.trim().toLowerCase();
+                    if (!key) return;
+                    if (seenValues.has(key)) duplicateValues.add(key);
+                    seenValues.add(key);
+                  });
+
+                  return (
+                    <div key={groupIndex} className="rounded-lg border border-line bg-bg-soft p-3">
+                      <div className="mb-3 flex gap-2">
+                        <VariantNameField
+                          value={group.name}
+                          onChange={(name) => updateVariantGroup(groupIndex, name)}
+                          onPreset={(name) => applyVariantPreset(groupIndex, name)}
+                        />
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => removeVariantGroup(groupIndex)}
+                        >
+                          Remove
+                        </Button>
+                      </div>
+
+                      <div className="space-y-2">
+                        {group.options.map((option, optionIndex) => {
+                          const duplicate = duplicateValues.has(option.value.trim().toLowerCase());
+                          return (
+                            <div
+                              key={optionIndex}
+                              className="grid gap-2 sm:grid-cols-[1.2fr_100px_1fr_120px_130px_auto]"
+                            >
+                              <Input
+                                placeholder="Option value"
+                                value={option.value}
+                                onChange={(e) =>
+                                  updateVariantOption(
+                                    groupIndex,
+                                    optionIndex,
+                                    "value",
+                                    e.target.value,
+                                  )
                                 }
-                                onPreset={(name) =>
-                                  applyVariantPreset(groupIndex, name)
+                                className={duplicate ? "border-red-300" : ""}
+                              />
+                              <Input
+                                type="number"
+                                placeholder="Stock"
+                                value={option.stock}
+                                onChange={(e) =>
+                                  updateVariantOption(
+                                    groupIndex,
+                                    optionIndex,
+                                    "stock",
+                                    e.target.value,
+                                  )
                                 }
                               />
+                              <Input
+                                placeholder="SKU optional"
+                                value={option.sku ?? ""}
+                                onChange={(e) =>
+                                  updateVariantOption(
+                                    groupIndex,
+                                    optionIndex,
+                                    "sku",
+                                    e.target.value,
+                                  )
+                                }
+                              />
+                              <div>
+                                <Input
+                                  type="number"
+                                  min={0}
+                                  placeholder="Price override"
+                                  aria-label="Price override"
+                                  value={option.price ?? ""}
+                                  onChange={(e) =>
+                                    updateVariantOption(
+                                      groupIndex,
+                                      optionIndex,
+                                      "price",
+                                      e.target.value,
+                                    )
+                                  }
+                                />
+                                <OverrideSalePrice
+                                  override={option.price}
+                                  price={draft.price}
+                                  discountPrice={draft.compareAtPrice}
+                                />
+                              </div>
+                              <Select
+                                aria-label="Swatch image"
+                                title="Photo shown on this option's swatch"
+                                value={option.image ?? ""}
+                                onChange={(e) =>
+                                  updateVariantOption(
+                                    groupIndex,
+                                    optionIndex,
+                                    "image",
+                                    e.target.value,
+                                  )
+                                }
+                              >
+                                <option value="">No swatch photo</option>
+                                {draft.images.map((url, imageIndex) => (
+                                  <option key={url} value={url}>
+                                    Image {imageIndex + 1}
+                                  </option>
+                                ))}
+                                {option.image && !draft.images.includes(option.image) && (
+                                  <option value={option.image}>Removed image</option>
+                                )}
+                              </Select>
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                onClick={() => removeVariantGroup(groupIndex)}>
+                                onClick={() => removeVariantOption(groupIndex, optionIndex)}
+                              >
                                 Remove
                               </Button>
                             </div>
+                          );
+                        })}
+                      </div>
 
-                            <div className="space-y-2">
-                              {group.options.map((option, optionIndex) => {
-                                const duplicate = duplicateValues.has(
-                                  option.value.trim().toLowerCase(),
-                                );
-                                return (
-                                  <div
-                                    key={optionIndex}
-                                    className="grid gap-2 sm:grid-cols-[1.2fr_100px_1fr_120px_130px_auto]">
-                                    <Input
-                                      placeholder="Option value"
-                                      value={option.value}
-                                      onChange={(e) =>
-                                        updateVariantOption(
-                                          groupIndex,
-                                          optionIndex,
-                                          "value",
-                                          e.target.value,
-                                        )
-                                      }
-                                      className={duplicate ? "border-red-300" : ""}
-                                    />
-                                    <Input
-                                      type="number"
-                                      placeholder="Stock"
-                                      value={option.stock}
-                                      onChange={(e) =>
-                                        updateVariantOption(
-                                          groupIndex,
-                                          optionIndex,
-                                          "stock",
-                                          e.target.value,
-                                        )
-                                      }
-                                    />
-                                    <Input
-                                      placeholder="SKU optional"
-                                      value={option.sku ?? ""}
-                                      onChange={(e) =>
-                                        updateVariantOption(
-                                          groupIndex,
-                                          optionIndex,
-                                          "sku",
-                                          e.target.value,
-                                        )
-                                      }
-                                    />
-                                    <div>
-                                      <Input
-                                        type="number"
-                                        min={0}
-                                        placeholder="Price override"
-                                        aria-label="Price override"
-                                        value={option.price ?? ""}
-                                        onChange={(e) =>
-                                          updateVariantOption(
-                                            groupIndex,
-                                            optionIndex,
-                                            "price",
-                                            e.target.value,
-                                          )
-                                        }
-                                      />
-                                      <OverrideSalePrice
-                                        override={option.price}
-                                        price={draft.price}
-                                        discountPrice={draft.compareAtPrice}
-                                      />
-                                    </div>
-                                    <Select
-                                      aria-label="Swatch image"
-                                      title="Photo shown on this option's swatch"
-                                      value={option.image ?? ""}
-                                      onChange={(e) =>
-                                        updateVariantOption(
-                                          groupIndex,
-                                          optionIndex,
-                                          "image",
-                                          e.target.value,
-                                        )
-                                      }>
-                                      <option value="">No swatch photo</option>
-                                      {draft.images.map((url, imageIndex) => (
-                                        <option key={url} value={url}>
-                                          Image {imageIndex + 1}
-                                        </option>
-                                      ))}
-                                      {option.image &&
-                                        !draft.images.includes(option.image) && (
-                                          <option value={option.image}>
-                                            Removed image
-                                          </option>
-                                        )}
-                                    </Select>
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      onClick={() =>
-                                        removeVariantOption(
-                                          groupIndex,
-                                          optionIndex,
-                                        )
-                                      }>
-                                      Remove
-                                    </Button>
-                                  </div>
-                                );
-                              })}
-                            </div>
-
-                            <Button
-                              className="mt-3"
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => addVariantOption(groupIndex)}>
-                              Add option
-                            </Button>
-                          </div>
-                        );
-                      })}
+                      <Button
+                        className="mt-3"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => addVariantOption(groupIndex)}
+                      >
+                        Add option
+                      </Button>
                     </div>
-                  )}
-                </div>
-
-                <div className="rounded-lg border border-line bg-bg-soft p-4">
-                  <p className="mb-3 text-sm font-semibold text-foreground">
-                    Homepage sections
-                  </p>
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <label className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={draft.isFeatured}
-                        onChange={(e) =>
-                          setDraft({
-                            ...draft,
-                            isFeatured: e.target.checked,
-                          })
-                        }
-                      />
-                      Featured Product
-                    </label>
-
-                    <label className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={draft.isBestSelling}
-                        onChange={(e) =>
-                          setDraft({
-                            ...draft,
-                            isBestSelling: e.target.checked,
-                          })
-                        }
-                      />
-                      Best Selling Product
-                    </label>
-
-                    <label className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={draft.isNewArrival}
-                        onChange={(e) =>
-                          setDraft({
-                            ...draft,
-                            isNewArrival: e.target.checked,
-                          })
-                        }
-                      />
-                      New Arrival Product
-                    </label>
-                  </div>
-                </div>
-
-                {error && <p className="text-sm text-red-600">{error}</p>}
+                  );
+                })}
               </div>
+            )}
+          </div>
+
+          <div className="rounded-lg border border-line bg-bg-soft p-4">
+            <p className="mb-3 text-sm font-semibold text-foreground">Homepage sections</p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={draft.isFeatured}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      isFeatured: e.target.checked,
+                    })
+                  }
+                />
+                Featured Product
+              </label>
+
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={draft.isBestSelling}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      isBestSelling: e.target.checked,
+                    })
+                  }
+                />
+                Best Selling Product
+              </label>
+
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={draft.isNewArrival}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      isNewArrival: e.target.checked,
+                    })
+                  }
+                />
+                New Arrival Product
+              </label>
+            </div>
+          </div>
+
+          {error && <p className="text-sm text-red-600">{error}</p>}
+        </div>
       </Card>
 
       {/* Cancel and Save live only here, at the end of the form. */}
@@ -1121,8 +1050,8 @@ function OverrideSalePrice({
   if (sale >= override) return null;
   return (
     <p className="mt-1 text-xs text-fg-soft">
-      Sells for <span className="font-semibold text-foreground">{formatBDT(sale)}</span>{" "}
-      ({formatBDT(getDiscountAmount(pricing))} off)
+      Sells for <span className="font-semibold text-foreground">{formatBDT(sale)}</span> (
+      {formatBDT(getDiscountAmount(pricing))} off)
     </p>
   );
 }

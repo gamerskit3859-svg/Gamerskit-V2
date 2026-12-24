@@ -27,7 +27,13 @@ import {
   parseSizeParam,
   resolveSizeChart,
 } from "./attributes.js";
-import { RANK_FIELDS, parseSeed, parseSignals, rankProducts, type RankableProduct } from "./recommend.js";
+import {
+  RANK_FIELDS,
+  parseSeed,
+  parseSignals,
+  rankProducts,
+  type RankableProduct,
+} from "./recommend.js";
 
 type Query = Record<string, unknown>;
 type Doc = Record<string, unknown>;

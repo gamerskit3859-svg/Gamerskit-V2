@@ -34,12 +34,7 @@ import {
   getCourierTrackUrl,
   needsSettling,
 } from "@/lib/courier";
-import {
-  formatBDT,
-  formatDateTime,
-  formatRelativeTime,
-  formatSmartDateTime,
-} from "@/lib/format";
+import { formatBDT, formatDateTime, formatRelativeTime, formatSmartDateTime } from "@/lib/format";
 import {
   ORDER_STATUSES,
   ORDER_STATUS_LABELS,
@@ -49,16 +44,7 @@ import {
   resolveCourierCodAmount,
 } from "@/types/shared";
 import type { Order, OrderStatus } from "@/types/shared";
-import {
-  Button,
-  Card,
-  FieldLabel,
-  Input,
-  Pill,
-  Select,
-  Textarea,
-  Loader,
-} from "@/components/ui";
+import { Button, Card, FieldLabel, Input, Pill, Select, Textarea, Loader } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
 // Icon per status. The badge colour comes from the shared ORDER_STATUS_TONES
@@ -96,20 +82,13 @@ function getCustomerAddress(order: Order) {
     order.customerAddress ||
     order.location ||
     "Location not provided";
-  const location = [
-    customer.district ?? customer.city,
-    customer.thana ?? customer.area,
-  ]
+  const location = [customer.district ?? customer.city, customer.thana ?? customer.area]
     .filter(Boolean)
     .join(", ");
   return { address, location };
 }
 
-export default function AdminOrderDetailsPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default function AdminOrderDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const router = useRouter();
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
@@ -152,8 +131,7 @@ export default function AdminOrderDetailsPage({
         setOrder(result.order);
         setNoteDraft(result.order.notes ?? "");
         setCodDraft(
-          result.order.courierCodAmount === null ||
-            result.order.courierCodAmount === undefined
+          result.order.courierCodAmount === null || result.order.courierCodAmount === undefined
             ? ""
             : String(result.order.courierCodAmount),
         );
@@ -207,11 +185,7 @@ export default function AdminOrderDetailsPage({
     setCodSaving(true);
     setNotice(null);
     try {
-      const result = await api.updateOrder(
-        order._id,
-        { courierCodAmount: next },
-        token,
-      );
+      const result = await api.updateOrder(order._id, { courierCodAmount: next }, token);
       setOrder(result.order);
       setCodDraft(next === null ? "" : String(next));
       setNotice(
@@ -231,11 +205,7 @@ export default function AdminOrderDetailsPage({
     try {
       const token = getAdminToken();
       if (!token) return;
-      const result = await api.updateOrder(
-        order._id,
-        { paymentStatus: newPaymentStatus },
-        token,
-      );
+      const result = await api.updateOrder(order._id, { paymentStatus: newPaymentStatus }, token);
       setOrder(result.order);
     } catch (err) {
       setNotice(`Could not change the payment status: ${apiErrorMessage(err)}`);
@@ -290,9 +260,7 @@ export default function AdminOrderDetailsPage({
     return (
       <div className="py-16 text-center">
         <h1 className="mb-3 text-xl font-semibold">Order not found</h1>
-        <p className="mb-5 text-sm text-fg-muted">
-          {error || "This order could not be found."}
-        </p>
+        <p className="mb-5 text-sm text-fg-muted">{error || "This order could not be found."}</p>
         <Button onClick={backToOrders}>
           <ArrowLeft size={16} className="mr-2" />
           Back to orders
@@ -312,13 +280,10 @@ export default function AdminOrderDetailsPage({
     PAYMENT_METHOD_LABELS[order.paymentMethod] ?? order.paymentMethod ?? "Unknown";
   const orderItems = Array.isArray(order.items) ? order.items : [];
   const editHistory = Array.isArray(order.editHistory) ? order.editHistory : [];
-  const statusHistory = Array.isArray(order.statusHistory)
-    ? order.statusHistory
-    : [];
+  const statusHistory = Array.isArray(order.statusHistory) ? order.statusHistory : [];
   const unitCount = orderItems.reduce((sum, item) => sum + (item.quantity ?? 0), 0);
   const trackUrl = getCourierTrackUrl(order.courier?.trackingCode);
-  const codIsDefault =
-    order.courierCodAmount === null || order.courierCodAmount === undefined;
+  const codIsDefault = order.courierCodAmount === null || order.courierCodAmount === undefined;
 
   // Mirrors the server-side edit lock in PUT /api/orders/:id: once the
   // consignment is with the courier, editing here would leave the two copies
@@ -467,9 +432,7 @@ export default function AdminOrderDetailsPage({
             <FieldLabel label="Payment status">
               <Select
                 value={order.paymentStatus ?? "unpaid"}
-                onChange={(e) =>
-                  updatePaymentStatus(e.target.value as Order["paymentStatus"])
-                }
+                onChange={(e) => updatePaymentStatus(e.target.value as Order["paymentStatus"])}
               >
                 {PAYMENT_STATUSES.map((s) => (
                   <option key={s} value={s}>
@@ -518,12 +481,7 @@ export default function AdminOrderDetailsPage({
               ? (["delivered", "returned"] as const)
               : (["returned", "cancelled"] as const)
             ).map((next) => (
-              <Button
-                key={next}
-                size="sm"
-                variant="secondary"
-                onClick={() => updateStatus(next)}
-              >
+              <Button key={next} size="sm" variant="secondary" onClick={() => updateStatus(next)}>
                 Mark as {ORDER_STATUS_LABELS[next].toLowerCase()}
               </Button>
             ))}
@@ -567,13 +525,7 @@ export default function AdminOrderDetailsPage({
                   <li key={index} className="flex gap-3 py-2.5 first:pt-0 last:pb-0">
                     <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-bg-soft">
                       {item.image ? (
-                        <Image
-                          src={item.image}
-                          alt=""
-                          fill
-                          className="object-cover"
-                          sizes="48px"
-                        />
+                        <Image src={item.image} alt="" fill className="object-cover" sizes="48px" />
                       ) : (
                         <span className="flex h-full w-full items-center justify-center text-fg-muted">
                           <Package size={16} />
@@ -591,19 +543,16 @@ export default function AdminOrderDetailsPage({
                       </div>
                       <p className="mt-0.5 text-xs text-fg-muted">
                         {formatBDT(item.unitPrice ?? 0)} × {item.quantity ?? 1}
-                        {item.selectedVariants &&
-                          Object.keys(item.selectedVariants).length > 0 && (
-                            <>
-                              {" · "}
-                              {Object.entries(item.selectedVariants)
-                                .map(([name, value]) => `${name}: ${value}`)
-                                .join(" / ")}
-                            </>
-                          )}
+                        {item.selectedVariants && Object.keys(item.selectedVariants).length > 0 && (
+                          <>
+                            {" · "}
+                            {Object.entries(item.selectedVariants)
+                              .map(([name, value]) => `${name}: ${value}`)
+                              .join(" / ")}
+                          </>
+                        )}
                       </p>
-                      {item.note && (
-                        <p className="mt-0.5 text-xs text-fg-muted">{item.note}</p>
-                      )}
+                      {item.note && <p className="mt-0.5 text-xs text-fg-muted">{item.note}</p>}
                       {item.custom && (
                         <Pill tone="info" className="mt-1">
                           Custom
@@ -663,11 +612,7 @@ export default function AdminOrderDetailsPage({
                   {noteSaving ? "Saving…" : "Save note"}
                 </Button>
                 {noteDraft !== (order.notes ?? "") && !noteSaving && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setNoteDraft(order.notes ?? "")}
-                  >
+                  <Button size="sm" variant="ghost" onClick={() => setNoteDraft(order.notes ?? "")}>
                     Discard
                   </Button>
                 )}
@@ -681,9 +626,7 @@ export default function AdminOrderDetailsPage({
           {/* Sidebar */}
           <div className="space-y-3">
             <Panel title="Customer" icon={Phone}>
-              <p className="text-sm font-medium">
-                {customer.name || "Unknown customer"}
-              </p>
+              <p className="text-sm font-medium">{customer.name || "Unknown customer"}</p>
               <div className="mt-1.5 space-y-1 text-sm">
                 {customer.phone ? (
                   <a
@@ -708,9 +651,7 @@ export default function AdminOrderDetailsPage({
                 <MapPin size={13} className="mt-0.5 shrink-0" />
                 <span>
                   {address.address}
-                  {address.location && (
-                    <span className="block">{address.location}</span>
-                  )}
+                  {address.location && <span className="block">{address.location}</span>}
                 </span>
               </div>
               <CustomerCheck
@@ -743,18 +684,9 @@ export default function AdminOrderDetailsPage({
               {order.courier ? (
                 <>
                   <dl className="mt-3 space-y-1.5 border-t border-line pt-3 text-xs">
-                    <InfoRow
-                      label="Provider"
-                      value={order.courier.provider || "Steadfast"}
-                    />
-                    <InfoRow
-                      label="Consignment"
-                      value={order.courier.consignmentId || "—"}
-                    />
-                    <InfoRow
-                      label="Tracking"
-                      value={order.courier.trackingCode || "—"}
-                    />
+                    <InfoRow label="Provider" value={order.courier.provider || "Steadfast"} />
+                    <InfoRow label="Consignment" value={order.courier.consignmentId || "—"} />
+                    <InfoRow label="Tracking" value={order.courier.trackingCode || "—"} />
                     <InfoRow
                       label="Delivery"
                       value={formatCourierStatus(getCourierStatusText(order.courier))}
@@ -790,8 +722,8 @@ export default function AdminOrderDetailsPage({
                     </p>
                   )}
                   <p className="mt-2 text-[11px] text-fg-muted">
-                    Already sent — the consignment carries the amount it was
-                    created with, so changing it here would have no effect.
+                    Already sent — the consignment carries the amount it was created with, so
+                    changing it here would have no effect.
                   </p>
                   {(order.courier.events?.length ?? 0) > 0 && (
                     <details className="group mt-3 border-t border-line pt-2">
@@ -834,9 +766,7 @@ export default function AdminOrderDetailsPage({
                     <Button
                       size="sm"
                       disabled={codSaving || codDraft.trim() === ""}
-                      onClick={() =>
-                        saveCodAmount(Math.max(0, Number(codDraft) || 0))
-                      }
+                      onClick={() => saveCodAmount(Math.max(0, Number(codDraft) || 0))}
                     >
                       {codSaving ? "Saving…" : "Set"}
                     </Button>
@@ -862,9 +792,7 @@ export default function AdminOrderDetailsPage({
               <dl className="space-y-1.5 text-xs">
                 <InfoRow label="Source" value={order.source} />
                 <InfoRow label="Payment method" value={paymentLabel} />
-                {order.couponCode && (
-                  <InfoRow label="Coupon" value={order.couponCode} />
-                )}
+                {order.couponCode && <InfoRow label="Coupon" value={order.couponCode} />}
                 <InfoRow label="Placed" value={formatDateTime(order.createdAt)} />
                 <InfoRow label="Updated" value={formatDateTime(order.updatedAt)} />
               </dl>
@@ -885,13 +813,9 @@ export default function AdminOrderDetailsPage({
                     </summary>
                     <ol className="mt-1 space-y-2.5">
                       {[...statusHistory].reverse().map((entry, index) => (
-                        <li
-                          key={index}
-                          className="border-l-2 border-line pl-2.5 text-xs"
-                        >
+                        <li key={index} className="border-l-2 border-line pl-2.5 text-xs">
                           <div className="text-fg-muted">
-                            {formatDateTime(entry.at)} ·{" "}
-                            {formatRelativeTime(entry.at)}
+                            {formatDateTime(entry.at)} · {formatRelativeTime(entry.at)}
                           </div>
                           <div className="mt-0.5 text-fg-soft">
                             {entry.from
@@ -902,9 +826,7 @@ export default function AdminOrderDetailsPage({
                             </span>
                           </div>
                           <div className="text-fg-muted">
-                            {entry.via === "courier"
-                              ? "Courier sync"
-                              : entry.byEmail ?? "Admin"}
+                            {entry.via === "courier" ? "Courier sync" : (entry.byEmail ?? "Admin")}
                           </div>
                         </li>
                       ))}
@@ -921,10 +843,7 @@ export default function AdminOrderDetailsPage({
                     </summary>
                     <ol className="mt-1 space-y-2.5">
                       {[...editHistory].reverse().map((entry, index) => (
-                        <li
-                          key={index}
-                          className="border-l-2 border-line pl-2.5 text-xs"
-                        >
+                        <li key={index} className="border-l-2 border-line pl-2.5 text-xs">
                           <div className="text-fg-muted">
                             {formatDateTime(entry.at)}
                             {entry.byEmail ? ` · ${entry.byEmail}` : ""}
@@ -941,7 +860,6 @@ export default function AdminOrderDetailsPage({
                 )}
               </Panel>
             )}
-
           </div>
         </div>
       )}
@@ -972,9 +890,7 @@ function Panel({
         {Icon && <Icon size={13} />}
         {title}
         {count !== undefined && (
-          <span className="font-normal normal-case tracking-normal">
-            ({count})
-          </span>
+          <span className="font-normal normal-case tracking-normal">({count})</span>
         )}
       </h2>
       {children}
@@ -991,15 +907,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function MoneyRow({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: string;
-  tone?: string;
-}) {
+function MoneyRow({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
     <div className={cn("flex justify-between", tone)}>
       <dt>{label}</dt>

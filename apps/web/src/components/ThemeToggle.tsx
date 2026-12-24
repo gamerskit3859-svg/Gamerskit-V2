@@ -11,7 +11,8 @@ export function ThemeToggle() {
       onClick={toggleTheme}
       aria-label="Dark mode"
       aria-pressed={theme === "dark"}
-      className="lg-icon-btn">
+      className="lg-icon-btn"
+    >
       {/* CSS picks the icon, so it is right before React starts. */}
       <Moon size={16} strokeWidth={1.8} className="dark:hidden" />
       <Sun size={16} strokeWidth={1.8} className="hidden dark:block" />

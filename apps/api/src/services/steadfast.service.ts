@@ -1,10 +1,7 @@
 import { env } from "../env.js";
 
 export type SteadfastPrimitive = string | number | boolean | null;
-export type SteadfastJson =
-  | SteadfastPrimitive
-  | SteadfastJson[]
-  | { [key: string]: SteadfastJson };
+export type SteadfastJson = SteadfastPrimitive | SteadfastJson[] | { [key: string]: SteadfastJson };
 
 export type SteadfastCreateOrderPayload = {
   invoice: string;
@@ -99,17 +96,19 @@ function refusalMessage(data: unknown): string | null {
   const { message, errors } = data as { message?: unknown; errors?: unknown };
   const fields =
     typeof errors === "object" && errors !== null
-      ? Object.values(errors).flat().filter((part) => typeof part === "string")
+      ? Object.values(errors)
+          .flat()
+          .filter((part) => typeof part === "string")
       : [];
-  const text = [typeof message === "string" ? message : "", ...fields]
-    .filter(Boolean)
-    .join(" ");
+  const text = [typeof message === "string" ? message : "", ...fields].filter(Boolean).join(" ");
   return text || null;
 }
 
 /** Steadfast wants 11 digits: +880 1711-222333 becomes 01711222333. */
 export function normalizeBdPhone(value: unknown): string {
-  const digits = String(value ?? "").replace(/\D/g, "").replace(/^00/, "");
+  const digits = String(value ?? "")
+    .replace(/\D/g, "")
+    .replace(/^00/, "");
   if (digits.length === 13 && digits.startsWith("880")) return digits.slice(2);
   if (digits.length === 10 && digits.startsWith("1")) return `0${digits}`;
   return digits;
@@ -188,22 +187,15 @@ export function mapGamersKitOrderToSteadfast(
     order.deliveryAddress ||
     order.customerAddress ||
     order.location ||
-    compact([
-      customer.address,
-      customer.area,
-      customer.thana,
-      customer.district,
-      customer.city,
-    ]);
+    compact([customer.address, customer.area, customer.thana, customer.district, customer.city]);
 
   return {
     invoice,
     recipient_name: order.customerName || customer.name || "GamersKit Customer",
     recipient_phone: normalizeBdPhone(order.phone || customer.phone),
     alternative_phone:
-      normalizeBdPhone(
-        order.alternativePhone || customer.alternativePhone || customer.altPhone,
-      ) || undefined,
+      normalizeBdPhone(order.alternativePhone || customer.alternativePhone || customer.altPhone) ||
+      undefined,
     recipient_email: order.email || customer.email || undefined,
     recipient_address: address || "Address not provided",
     cod_amount: resolveCodAmount(order),
@@ -311,15 +303,11 @@ class SteadfastService {
   }
 
   getStatusByConsignmentId(consignmentId: string) {
-    return this.request<SteadfastJson>(
-      `/status_by_cid/${encodeURIComponent(consignmentId)}`,
-    );
+    return this.request<SteadfastJson>(`/status_by_cid/${encodeURIComponent(consignmentId)}`);
   }
 
   getStatusByInvoice(invoice: string) {
-    return this.request<SteadfastJson>(
-      `/status_by_invoice/${encodeURIComponent(invoice)}`,
-    );
+    return this.request<SteadfastJson>(`/status_by_invoice/${encodeURIComponent(invoice)}`);
   }
 
   getStatusByTrackingCode(trackingCode: string) {
@@ -340,9 +328,7 @@ class SteadfastService {
   }
 
   getReturnRequest(id: string) {
-    return this.request<SteadfastJson>(
-      `/get_return_request/${encodeURIComponent(id)}`,
-    );
+    return this.request<SteadfastJson>(`/get_return_request/${encodeURIComponent(id)}`);
   }
 
   getReturnRequests(query?: Record<string, unknown>) {
@@ -363,9 +349,7 @@ class SteadfastService {
 
   /** Not in Steadfast's public document, so an account may not have it. */
   getCustomerScore(phone: string) {
-    return this.request<SteadfastJson>(
-      `/fraud_check/score/${encodeURIComponent(phone)}`,
-    );
+    return this.request<SteadfastJson>(`/fraud_check/score/${encodeURIComponent(phone)}`);
   }
 }
 

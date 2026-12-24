@@ -4,7 +4,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { useTestDb } from "./helpers/db.js";
 import { createApp } from "../src/app.js";
 import { UserModel } from "../src/models/User.js";
-import { comparePassword, ensureAdmin, hashPassword, signToken, verifyToken } from "../src/lib/auth.js";
+import {
+  comparePassword,
+  ensureAdmin,
+  hashPassword,
+  signToken,
+  verifyToken,
+} from "../src/lib/auth.js";
 import { env } from "../src/env.js";
 
 useTestDb();
@@ -59,9 +65,14 @@ describe("PATCH /api/auth/me", () => {
   it("needs the current password to change the email, then reissues the session", async () => {
     const wrong = await call("PATCH", "/me", { email: "new@shop.test", currentPassword: "nope" });
     expect(wrong.status).toBe(400);
-    expect((await UserModel.findById(userId).lean<{ email: string }>())?.email).toBe("owner@shop.test");
+    expect((await UserModel.findById(userId).lean<{ email: string }>())?.email).toBe(
+      "owner@shop.test",
+    );
 
-    const res = await call("PATCH", "/me", { email: "new@shop.test", currentPassword: "old-password" });
+    const res = await call("PATCH", "/me", {
+      email: "new@shop.test",
+      currentPassword: "old-password",
+    });
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.user.email).toBe("new@shop.test");
@@ -71,7 +82,10 @@ describe("PATCH /api/auth/me", () => {
 
   it("refuses an email another account uses", async () => {
     await UserModel.create({ email: "taken@shop.test", role: "customer" });
-    const res = await call("PATCH", "/me", { email: "taken@shop.test", currentPassword: "old-password" });
+    const res = await call("PATCH", "/me", {
+      email: "taken@shop.test",
+      currentPassword: "old-password",
+    });
     expect(res.status).toBe(409);
   });
 
@@ -93,9 +107,18 @@ describe("POST /api/auth/me/password", () => {
   });
 
   it("rejects a wrong current password, a short one, and the same one", async () => {
-    const wrong = await call("POST", "/me/password", { currentPassword: "nope", newPassword: "brand-new-pass" });
-    const short = await call("POST", "/me/password", { currentPassword: "old-password", newPassword: "short" });
-    const same = await call("POST", "/me/password", { currentPassword: "old-password", newPassword: "old-password" });
+    const wrong = await call("POST", "/me/password", {
+      currentPassword: "nope",
+      newPassword: "brand-new-pass",
+    });
+    const short = await call("POST", "/me/password", {
+      currentPassword: "old-password",
+      newPassword: "short",
+    });
+    const same = await call("POST", "/me/password", {
+      currentPassword: "old-password",
+      newPassword: "old-password",
+    });
     expect([wrong.status, short.status, same.status]).toEqual([400, 400, 400]);
     const saved = await UserModel.findById(userId).lean<{ passwordHash: string }>();
     expect(await comparePassword("old-password", saved!.passwordHash)).toBe(true);

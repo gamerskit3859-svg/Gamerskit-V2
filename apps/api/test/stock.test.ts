@@ -32,8 +32,21 @@ beforeEach(async () => {
   const [a, b] = await ProductModel.create([
     { slug: "car", title: "Car", category, price: 2000, buyingPrice: 900, stock: 5 },
     {
-      slug: "shirt", title: "Shirt", category, price: 700, buyingPrice: 300, stock: 7,
-      variants: [{ name: "Size", options: [{ value: "M= Chest 38", stock: 3 }, { value: "L= Chest 40", stock: 4 }] }],
+      slug: "shirt",
+      title: "Shirt",
+      category,
+      price: 700,
+      buyingPrice: 300,
+      stock: 7,
+      variants: [
+        {
+          name: "Size",
+          options: [
+            { value: "M= Chest 38", stock: 3 },
+            { value: "L= Chest 40", stock: 4 },
+          ],
+        },
+      ],
     },
   ]);
   car = String(a._id);
@@ -54,27 +67,48 @@ const L = { Size: "L= Chest 40" };
 /** Total, then each option. */
 async function left(id: string) {
   const product = await ProductModel.findById(id).lean();
-  return [product.stock, ...product.variants.flatMap((g: { options: Array<{ stock: number }> }) => g.options.map((o) => o.stock))];
+  return [
+    product.stock,
+    ...product.variants.flatMap((g: { options: Array<{ stock: number }> }) =>
+      g.options.map((o) => o.stock),
+    ),
+  ];
 }
 const history = async () =>
-  (await StockMoveModel.find().sort({ createdAt: 1, _id: 1 }).lean()).map((m) => [m.reason, m.option, m.change, m.after]);
+  (await StockMoveModel.find().sort({ createdAt: 1, _id: 1 }).lean()).map((m) => [
+    m.reason,
+    m.option,
+    m.change,
+    m.after,
+  ]);
 
-async function order(items: Array<{ id: string; quantity: number; selected?: Record<string, string> }>) {
+async function order(
+  items: Array<{ id: string; quantity: number; selected?: Record<string, string> }>,
+) {
   const { status, body } = await call("POST", "/orders", {
     customer: { name: "Rahim", phone: "01712345678", address: "Road 1", district: "Dhaka" },
     items: items.map((line) => ({
-      productId: line.id, title: "x", unitPrice: 1, quantity: line.quantity, selectedVariants: line.selected,
+      productId: line.id,
+      title: "x",
+      unitPrice: 1,
+      quantity: line.quantity,
+      selectedVariants: line.selected,
     })),
   });
   expect(status).toBe(201);
   return body.order._id as string;
 }
-const setStatus = (id: string, body: Record<string, unknown>) => call("PATCH", `/orders/${id}`, body);
-const sendParcel = (id: string) => OrderModel.updateOne({ _id: id }, { $set: { courier: { consignmentId: "1" } } });
+const setStatus = (id: string, body: Record<string, unknown>) =>
+  call("PATCH", `/orders/${id}`, body);
+const sendParcel = (id: string) =>
+  OrderModel.updateOne({ _id: id }, { $set: { courier: { consignmentId: "1" } } });
 
 describe("orders and stock", () => {
   it("takes the ordered option out and puts it back when cancelled before sending", async () => {
-    const id = await order([{ id: car, quantity: 6 }, { id: shirt, quantity: 2, selected: M }]);
+    const id = await order([
+      { id: car, quantity: 6 },
+      { id: shirt, quantity: 2, selected: M },
+    ]);
     expect([await left(car), await left(shirt)]).toEqual([[-1], [5, 1, 4]]);
     expect((await setStatus(id, { status: "cancelled" })).body.order.itemsBack).toBe("stock");
     expect([await left(car), await left(shirt)]).toEqual([[5], [7, 3, 4]]);
@@ -86,9 +120,13 @@ describe("orders and stock", () => {
     expect(again.body.order.itemsBack).toBeUndefined();
     expect([await left(car), await left(shirt)]).toEqual([[-1], [5, 1, 4]]);
     expect(await history()).toHaveLength(6);
-    expect(await history()).toEqual(expect.arrayContaining([
-      ["order", "Size: M", -2, 1], ["cancelled", "Size: M", 2, 3], ["reopened", "", -6, -1],
-    ]));
+    expect(await history()).toEqual(
+      expect.arrayContaining([
+        ["order", "Size: M", -2, 1],
+        ["cancelled", "Size: M", 2, 3],
+        ["reopened", "", -6, -1],
+      ]),
+    );
   });
 
   it("asks where a returned parcel's items went", async () => {
@@ -100,7 +138,9 @@ describe("orders and stock", () => {
 
     await setStatus(id, { itemsBack: "damaged" });
     expect(await left(shirt)).toEqual([5, 3, 2]);
-    expect(await DamagedItemModel.find().lean()).toMatchObject([{ option: "Size: L", quantity: 2, totalCost: 600 }]);
+    expect(await DamagedItemModel.find().lean()).toMatchObject([
+      { option: "Size: L", quantity: 2, totalCost: 600 },
+    ]);
 
     // A mistake: they can be sold after all.
     await setStatus(id, { itemsBack: "stock" });
@@ -134,8 +174,13 @@ describe("orders and stock", () => {
     const id = await order([{ id: shirt, quantity: 2, selected: M }]);
     const { status } = await call("PUT", `/orders/${id}`, {
       customer: { name: "Rahim", phone: "01712345678", address: "Road 1" },
-      items: [{ productId: shirt, title: "Shirt", unitPrice: 700, quantity: 1, selectedVariants: L }],
-      shippingFee: 0, discount: 0, paidAmount: 0, paymentMethod: "cod",
+      items: [
+        { productId: shirt, title: "Shirt", unitPrice: 700, quantity: 1, selectedVariants: L },
+      ],
+      shippingFee: 0,
+      discount: 0,
+      paidAmount: 0,
+      paymentMethod: "cod",
     });
     expect(status).toBe(200);
     expect(await left(shirt)).toEqual([6, 3, 3]);
@@ -156,12 +201,20 @@ describe("the stock page", () => {
   });
 
   it("adjusts one option by an amount or to a number", async () => {
-    expect((await call("POST", "/admin/stock/adjust", { productId: shirt, selected: M, change: 2 })).body.item.stock).toBe(9);
+    expect(
+      (await call("POST", "/admin/stock/adjust", { productId: shirt, selected: M, change: 2 })).body
+        .item.stock,
+    ).toBe(9);
     await call("POST", "/admin/stock/adjust", { productId: shirt, selected: L, to: 0 });
     await call("POST", "/admin/stock/adjust", { productId: car, to: 5 }); // no change, so no history
     expect(await left(shirt)).toEqual([5, 5, 0]);
-    expect(await history()).toEqual([["adjusted", "Size: M", 2, 5], ["adjusted", "Size: L", -4, 0]]);
-    expect((await call("POST", "/admin/stock/adjust", { productId: shirt, change: 1 })).status).toBe(409);
+    expect(await history()).toEqual([
+      ["adjusted", "Size: M", 2, 5],
+      ["adjusted", "Size: L", -4, 0],
+    ]);
+    expect(
+      (await call("POST", "/admin/stock/adjust", { productId: shirt, change: 1 })).status,
+    ).toBe(409);
     expect((await call("POST", "/admin/stock/adjust", { productId: car })).status).toBe(400);
   });
 
@@ -185,24 +238,52 @@ describe("the stock page", () => {
     expect((await ProductModel.findById(car).lean()).buyingPrice).toBe(950);
     expect((await ProductModel.findById(shirt).lean()).buyingPrice).toBe(300);
     const { body: log } = await call("GET", `/admin/stock/history?product=${car}`);
-    expect(log).toMatchObject({ hasMore: false, items: [{ reason: "arrived", change: 10, after: 15, unitCost: 950, note: "Chawkbazar", byEmail: "staff@example.com" }] });
+    expect(log).toMatchObject({
+      hasMore: false,
+      items: [
+        {
+          reason: "arrived",
+          change: 10,
+          after: 15,
+          unitCost: 950,
+          note: "Chawkbazar",
+          byEmail: "staff@example.com",
+        },
+      ],
+    });
   });
 
   it("leaves units that still have to be sent out of a shelf count", async () => {
     await order([{ id: shirt, quantity: 2, selected: M }]);
     await sendParcel(await order([{ id: car, quantity: 1 }]));
     const { body } = await call("POST", "/admin/stock/count", {
-      lines: [{ productId: shirt, selected: M, counted: 1 }, { productId: car, counted: 4 }],
+      lines: [
+        { productId: shirt, selected: M, counted: 1 },
+        { productId: car, counted: 4 },
+      ],
     });
     expect(body).toEqual({ counted: 2, changed: 1 });
     expect([await left(shirt), await left(car)]).toEqual([[3, -1, 4], [4]]);
   });
 
   it("writes off one damaged option", async () => {
-    expect((await call("POST", `/admin/products/${shirt}/damage`, { quantity: 1 })).status).toBe(400);
-    expect((await call("POST", `/admin/products/${shirt}/damage`, { quantity: 1, selected: M, reason: "Torn" })).status).toBe(201);
+    expect((await call("POST", `/admin/products/${shirt}/damage`, { quantity: 1 })).status).toBe(
+      400,
+    );
+    expect(
+      (
+        await call("POST", `/admin/products/${shirt}/damage`, {
+          quantity: 1,
+          selected: M,
+          reason: "Torn",
+        })
+      ).status,
+    ).toBe(201);
     expect(await left(shirt)).toEqual([6, 2, 4]);
-    expect(await DamagedItemModel.findOne().lean()).toMatchObject({ option: "Size: M", totalCost: 300 });
+    expect(await DamagedItemModel.findOne().lean()).toMatchObject({
+      option: "Size: M",
+      totalCost: 300,
+    });
   });
 });
 
@@ -213,12 +294,21 @@ describe("the edit page", () => {
     await order([{ id: shirt, quantity: 2, selected: M }]);
     const [group] = product.variants;
     // Typed: L from 4 to 10. M was left at 3, but two have sold since.
-    const variants = [{ name: "Size", options: [group.options[0], { ...group.options[1], stock: 10 }] }];
+    const variants = [
+      { name: "Size", options: [group.options[0], { ...group.options[1], stock: 10 }] },
+    ];
     await call("PATCH", `/products/${shirt}`, { title: "Shirt", variants, stock: 7, stockSeen });
     expect(await left(shirt)).toEqual([11, 1, 10]);
-    await call("PATCH", `/products/${car}`, { variants: [], stock: 8, stockSeen: { stock: 6, options: {} } });
+    await call("PATCH", `/products/${car}`, {
+      variants: [],
+      stock: 8,
+      stockSeen: { stock: 6, options: {} },
+    });
     expect(await left(car)).toEqual([7]);
-    expect((await history()).slice(1)).toEqual([["edited", "Size: L", 6, 10], ["edited", "", 2, 7]]);
+    expect((await history()).slice(1)).toEqual([
+      ["edited", "Size: L", 6, 10],
+      ["edited", "", 2, 7],
+    ]);
   });
 
   it("does not touch stock when only the visibility changes", async () => {

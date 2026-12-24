@@ -46,28 +46,68 @@ const deletedProduct = new mongoose.Types.ObjectId();
 
 beforeEach(async () => {
   const peripherals = await CategoryModel.create({ slug: "peripherals", name: "Peripherals" });
-  const miceCat = await CategoryModel.create({ slug: "mice", name: "Mice", parentId: peripherals._id });
+  const miceCat = await CategoryModel.create({
+    slug: "mice",
+    name: "Mice",
+    parentId: peripherals._id,
+  });
   const keyboards = await CategoryModel.create({ slug: "keyboards", name: "Keyboards" });
   mice = miceCat._id;
-  g102 = (await ProductModel.create({ slug: "g102", title: "Logitech G102", category: mice, price: 2300, stock: 2 }))._id;
-  k120 = (await ProductModel.create({ slug: "k120", title: "Logitech K120", category: keyboards._id, price: 1500, stock: 10 }))._id;
+  g102 = (
+    await ProductModel.create({
+      slug: "g102",
+      title: "Logitech G102",
+      category: mice,
+      price: 2300,
+      stock: 2,
+    })
+  )._id;
+  k120 = (
+    await ProductModel.create({
+      slug: "k120",
+      title: "Logitech K120",
+      category: keyboards._id,
+      price: 1500,
+      stock: 10,
+    })
+  )._id;
 
   // `timestamps: true` would overwrite createdAt, so insert raw documents.
   await OrderModel.collection.insertMany([
     // Dhaka 00:00 on the 28th — first instant inside the day.
-    order("confirmed", "2026-09-27T18:00:00Z", [{ productId: g102, title: "Logitech G102", unitPrice: 2300, quantity: 2 }], { shippingFee: 60, discount: 100 }),
+    order(
+      "confirmed",
+      "2026-09-27T18:00:00Z",
+      [{ productId: g102, title: "Logitech G102", unitPrice: 2300, quantity: 2 }],
+      { shippingFee: 60, discount: 100 },
+    ),
     // Sold under an old name: must still group with G102 and read as its current name.
-    order("delivered", "2026-09-28T10:00:00Z", [
-      { productId: g102, title: "G102 (old name)", unitPrice: 2300, quantity: 1 },
-      { productId: k120, title: "Logitech K120", unitPrice: 1500, quantity: 1 },
-    ], { shippingFee: 60 }),
-    order("exchange", "2026-09-28T11:00:00Z", [{ title: "USB cable", unitPrice: 100, quantity: 3, custom: true }]),
-    order("called_no_answer", "2026-09-28T12:00:00Z", [{ productId: deletedProduct, title: "Old headset", unitPrice: 500, quantity: 1 }]),
+    order(
+      "delivered",
+      "2026-09-28T10:00:00Z",
+      [
+        { productId: g102, title: "G102 (old name)", unitPrice: 2300, quantity: 1 },
+        { productId: k120, title: "Logitech K120", unitPrice: 1500, quantity: 1 },
+      ],
+      { shippingFee: 60 },
+    ),
+    order("exchange", "2026-09-28T11:00:00Z", [
+      { title: "USB cable", unitPrice: 100, quantity: 3, custom: true },
+    ]),
+    order("called_no_answer", "2026-09-28T12:00:00Z", [
+      { productId: deletedProduct, title: "Old headset", unitPrice: 500, quantity: 1 },
+    ]),
     // Excluded statuses.
-    order("cancelled", "2026-09-28T13:00:00Z", [{ productId: g102, title: "Logitech G102", unitPrice: 2300, quantity: 5 }]),
-    order("returned", "2026-09-28T14:00:00Z", [{ productId: k120, title: "Logitech K120", unitPrice: 1500, quantity: 1 }]),
+    order("cancelled", "2026-09-28T13:00:00Z", [
+      { productId: g102, title: "Logitech G102", unitPrice: 2300, quantity: 5 },
+    ]),
+    order("returned", "2026-09-28T14:00:00Z", [
+      { productId: k120, title: "Logitech K120", unitPrice: 1500, quantity: 1 },
+    ]),
     // Dhaka 23:59:59 on the 27th — just outside the day.
-    order("confirmed", "2026-09-27T17:59:59Z", [{ productId: k120, title: "Logitech K120", unitPrice: 1500, quantity: 9 }]),
+    order("confirmed", "2026-09-27T17:59:59Z", [
+      { productId: k120, title: "Logitech K120", unitPrice: 1500, quantity: 9 },
+    ]),
   ]);
 });
 
@@ -91,10 +131,15 @@ describe("getGrossProfit", () => {
   it("counts an order's discount once, however many items it has", async () => {
     await OrderModel.collection.deleteMany({});
     await OrderModel.collection.insertOne(
-      order("confirmed", "2026-09-28T10:00:00Z", [
-        { productId: g102, title: "Logitech G102", unitPrice: 2300, quantity: 1 },
-        { productId: k120, title: "Logitech K120", unitPrice: 1500, quantity: 1 },
-      ], { discount: 300 }),
+      order(
+        "confirmed",
+        "2026-09-28T10:00:00Z",
+        [
+          { productId: g102, title: "Logitech G102", unitPrice: 2300, quantity: 1 },
+          { productId: k120, title: "Logitech K120", unitPrice: 1500, quantity: 1 },
+        ],
+        { discount: 300 },
+      ),
     );
     expect(await getGrossProfit(DAY)).toMatchObject({ discounts: 300, grossProfit: 700 });
   });
@@ -159,10 +204,19 @@ describe("getTopSellingProducts", () => {
       ["Logitech K120", 1, 1500],
       ["Old headset", 1, 500],
     ]);
-    expect(rows[0]).toMatchObject({ productId: String(g102), orders: 2, currentStock: 2, custom: false });
+    expect(rows[0]).toMatchObject({
+      productId: String(g102),
+      orders: 2,
+      currentStock: 2,
+      custom: false,
+    });
     expect(rows[1]).toMatchObject({ productId: null, custom: true, currentStock: null });
     // A deleted product keeps its id and order-line title.
-    expect(rows[3]).toMatchObject({ productId: String(deletedProduct), custom: false, currentStock: null });
+    expect(rows[3]).toMatchObject({
+      productId: String(deletedProduct),
+      custom: false,
+      currentStock: null,
+    });
   });
 
   it("ranks by revenue and honours the limit", async () => {
@@ -177,9 +231,31 @@ describe("getTopCategoriesBySales", () => {
     expect(result.totalItemRevenue).toBe(9200);
     expect(result.categoryCount).toBe(3);
     expect(result.categories).toEqual([
-      { categoryId: String(mice), name: "Mice", parentName: "Peripherals", unitsSold: 3, revenue: 6900, orders: 2, revenueShare: 75 },
-      expect.objectContaining({ name: "Keyboards", parentName: null, unitsSold: 1, revenue: 1500, orders: 1, revenueShare: 16.3 }),
-      expect.objectContaining({ name: "Uncategorised / custom items", categoryId: null, unitsSold: 4, revenue: 800, orders: 2, revenueShare: 8.7 }),
+      {
+        categoryId: String(mice),
+        name: "Mice",
+        parentName: "Peripherals",
+        unitsSold: 3,
+        revenue: 6900,
+        orders: 2,
+        revenueShare: 75,
+      },
+      expect.objectContaining({
+        name: "Keyboards",
+        parentName: null,
+        unitsSold: 1,
+        revenue: 1500,
+        orders: 1,
+        revenueShare: 16.3,
+      }),
+      expect.objectContaining({
+        name: "Uncategorised / custom items",
+        categoryId: null,
+        unitsSold: 4,
+        revenue: 800,
+        orders: 2,
+        revenueShare: 8.7,
+      }),
     ]);
   });
 

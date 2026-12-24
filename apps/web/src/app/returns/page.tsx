@@ -25,8 +25,13 @@ export default function ReturnsPage() {
       <div className="mt-10 grid max-w-[65ch] gap-10">
         <Part title="What you can exchange">
           <List>
-            <li>The item is unused and has no scratches, cracks, stains or other physical damage.</li>
-            <li>Everything that came with it is there: box, accessories, battery, charger, manual and free gifts.</li>
+            <li>
+              The item is unused and has no scratches, cracks, stains or other physical damage.
+            </li>
+            <li>
+              Everything that came with it is there: box, accessories, battery, charger, manual and
+              free gifts.
+            </li>
             <li>Jerseys and other clothing are unworn and unwashed, with the tags still on.</li>
             <li>You contact us within 7 days of the delivery date.</li>
           </List>
@@ -34,8 +39,12 @@ export default function ReturnsPage() {
 
         <Part title="What we can’t take back">
           <List>
-            <li>Items damaged after delivery, for example by a drop, a crash, water or wrong charging.</li>
-            <li>RC cars that have been driven, opened up or modified, unless they arrived faulty.</li>
+            <li>
+              Items damaged after delivery, for example by a drop, a crash, water or wrong charging.
+            </li>
+            <li>
+              RC cars that have been driven, opened up or modified, unless they arrived faulty.
+            </li>
             <li>Items with missing parts, accessories or packaging.</li>
             <li>Jerseys printed with a name or number you chose, unless we made a mistake.</li>
           </List>
@@ -49,8 +58,8 @@ export default function ReturnsPage() {
             can choose another item of the same value.
           </p>
           <p>
-            If a fault only shows up later, tell us within the 7 days and we will handle it the
-            same way.
+            If a fault only shows up later, tell us within the 7 days and we will handle it the same
+            way.
           </p>
         </Part>
 
@@ -58,12 +67,20 @@ export default function ReturnsPage() {
           <ol className="list-decimal space-y-2 pl-5 marker:text-fg-soft">
             <li>
               Message us on WhatsApp at{" "}
-              <a href={WHATSAPP_URL} target="_blank" rel="noreferrer" className="whitespace-nowrap underline underline-offset-4">
+              <a
+                href={WHATSAPP_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="whitespace-nowrap underline underline-offset-4"
+              >
                 01303-775977
               </a>{" "}
               with your order number, the reason and photos of the item.
             </li>
-            <li>We confirm the exchange and tell you where to send it. Please don’t send it before that.</li>
+            <li>
+              We confirm the exchange and tell you where to send it. Please don’t send it before
+              that.
+            </li>
             <li>Pack it in its original box with everything that came with it.</li>
             <li>We check the item when it reaches us, then send the new one.</li>
           </ol>

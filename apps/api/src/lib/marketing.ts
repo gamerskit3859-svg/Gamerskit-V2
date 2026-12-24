@@ -83,7 +83,9 @@ export async function saveMarketing(
     { key: KEY },
     {
       $set: Object.fromEntries(Object.entries(set).map(([field, value]) => [under(field), value])),
-      ...(unset.length ? { $unset: Object.fromEntries(unset.map((field) => [under(field), 1])) } : {}),
+      ...(unset.length
+        ? { $unset: Object.fromEntries(unset.map((field) => [under(field), 1])) }
+        : {}),
     },
     { upsert: true },
   );

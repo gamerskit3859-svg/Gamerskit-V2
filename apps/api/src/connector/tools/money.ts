@@ -18,7 +18,10 @@ const spentFields = {
         '"stock" (goods bought to sell) and "owner" (money taken home) are recorded but do not lower the profit.',
     ),
   amount: z.number().positive().describe("Taka."),
-  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("The day it was spent, YYYY-MM-DD. Not in the future."),
+  day: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .describe("The day it was spent, YYYY-MM-DD. Not in the future."),
   note: z.string().trim().max(200).describe("What it was for, in a few words."),
 };
 
@@ -26,7 +29,8 @@ async function findExpense(id: string) {
   const expense = /^[a-f\d]{24}$/i.test(id)
     ? await ExpenseModel.findById(id).select("type amount day note").lean()
     : null;
-  if (!expense) throw new AiToolError(`No expense "${id}". Its id is in the entries of getSteadfastMoney.`);
+  if (!expense)
+    throw new AiToolError(`No expense "${id}". Its id is in the entries of getSteadfastMoney.`);
   return expense;
 }
 
@@ -141,7 +145,9 @@ export const moneyTools = [
       })
       .strict(),
     handler: async (input, ctx) => {
-      const { item } = await ctx.api<{ item: { _id: string } }>("POST", `${ACCOUNTING}/expenses`, { body: input });
+      const { item } = await ctx.api<{ item: { _id: string } }>("POST", `${ACCOUNTING}/expenses`, {
+        body: input,
+      });
       return {
         data: { added: item },
         summary: `Added expense ${taka(input.amount)} (${input.note || input.type}) on ${input.day}${input.everyMonth ? ", every month" : ""}`,
@@ -153,7 +159,8 @@ export const moneyTools = [
     name: "changeExpense",
     title: "Change an expense",
     type: "change",
-    description: "Correct one expense. Its id is in the entries of getSteadfastMoney. Fields left out stay as they are.",
+    description:
+      "Correct one expense. Its id is in the entries of getSteadfastMoney. Fields left out stay as they are.",
     schema: z
       .object({
         id: z.string(),
@@ -182,7 +189,8 @@ export const moneyTools = [
     name: "removeExpense",
     title: "Remove an expense",
     type: "change",
-    description: "Take one expense off the Accounting page. Its id is in the entries of getSteadfastMoney.",
+    description:
+      "Take one expense off the Accounting page. Its id is in the entries of getSteadfastMoney.",
     schema: z.object({ id: z.string() }).strict(),
     handler: async ({ id }, ctx) => {
       const before = await findExpense(id);

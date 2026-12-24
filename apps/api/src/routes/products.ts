@@ -125,7 +125,9 @@ function keepOrdersSince(
   if (!seen.success) return { variants, stock };
   const left = new Map<string, number>(
     (current.variants ?? []).flatMap((group) =>
-      (group.options ?? []).map((option) => [`${group.name}|${option.value}`, option.stock ?? 0] as const),
+      (group.options ?? []).map(
+        (option) => [`${group.name}|${option.value}`, option.stock ?? 0] as const,
+      ),
     ),
   );
   return {
@@ -153,10 +155,7 @@ function safeSlug(slug: unknown): { slug?: string } {
   return { slug: slug.trim().replace(/[/\\?#%]+/g, "-") };
 }
 
-async function listProducts(
-  reqQuery: Record<string, string>,
-  options: { includeStock: boolean },
-) {
+async function listProducts(reqQuery: Record<string, string>, options: { includeStock: boolean }) {
   const {
     category,
     q,
@@ -251,21 +250,23 @@ async function listProducts(
 
   const [rawItems, total] = await Promise.all([
     priceDirection
-      ? ProductModel.aggregate<Record<string, unknown> & { variants?: VariantGroup[]; stock?: number }>([
+      ? ProductModel.aggregate<
+          Record<string, unknown> & { variants?: VariantGroup[]; stock?: number }
+        >([
           // Unlike find(), aggregate() does not cast ids in the filter.
-          { $match: ProductModel.find().cast(ProductModel, { ...filter }) as Record<string, unknown> },
+          {
+            $match: ProductModel.find().cast(ProductModel, { ...filter }) as Record<
+              string,
+              unknown
+            >,
+          },
           { $addFields: { paidPrice: { $cond: [IS_DISCOUNTED, "$compareAtPrice", "$price"] } } },
           { $sort: { paidPrice: priceDirection, createdAt: -1, _id: 1 } },
           { $skip: skip },
           { $limit: limitNum },
           { $project: Object.fromEntries(fields.split(" ").map((field) => [field, 1])) },
         ])
-      : ProductModel.find(filter)
-          .sort(sort)
-          .skip(skip)
-          .limit(limitNum)
-          .select(fields)
-          .lean(),
+      : ProductModel.find(filter).sort(sort).skip(skip).limit(limitNum).select(fields).lean(),
     ProductModel.countDocuments(filter),
   ]);
   const items = rawItems
@@ -322,9 +323,9 @@ async function findAddOnIds(productIds: string[]): Promise<string[]> {
 
   const needCategories = products.some((product) => !product.addOns?.length);
   const categories = needCategories
-    ? await CategoryModel.find({}).select("addOns parentId").lean<
-        Array<{ _id: unknown; addOns?: unknown[]; parentId?: unknown }>
-      >()
+    ? await CategoryModel.find({})
+        .select("addOns parentId")
+        .lean<Array<{ _id: unknown; addOns?: unknown[]; parentId?: unknown }>>()
     : [];
   const categoryById = new Map(categories.map((category) => [String(category._id), category]));
 
@@ -395,7 +396,9 @@ router.post("/", adminRequired, async (req, res) => {
 router.patch("/:id", adminRequired, async (req, res) => {
   try {
     const { stockSeen, ...body } = req.body;
-    const current = await ProductModel.findById(req.params.id).select("title stock variants").lean();
+    const current = await ProductModel.findById(req.params.id)
+      .select("title stock variants")
+      .lean();
     if (!current) {
       res.status(404).json({ error: "not found" });
       return;

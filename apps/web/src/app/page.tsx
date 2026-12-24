@@ -44,13 +44,13 @@ export default async function Home() {
     heroResult,
     mediaResult,
   ] = await Promise.allSettled([
-      api.listProductsFresh({ isFeatured: true, limit: 12 }),
-      api.listProductsFresh({ isBestSelling: true, limit: 8 }),
-      api.listProductsFresh({ isNewArrival: true, limit: 8 }),
-      api.listCategoriesFresh(),
-      api.getHeroImages(),
-      api.getHomeMedia(),
-    ]);
+    api.listProductsFresh({ isFeatured: true, limit: 12 }),
+    api.listProductsFresh({ isBestSelling: true, limit: 8 }),
+    api.listProductsFresh({ isNewArrival: true, limit: 8 }),
+    api.listCategoriesFresh(),
+    api.getHeroImages(),
+    api.getHomeMedia(),
+  ]);
 
   if (featuredResult.status === "fulfilled") featured = featuredResult.value.items;
   if (bestSellerResult.status === "fulfilled") bestSellers = bestSellerResult.value.items;
@@ -97,11 +97,7 @@ export default async function Home() {
           linkHref="/shop"
           linkLabel="All products"
         />
-        {featured.length > 0 ? (
-          <ProductTicker products={featured} />
-        ) : (
-          <EmptyState />
-        )}
+        {featured.length > 0 ? <ProductTicker products={featured} /> : <EmptyState />}
       </Section>
 
       {offerAt("after-featured")}
@@ -118,11 +114,7 @@ export default async function Home() {
 
       <Section spacing="stacked" className="border-t border-line">
         <SectionHeader eyebrow="Most loved" title="Best sellers." />
-        {bestSellers.length > 0 ? (
-          <ProductGrid products={bestSellers} />
-        ) : (
-          <EmptyState />
-        )}
+        {bestSellers.length > 0 ? <ProductGrid products={bestSellers} /> : <EmptyState />}
       </Section>
       {offerAt("after-best-sellers")}
       <CustomerReviews />
@@ -134,10 +126,7 @@ export default async function Home() {
 
 function EmptyState() {
   return (
-    <Card
-      tone="soft"
-      padding="lg"
-      className="text-center border-dashed text-fg-soft">
+    <Card tone="soft" padding="lg" className="text-center border-dashed text-fg-soft">
       <p>No products yet.</p>
     </Card>
   );

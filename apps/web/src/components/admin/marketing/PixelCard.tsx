@@ -112,7 +112,10 @@ export function PixelCard({
             className={cn("space-y-4", index > 0 && "border-t border-line pt-4")}
           >
             <div>
-              <FieldLabel htmlFor={`${platform}-${one.key}`} hint={index === 0 ? idFrom : undefined}>
+              <FieldLabel
+                htmlFor={`${platform}-${one.key}`}
+                hint={index === 0 ? idFrom : undefined}
+              >
                 {several ? `Pixel ID ${index + 1}` : "Pixel ID"}
               </FieldLabel>
               <div className="flex items-center gap-2">
@@ -208,7 +211,9 @@ function SavedToken({
 
   return (
     <div>
-      <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-fg-soft">Access token</p>
+      <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-fg-soft">
+        Access token
+      </p>
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-bg-soft px-3 py-2">
         <p className="text-sm">
           Saved

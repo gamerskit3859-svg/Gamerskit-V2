@@ -2,11 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, CONTACT_CHANNEL_TYPES, apiErrorMessage } from "@/lib/api";
-import type {
-  ContactChannelAdmin,
-  ContactChannelInput,
-  ContactChannelType,
-} from "@/lib/api";
+import type { ContactChannelAdmin, ContactChannelInput, ContactChannelType } from "@/lib/api";
 import { clearAdminToken, getAdminToken } from "@/lib/admin-token";
 import { Button, Card, FieldLabel, Input, Select, Loader } from "@/components/ui";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -120,9 +116,7 @@ export default function AdminContactPage() {
         const r = await api.listContactChannelsAdmin(token);
         if (cancelled) return;
         setItems(r.items);
-        setDrafts(
-          Object.fromEntries(r.items.map((c) => [c._id, toDraft(c)])),
-        );
+        setDrafts(Object.fromEntries(r.items.map((c) => [c._id, toDraft(c)])));
       } catch (err) {
         const status = (err as Error & { status?: number })?.status;
         if (status === 401 || status === 403) {
@@ -148,8 +142,7 @@ export default function AdminContactPage() {
     return {
       ...draft,
       type,
-      label:
-        draft.label === previous.defaultLabel ? next.defaultLabel : draft.label,
+      label: draft.label === previous.defaultLabel ? next.defaultLabel : draft.label,
       description:
         draft.description === previous.defaultDescription
           ? next.defaultDescription
@@ -207,11 +200,7 @@ export default function AdminContactPage() {
   async function removeChannel(channel: ContactChannelAdmin) {
     const token = getAdminToken();
     if (!token) return;
-    if (
-      !window.confirm(
-        `Remove "${channel.label}" from the storefront contact widget?`,
-      )
-    ) {
+    if (!window.confirm(`Remove "${channel.label}" from the storefront contact widget?`)) {
       return;
     }
     setBusy(channel._id);
@@ -232,20 +221,14 @@ export default function AdminContactPage() {
     }
   }
 
-  function fields(
-    draft: Draft,
-    onChange: (next: Draft) => void,
-    disabled: boolean,
-  ) {
+  function fields(draft: Draft, onChange: (next: Draft) => void, disabled: boolean) {
     return (
       <div className="grid gap-3 sm:grid-cols-2">
         <FieldLabel label="Channel">
           <Select
             value={draft.type}
             disabled={disabled}
-            onChange={(e) =>
-              onChange(applyType(draft, e.target.value as ContactChannelType))
-            }
+            onChange={(e) => onChange(applyType(draft, e.target.value as ContactChannelType))}
           >
             {CONTACT_CHANNEL_TYPES.map((type) => (
               <option key={type} value={type}>
@@ -273,9 +256,7 @@ export default function AdminContactPage() {
           <Input
             value={draft.description}
             disabled={disabled}
-            onChange={(e) =>
-              onChange({ ...draft, description: e.target.value })
-            }
+            onChange={(e) => onChange({ ...draft, description: e.target.value })}
           />
         </FieldLabel>
         <FieldLabel label="Order" hint="Lower numbers appear first">
@@ -284,9 +265,7 @@ export default function AdminContactPage() {
             min={0}
             value={draft.order}
             disabled={disabled}
-            onChange={(e) =>
-              onChange({ ...draft, order: Number(e.target.value) || 0 })
-            }
+            onChange={(e) => onChange({ ...draft, order: Number(e.target.value) || 0 })}
           />
         </FieldLabel>
         <label className="flex items-end gap-2 pb-2.5 text-sm">
@@ -313,9 +292,9 @@ export default function AdminContactPage() {
         title="Contact channels"
         description={
           <span className="block max-w-2xl">
-            These fill the floating “Get in touch” widget on the storefront. Type
-            a plain phone number or username — the link is built for you. With no
-            active channels the widget does not appear at all.
+            These fill the floating “Get in touch” widget on the storefront. Type a plain phone
+            number or username — the link is built for you. With no active channels the widget does
+            not appear at all.
           </span>
         }
       >
@@ -331,11 +310,7 @@ export default function AdminContactPage() {
         <h2 className="mb-4 text-lg font-semibold">Add a channel</h2>
         {fields(creating, setCreating, busy === "create")}
         <div className="mt-4 flex justify-end">
-          <Button
-            className="!w-full sm:!w-auto"
-            disabled={busy === "create"}
-            onClick={create}
-          >
+          <Button className="!w-full sm:!w-auto" disabled={busy === "create"} onClick={create}>
             {busy === "create" ? "Adding…" : "Add channel"}
           </Button>
         </div>
@@ -346,8 +321,7 @@ export default function AdminContactPage() {
       ) : items.length === 0 ? (
         <Card padding="lg">
           <p className="text-sm text-fg-muted">
-            No contact channels yet. Add one above and it appears on the
-            storefront straight away.
+            No contact channels yet. Add one above and it appears on the storefront straight away.
           </p>
         </Card>
       ) : (
@@ -357,8 +331,7 @@ export default function AdminContactPage() {
             if (!draft) return null;
             const disabled = busy === channel._id;
             const dirty =
-              JSON.stringify(toPayload(draft)) !==
-              JSON.stringify(toPayload(toDraft(channel)));
+              JSON.stringify(toPayload(draft)) !== JSON.stringify(toPayload(toDraft(channel)));
             return (
               <Card key={channel._id} padding="lg">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -381,8 +354,7 @@ export default function AdminContactPage() {
                 </div>
                 {fields(
                   draft,
-                  (next) =>
-                    setDrafts((prev) => ({ ...prev, [channel._id]: next })),
+                  (next) => setDrafts((prev) => ({ ...prev, [channel._id]: next })),
                   disabled,
                 )}
                 <div className="mt-4 flex items-center justify-end gap-2">

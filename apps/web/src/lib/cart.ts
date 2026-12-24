@@ -141,8 +141,7 @@ export const useCart = create<CartState>()(
             };
           }),
         })),
-      subtotal: () =>
-        get().lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0),
+      subtotal: () => get().lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0),
       count: () => get().lines.reduce((n, l) => n + l.quantity, 0),
     }),
     {

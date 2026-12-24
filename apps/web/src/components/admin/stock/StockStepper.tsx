@@ -62,7 +62,12 @@ export function StockStepper({
 
   return (
     <div className="inline-flex shrink-0 items-center rounded-full border border-line-strong bg-white p-0.5">
-      <button type="button" className={BUTTON} aria-label={`One less: ${label}`} onClick={() => step(-1)}>
+      <button
+        type="button"
+        className={BUTTON}
+        aria-label={`One less: ${label}`}
+        onClick={() => step(-1)}
+      >
         <Minus size={15} strokeWidth={2} />
       </button>
       <input
@@ -84,7 +89,12 @@ export function StockStepper({
           if (e.key === "Enter") e.currentTarget.blur();
         }}
       />
-      <button type="button" className={BUTTON} aria-label={`One more: ${label}`} onClick={() => step(1)}>
+      <button
+        type="button"
+        className={BUTTON}
+        aria-label={`One more: ${label}`}
+        onClick={() => step(1)}
+      >
         <Plus size={15} strokeWidth={2} />
       </button>
     </div>

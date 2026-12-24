@@ -163,7 +163,8 @@ export function CartAddOns() {
                 variant="secondary"
                 className="!px-5"
                 aria-label={`Add ${item.title} to bag`}
-                onClick={() => addToBag(item, selectionFor(item))}>
+                onClick={() => addToBag(item, selectionFor(item))}
+              >
                 Add
               </Button>
             }
@@ -190,9 +191,7 @@ function AddOnRow({
 
   return (
     <li className="flex items-center gap-3 py-3">
-      <Link
-        href={`/product/${product.slug}`}
-        className="flex min-w-0 flex-1 items-center gap-3">
+      <Link href={`/product/${product.slug}`} className="flex min-w-0 flex-1 items-center gap-3">
         <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-sm bg-bg-soft">
           {picture && (
             <Image
@@ -205,11 +204,11 @@ function AddOnRow({
           )}
         </span>
         <span className="min-w-0">
-          <span className="heading line-clamp-4 text-xs leading-tight md:text-sm md:leading-tight">{product.title}</span>
+          <span className="heading line-clamp-4 text-xs leading-tight md:text-sm md:leading-tight">
+            {product.title}
+          </span>
           <span className="text-sm font-semibold">{formatBDT(unitPrice)}</span>{" "}
-          {comparePrice && (
-            <s className="text-xs text-fg-muted">{formatBDT(comparePrice)}</s>
-          )}
+          {comparePrice && <s className="text-xs text-fg-muted">{formatBDT(comparePrice)}</s>}
         </span>
       </Link>
       {variantGroups(product).map((group) => (
@@ -218,7 +217,8 @@ function AddOnRow({
           aria-label={`${group.name} for ${product.title}`}
           value={selected[group.name]}
           onChange={(e) => onSelect(group.name, e.target.value)}
-          className="h-11 max-w-24 shrink-0 rounded-sm border border-line-strong bg-background px-2 text-sm">
+          className="h-11 max-w-24 shrink-0 rounded-sm border border-line-strong bg-background px-2 text-sm"
+        >
           {group.options.map((option) => (
             <option key={option.value} value={option.value}>
               {optionLabel(group, option.value)}

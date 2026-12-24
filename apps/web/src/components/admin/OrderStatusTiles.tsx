@@ -81,7 +81,8 @@ export function OrderStatusTiles({
     <div
       role="group"
       aria-label="Filter by status"
-      className={cn("grid grid-cols-3 gap-2 md:grid-cols-5 md:gap-3", className)}>
+      className={cn("grid grid-cols-3 gap-2 md:grid-cols-5 md:gap-3", className)}
+    >
       {TILES.map((tile, i) => (
         <FilterTile
           key={tile.value}

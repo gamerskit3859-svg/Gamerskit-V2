@@ -91,7 +91,8 @@ export function AddOnPicker({
                   type="button"
                   onClick={() => onChange(value.filter((other) => other !== id))}
                   aria-label={`Remove ${product?.title ?? "add-on"}`}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-fg-soft hover:bg-bg-soft hover:text-foreground">
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-fg-soft hover:bg-bg-soft hover:text-foreground"
+                >
                   <X size={16} />
                 </button>
               </li>
@@ -132,14 +133,17 @@ export function AddOnPicker({
                   onChange([...value, product._id]);
                   setSearch("");
                 }}
-                className="flex w-full items-center gap-3 rounded-sm py-2 text-left hover:bg-bg-soft">
+                className="flex w-full items-center gap-3 rounded-sm py-2 text-left hover:bg-bg-soft"
+              >
                 <ProductLine product={product} />
                 <Plus size={16} className="mr-2.5 shrink-0" />
               </button>
             </li>
           ))}
           {matches.length === 0 && (
-            <li className="py-2 text-sm text-fg-soft">No other product matches “{search.trim()}”.</li>
+            <li className="py-2 text-sm text-fg-soft">
+              No other product matches “{search.trim()}”.
+            </li>
           )}
         </ul>
       )}

@@ -56,11 +56,7 @@ export default function TrackPage() {
    * only carry the status an admin last synced, which can be days old, so the
    * page refreshes them itself once the customer has found their orders.
    */
-  async function refreshCourierStatuses(
-    found: PublicOrder[],
-    lookup: string,
-    searchId: number,
-  ) {
+  async function refreshCourierStatuses(found: PublicOrder[], lookup: string, searchId: number) {
     const dispatched = found.filter((order) => order.courier);
     if (dispatched.length === 0) return;
 
@@ -79,9 +75,7 @@ export default function TrackPage() {
       }
     }
     if (updated.size > 0) {
-      setOrders((prev) =>
-        prev.map((order) => updated.get(order.orderNumber) ?? order),
-      );
+      setOrders((prev) => prev.map((order) => updated.get(order.orderNumber) ?? order));
     }
     setSyncingCourier(false);
   }
@@ -121,9 +115,7 @@ export default function TrackPage() {
           "No order found. Check your phone number, order number or tracking code and try again.",
         );
       } else {
-        setError(
-          "We could not search orders right now. Please try again in a moment.",
-        );
+        setError("We could not search orders right now. Please try again in a moment.");
       }
       setOrders([]);
     } finally {
@@ -151,8 +143,7 @@ export default function TrackPage() {
           Find your order.
         </h1>
         <p className="mt-3 text-fg-soft">
-          Use your phone number, an order number or the courier tracking code
-          from your parcel.
+          Use your phone number, an order number or the courier tracking code from your parcel.
         </p>
       </div>
 
@@ -168,17 +159,13 @@ export default function TrackPage() {
             aria-label="Phone number, order number or courier tracking code"
             className="flex-1"
           />
-          <Button
-            type="submit"
-            disabled={loading || !query.trim()}
-            className="w-full sm:w-auto"
-          >
+          <Button type="submit" disabled={loading || !query.trim()} className="w-full sm:w-auto">
             {loading ? "Searching..." : "Find Orders"}
           </Button>
         </div>
         <p className="mt-2 text-center text-xs text-fg-muted sm:text-left">
-          A phone number finds every order placed with it. An order number or
-          tracking code finds just that parcel.
+          A phone number finds every order placed with it. An order number or tracking code finds
+          just that parcel.
         </p>
       </form>
 
@@ -216,15 +203,11 @@ export default function TrackPage() {
             <Card key={order._id} tone="soft">
               <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
-                  <h3 className="heading break-words text-lg">
-                    Order {order.orderNumber}
-                  </h3>
+                  <h3 className="heading break-words text-lg">Order {order.orderNumber}</h3>
                   <p className="mt-1 text-sm text-fg-soft">
                     Placed on {formatDateTime(order.createdAt)}
                   </p>
-                  <p className="text-sm text-fg-soft">
-                    Customer: {order.customer.name}
-                  </p>
+                  <p className="text-sm text-fg-soft">Customer: {order.customer.name}</p>
                 </div>
                 <div className="sm:text-right">
                   <div className="font-semibold">{formatBDT(order.total)}</div>
@@ -278,9 +261,7 @@ function CourierPanel({ order, syncing }: { order: PublicOrder; syncing: boolean
   const trackUrl = getCourierTrackUrl(courier?.trackingCode);
   // An order is with the courier once a consignment exists, whether or not
   // Steadfast handed back a tracking code for the public tracking page.
-  const dispatched = Boolean(
-    courier?.consignmentId || courier?.trackingCode || courier?.invoice,
-  );
+  const dispatched = Boolean(courier?.consignmentId || courier?.trackingCode || courier?.invoice);
   const closedMessage = CLOSED_MESSAGES[order.status];
 
   let detail: string;
@@ -300,9 +281,7 @@ function CourierPanel({ order, syncing }: { order: PublicOrder; syncing: boolean
           <h4 className="heading">Delivery Tracking</h4>
           <p className="mt-1 text-fg-soft">{detail}</p>
           {dispatched && courier?.trackingCode && (
-            <p className="mt-1 font-mono text-xs text-fg-muted">
-              {courier.trackingCode}
-            </p>
+            <p className="mt-1 font-mono text-xs text-fg-muted">{courier.trackingCode}</p>
           )}
           {dispatched && (
             <p className="mt-1 text-xs text-fg-muted">
@@ -339,10 +318,7 @@ function StatusTimeline({ status }: { status: OrderStatus }) {
     return (
       <div className="mb-4 rounded-lg border border-line bg-white px-4 py-3 text-sm">
         <span className="font-medium">{CUSTOMER_STATUS_LABELS[status]}</span>
-        <span className="text-fg-soft">
-          {" "}
-          · {CLOSED_MESSAGES[status]}
-        </span>
+        <span className="text-fg-soft"> · {CLOSED_MESSAGES[status]}</span>
       </div>
     );
   }
@@ -367,12 +343,7 @@ function StatusTimeline({ status }: { status: OrderStatus }) {
                 )}
               />
               {i < STATUSES.length - 1 && (
-                <div
-                  className={cn(
-                    "h-0.5 w-8",
-                    isCompleted ? "bg-black" : "bg-gray-300",
-                  )}
-                />
+                <div className={cn("h-0.5 w-8", isCompleted ? "bg-black" : "bg-gray-300")} />
               )}
             </div>
           );
@@ -385,14 +356,14 @@ function StatusTimeline({ status }: { status: OrderStatus }) {
       </div>
       {status === "called_no_answer" && (
         <p className="mt-2 text-xs text-amber-700">
-          We tried to reach you to confirm this order. Please expect another
-          call, or contact us to confirm it.
+          We tried to reach you to confirm this order. Please expect another call, or contact us to
+          confirm it.
         </p>
       )}
       {status === "waiting_stock" && (
         <p className="mt-2 text-xs text-amber-700">
-          One of the items in this order is out of stock. It ships as soon as we
-          have it back in — we will call you if that is going to take a while.
+          One of the items in this order is out of stock. It ships as soon as we have it back in —
+          we will call you if that is going to take a while.
         </p>
       )}
     </div>

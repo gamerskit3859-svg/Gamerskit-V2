@@ -21,7 +21,8 @@ export function HomeCategories({ categories }: { categories: CategoryItem[] }) {
           <Link href="/shop" className={LINK_CLASS}>
             <CategoryPicture name="All">
               <span
-                className={`flex items-center justify-center rounded-full bg-bg-soft ${CIRCLE_CLASS}`}>
+                className={`flex items-center justify-center rounded-full bg-bg-soft ${CIRCLE_CLASS}`}
+              >
                 <CategoryGlyph Icon={LayoutGrid} />
               </span>
             </CategoryPicture>
@@ -32,7 +33,8 @@ export function HomeCategories({ categories }: { categories: CategoryItem[] }) {
               href={`/shop?category=${encodeURIComponent(category.slug)}`}
               className={LINK_CLASS}
               // One after the other, the first eight or so that fit on screen.
-              style={{ animationDelay: `${Math.min(i + 1, 8) * 45}ms` }}>
+              style={{ animationDelay: `${Math.min(i + 1, 8) * 45}ms` }}
+            >
               <CategoryPicture name={category.name}>
                 <CategoryIcon category={category} className={CIRCLE_CLASS} />
               </CategoryPicture>

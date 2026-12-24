@@ -1,6 +1,10 @@
 import { CourierPayoutModel } from "../models/CourierPayout.js";
 import { DamagedItemModel } from "../models/DamagedItem.js";
-import { NON_REVENUE_ORDER_STATUSES, OrderModel, TERMINAL_ORDER_STATUSES } from "../models/Order.js";
+import {
+  NON_REVENUE_ORDER_STATUSES,
+  OrderModel,
+  TERMINAL_ORDER_STATUSES,
+} from "../models/Order.js";
 import { ProductModel } from "../models/Product.js";
 import type { DateRangeFilter } from "./timezone.js";
 import { askedAmount, unpaidParcels } from "./courier-payouts.js";
@@ -83,8 +87,7 @@ export async function getSteadfastMoney(range: Required<DateRangeFilter>) {
   }
 
   const fromSteadfast = sum(payouts, (p) => p.amount ?? (p.cashCollected ?? 0) - (p.charges ?? 0));
-  const directPayments =
-    sum(paidDirectly, (order) => order.paidAmount) + sum(byHand, cashInHand);
+  const directPayments = sum(paidDirectly, (order) => order.paidAmount) + sum(byHand, cashInHand);
   const damagedCost = damaged[0]?.cost ?? 0;
   const moneyIn = fromSteadfast + directPayments;
   return {
@@ -112,7 +115,9 @@ export async function getSteadfastMoney(range: Required<DateRangeFilter>) {
 
 /** What the goods on the shelf cost to buy. */
 export async function getStockValue() {
-  const held = await ProductModel.find({ stock: { $gt: 0 } }).select("title stock buyingPrice").lean();
+  const held = await ProductModel.find({ stock: { $gt: 0 } })
+    .select("title stock buyingPrice")
+    .lean();
   return {
     value: sum(held, (product) => product.stock * (Number(product.buyingPrice) || 0)),
     units: sum(held, (product) => product.stock),

@@ -36,7 +36,9 @@ function rowsOf(entry: OldEntry): OldRow[] {
 function isWholeMonth(rangeKey: string): boolean {
   const [from, to] = rangeKey.split("..");
   const [year, month] = from.split("-").map(Number);
-  return from.endsWith("-01") && to === new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+  return (
+    from.endsWith("-01") && to === new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10)
+  );
 }
 
 /** Put one old entry into the dated list on its first day, or leave it out. */
@@ -78,7 +80,10 @@ export async function moveOldExpenses() {
 }
 
 export async function settleOldExpense(id: string, add: boolean): Promise<boolean> {
-  const entry = await AccountingOverrideModel.findOne({ _id: id, settledAt: null }).lean<OldEntry>();
+  const entry = await AccountingOverrideModel.findOne({
+    _id: id,
+    settledAt: null,
+  }).lean<OldEntry>();
   if (entry) await settle(entry, add);
   return Boolean(entry);
 }

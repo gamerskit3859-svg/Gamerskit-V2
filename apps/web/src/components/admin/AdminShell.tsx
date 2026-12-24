@@ -27,10 +27,7 @@ import {
 } from "lucide-react";
 import { toggleTheme, useTheme } from "@/lib/theme";
 import { api } from "@/lib/api";
-import {
-  clearAdminToken,
-  setAdminToken,
-} from "@/lib/admin-token";
+import { clearAdminToken, setAdminToken } from "@/lib/admin-token";
 import { COOKIE_SESSION, useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import type { UserRole } from "@/types/shared";
@@ -154,7 +151,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         setSession({ token: COOKIE_SESSION, user });
         setToken(COOKIE_SESSION);
         setRole(user.role);
-
       } catch {
         if (!cancelled) {
           clearAdminSession();
@@ -227,12 +223,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         const shown = items.filter((n) => !role || n.roles.includes(role));
         if (shown.length === 0) return null;
         return (
-          <div key={shown[0].href} role="group" aria-label={title} className="flex flex-col gap-0.5">
+          <div
+            key={shown[0].href}
+            role="group"
+            aria-label={title}
+            className="flex flex-col gap-0.5"
+          >
             {title && (
               // Folded, the name gives way to a line, so the icons stay put.
               <p
                 aria-hidden
-                className="relative flex h-8 items-end px-4 pb-1 lg:h-7 text-[11px] font-medium text-fg-muted">
+                className="relative flex h-8 items-end px-4 pb-1 lg:h-7 text-[11px] font-medium text-fg-muted"
+              >
                 <span className={MENU_TEXT}>{title}</span>
                 <span className="absolute inset-x-3 top-1/2 border-t border-line opacity-0 transition-opacity duration-200 group-data-folded/menu:opacity-100 motion-reduce:transition-none" />
               </p>
@@ -248,7 +250,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   isActivePath(pathname, n.href)
                     ? "bg-black text-white"
                     : "text-fg-soft hover:bg-white hover:text-foreground",
-                )}>
+                )}
+              >
                 <n.Icon size={18} strokeWidth={1.8} aria-hidden className="shrink-0" />
                 <span className={MENU_TEXT}>{n.label}</span>
               </Link>
@@ -269,7 +272,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         isActivePath(pathname, "/admin/notifications")
           ? "bg-black text-white"
           : "bg-bg-soft hover:border-foreground",
-      )}>
+      )}
+    >
       <Bell size={18} strokeWidth={1.8} aria-hidden />
     </Link>
   );
@@ -282,13 +286,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       className={cn(
         "flex min-w-0 flex-1 items-center gap-3 overflow-hidden rounded-lg px-[7px] py-2 transition-colors group-data-folded/menu:w-full",
         profileActive ? "bg-black text-white" : "hover:bg-white",
-      )}>
+      )}
+    >
       <span
         aria-hidden
         className={cn(
           "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold uppercase",
           profileActive ? "bg-white text-black" : "bg-foreground text-background",
-        )}>
+        )}
+      >
         {(user?.name?.trim() || user?.email || "?").slice(0, 1)}
       </span>
       <span className={cn("min-w-0 text-left", MENU_TEXT)}>
@@ -299,7 +305,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           className={cn(
             "block truncate text-xs",
             profileActive ? "text-white/70" : "text-fg-muted",
-          )}>
+          )}
+        >
           {user?.email ?? "Edit your details"}
         </span>
       </span>
@@ -332,7 +339,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           toggleTheme();
           setTip(null);
         }}
-        className={cn(footButton, "text-fg-soft hover:bg-white hover:text-foreground")}>
+        className={cn(footButton, "text-fg-soft hover:bg-white hover:text-foreground")}
+      >
         <ThemeIcon size={18} strokeWidth={1.8} aria-hidden />
       </button>
       <button
@@ -345,7 +353,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         className={cn(
           footButton,
           "text-red-600 hover:bg-red-50 disabled:cursor-wait disabled:opacity-50",
-        )}>
+        )}
+      >
         <LogOut size={18} strokeWidth={1.8} aria-hidden />
       </button>
     </div>
@@ -370,13 +379,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         onPointerLeave={hideTip}
         onFocus={folded ? showTip : undefined}
         onBlur={hideTip}
-        className="group/menu z-30 hidden h-screen w-[260px] shrink-0 border-r border-line bg-white/70 backdrop-blur-2xl backdrop-saturate-150 transition-[width] duration-200 ease-out data-folded:w-[67px] motion-reduce:transition-none lg:sticky lg:top-0 lg:block">
+        className="group/menu z-30 hidden h-screen w-[260px] shrink-0 border-r border-line bg-white/70 backdrop-blur-2xl backdrop-saturate-150 transition-[width] duration-200 ease-out data-folded:w-[67px] motion-reduce:transition-none lg:sticky lg:top-0 lg:block"
+      >
         <div className="flex h-full flex-col overflow-hidden">
           <div className="flex h-16 shrink-0 items-center border-b border-line px-5">
             <Link
               href="/"
               data-tip="Open the shop"
-              className="flex min-w-0 items-center gap-2 font-semibold tracking-tight">
+              className="flex min-w-0 items-center gap-2 font-semibold tracking-tight"
+            >
               <Image
                 src="/brand/logo.png"
                 alt=""
@@ -390,13 +401,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               </span>
             </Link>
             {/* No room for it folded: opening the menu brings it back. */}
-            <div className="ml-auto pr-1 group-data-folded/menu:hidden">
-              {bell}
-            </div>
+            <div className="ml-auto pr-1 group-data-folded/menu:hidden">{bell}</div>
           </div>
           <div
             onScroll={hideTip}
-            className={cn("min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-2", folded && "no-scrollbar")}>
+            className={cn(
+              "min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-2",
+              folded && "no-scrollbar",
+            )}
+          >
             {nav}
           </div>
           {foot}
@@ -408,7 +421,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           aria-expanded={!folded}
           aria-label={folded ? "Open the menu" : "Fold the menu"}
           title={folded ? "Open the menu" : "Fold the menu"}
-          className="absolute -right-3.5 top-16 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-line-strong bg-white text-fg-soft shadow-sm transition-colors before:absolute before:-inset-2 hover:border-foreground hover:text-foreground">
+          className="absolute -right-3.5 top-16 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-line-strong bg-white text-fg-soft shadow-sm transition-colors before:absolute before:-inset-2 hover:border-foreground hover:text-foreground"
+        >
           <ChevronLeft
             size={16}
             strokeWidth={2}
@@ -422,16 +436,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <span
             aria-hidden
             style={{ top: tip.top }}
-            className="pointer-events-none absolute left-full ml-2 -translate-y-1/2 whitespace-nowrap rounded-sm bg-foreground px-3 py-1.5 text-xs font-medium text-background shadow-lg">
+            className="pointer-events-none absolute left-full ml-2 -translate-y-1/2 whitespace-nowrap rounded-sm bg-foreground px-3 py-1.5 text-xs font-medium text-background shadow-lg"
+          >
             {tip.text}
           </span>
         )}
       </aside>
 
       <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-line bg-white/70 px-4 backdrop-blur-2xl backdrop-saturate-150 lg:hidden">
-        <Link
-          href="/admin"
-          className="flex min-w-0 items-center gap-2 font-semibold">
+        <Link href="/admin" className="flex min-w-0 items-center gap-2 font-semibold">
           <Image
             src="/brand/logo.png"
             alt=""
@@ -447,7 +460,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={() => setDrawerOpen(true)}
             className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-bg-soft"
-            aria-label="Open admin navigation">
+            aria-label="Open admin navigation"
+          >
             <Menu size={18} />
           </button>
         </div>
@@ -459,7 +473,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <div
         inert={!drawerOpen}
         data-open={drawerOpen || undefined}
-        className="group/drawer invisible fixed inset-0 z-[1000] transition-[visibility] duration-300 data-open:visible motion-reduce:transition-none lg:hidden">
+        className="group/drawer invisible fixed inset-0 z-[1000] transition-[visibility] duration-300 data-open:visible motion-reduce:transition-none lg:hidden"
+      >
         <button
           type="button"
           className="absolute inset-0 bg-scrim/40 opacity-0 transition-opacity duration-300 group-data-open/drawer:opacity-100 motion-reduce:transition-none"
@@ -471,11 +486,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           onClick={(e) => {
             if ((e.target as Element).closest("a")) setDrawerOpen(false);
           }}
-          className="relative flex h-full min-h-0 w-[min(84vw,320px)] -translate-x-full flex-col bg-bg-soft transition-[translate] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] group-data-open/drawer:translate-x-0 group-data-open/drawer:shadow-2xl motion-reduce:transition-none">
+          className="relative flex h-full min-h-0 w-[min(84vw,320px)] -translate-x-full flex-col bg-bg-soft transition-[translate] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] group-data-open/drawer:translate-x-0 group-data-open/drawer:shadow-2xl motion-reduce:transition-none"
+        >
           <div className="flex h-16 shrink-0 items-center justify-between border-b border-line px-4">
-            <Link
-              href="/"
-              className="flex items-center gap-2 font-semibold">
+            <Link href="/" className="flex items-center gap-2 font-semibold">
               <Image
                 src="/brand/logo.png"
                 alt=""
@@ -489,7 +503,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => setDrawerOpen(false)}
               className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white"
-              aria-label="Close admin navigation">
+              aria-label="Close admin navigation"
+            >
               <X size={18} />
             </button>
           </div>

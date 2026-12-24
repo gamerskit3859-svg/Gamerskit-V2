@@ -56,8 +56,7 @@ export function toPublicOrder(order: StoredOrder) {
           invoice: courier.invoice,
           consignmentId: courier.consignmentId,
           trackingCode: courier.trackingCode,
-          status:
-            courier.status || extractDeliveryStatus(courier.response as SteadfastJson),
+          status: courier.status || extractDeliveryStatus(courier.response as SteadfastJson),
           updatedAt: courier.updatedAt,
         }
       : undefined,

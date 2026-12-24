@@ -42,7 +42,10 @@ const connectorDetails: RequestHandler = (_req, res) => {
  */
 export const wellKnownRouter = Router();
 wellKnownRouter.get(`/.well-known/oauth-authorization-server${CONNECTOR_MOUNT}`, signInDetails);
-wellKnownRouter.get(`/.well-known/oauth-protected-resource${CONNECTOR_MOUNT}/mcp`, connectorDetails);
+wellKnownRouter.get(
+  `/.well-known/oauth-protected-resource${CONNECTOR_MOUNT}/mcp`,
+  connectorDetails,
+);
 
 const router = Router();
 router.get("/.well-known/oauth-authorization-server", signInDetails);

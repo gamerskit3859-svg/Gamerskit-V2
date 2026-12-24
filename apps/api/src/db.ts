@@ -59,10 +59,7 @@ async function runMigrations(): Promise<void> {
     // still carry the old field).
     const result = await conn.db
       .collection("accountingoverrides")
-      .updateMany(
-        { platformFees: { $exists: true } },
-        { $rename: { platformFees: "salaries" } },
-      );
+      .updateMany({ platformFees: { $exists: true } }, { $rename: { platformFees: "salaries" } });
     if (result.modifiedCount > 0 && env.NODE_ENV !== "production") {
       console.info(
         `[db][migration] renamed platformFees -> salaries on ${result.modifiedCount} accountingoverrides`,

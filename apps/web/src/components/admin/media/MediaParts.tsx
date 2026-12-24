@@ -2,10 +2,7 @@
 
 import Image from "next/image";
 import { useState } from "react";
-import {
-  CldUploadWidget,
-  type CloudinaryUploadWidgetResults,
-} from "next-cloudinary";
+import { CldUploadWidget, type CloudinaryUploadWidgetResults } from "next-cloudinary";
 import { AlertCircle, CheckCircle2, ImagePlus } from "lucide-react";
 import { FieldLabel, Input, Select } from "@/components/ui";
 import type { CategoryItem } from "@/lib/api";
@@ -38,8 +35,7 @@ export function getUploadInfo(result: CloudinaryUploadWidgetResults) {
 export function uploadErrorText(error: unknown): string {
   if (typeof error === "string") return error;
   return (
-    (error as { statusText?: string } | null)?.statusText ??
-    "Upload failed. Please try again."
+    (error as { statusText?: string } | null)?.statusText ?? "Upload failed. Please try again."
   );
 }
 
@@ -54,7 +50,8 @@ export function Notice({ message }: { message: Message }) {
             message.tone === "error"
               ? "border-red-100 bg-red-50 text-red-700"
               : "border-emerald-100 bg-emerald-50 text-emerald-700",
-          )}>
+          )}
+        >
           {message.tone === "error" ? <AlertCircle size={18} /> : <CheckCircle2 size={18} />}
           {message.text}
         </p>
@@ -94,7 +91,8 @@ export function PictureUpload({
         imageUrl
           ? "border border-line"
           : "border-2 border-dashed border-line-strong hover:border-foreground hover:text-foreground",
-      )}>
+      )}
+    >
       {imageUrl ? (
         <Image
           src={optimizeCloudinaryImage(imageUrl, "f_auto,q_auto,c_limit,w_1200")}
@@ -129,7 +127,8 @@ export function PictureUpload({
             const upload = getUploadInfo(result);
             if (upload) onUploaded({ imageUrl: upload.imageUrl, publicId: upload.publicId });
           }}
-          onError={(error) => onError(uploadErrorText(error))}>
+          onError={(error) => onError(uploadErrorText(error))}
+        >
           {({ open, isLoading }) => box(() => open(), Boolean(isLoading))}
         </CldUploadWidget>
       ) : (
@@ -139,7 +138,11 @@ export function PictureUpload({
         {hint}
         {imageUrl && CAN_UPLOAD && " Tap the picture to change it."}
         {imageUrl && onRemove && (
-          <button type="button" onClick={onRemove} className="ml-2 font-medium text-red-600 underline">
+          <button
+            type="button"
+            onClick={onRemove}
+            className="ml-2 font-medium text-red-600 underline"
+          >
             Remove
           </button>
         )}
@@ -186,7 +189,8 @@ export function LinkPicker({
             const next = e.target.value;
             setOther(next === OTHER);
             onChange(next === OTHER ? "" : next);
-          }}>
+          }}
+        >
           {places.map((place) => (
             <option key={place.link} value={place.link}>
               {place.name}

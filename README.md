@@ -84,12 +84,12 @@ the database. Access tokens are stored encrypted with a key made from
 `JWT_SECRET` and never sent back to the browser; changing `JWT_SECRET` means
 pasting them in again.
 
-| Layer | Where | What it does |
-|---|---|---|
-| Shop events | `apps/web/src/lib/tracking.ts` | `track()` and friends: one event id for every platform |
-| Browser tags | `apps/web/src/lib/ad-tags.ts` | Starts the tags that are on (`/api/settings/tags`) and sends each event in their words |
-| Server events | `apps/api/src/lib/shop-events.ts` | Sends the same `event_id` to Meta (`fb.ts`) and TikTok (`tiktok.ts`) with hashed user data |
-| Browser → Server proxy | `/api/fb/event` (Next route) | Forwards browser events to the API so they can be hashed + IP/UA enriched |
+| Layer                  | Where                             | What it does                                                                               |
+| ---------------------- | --------------------------------- | ------------------------------------------------------------------------------------------ |
+| Shop events            | `apps/web/src/lib/tracking.ts`    | `track()` and friends: one event id for every platform                                     |
+| Browser tags           | `apps/web/src/lib/ad-tags.ts`     | Starts the tags that are on (`/api/settings/tags`) and sends each event in their words     |
+| Server events          | `apps/api/src/lib/shop-events.ts` | Sends the same `event_id` to Meta (`fb.ts`) and TikTok (`tiktok.ts`) with hashed user data |
+| Browser → Server proxy | `/api/fb/event` (Next route)      | Forwards browser events to the API so they can be hashed + IP/UA enriched                  |
 
 `FB_PIXEL_ID` and `FB_CAPI_TOKEN` in `apps/api/.env` are only used until the
 Marketing page is saved for the first time.

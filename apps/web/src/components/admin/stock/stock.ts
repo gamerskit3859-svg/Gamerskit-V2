@@ -15,19 +15,24 @@ export interface StockUnit {
   notSent: number;
 }
 
-export function unitsOf(product: StockProduct, board: Pick<StockBoard, "sold" | "notSent">): StockUnit[] {
+export function unitsOf(
+  product: StockProduct,
+  board: Pick<StockBoard, "sold" | "notSent">,
+): StockUnit[] {
   const sold = board.sold[product._id];
   const notSent = board.notSent[product._id];
   const groups = (product.variants ?? []).filter((group) => group.options?.length);
   if (groups.length === 0) {
-    return [{
-      key: "",
-      label: "",
-      selected: {},
-      stock: product.stock,
-      sold: sold?.total ?? 0,
-      notSent: notSent?.total ?? 0,
-    }];
+    return [
+      {
+        key: "",
+        label: "",
+        selected: {},
+        stock: product.stock,
+        sold: sold?.total ?? 0,
+        notSent: notSent?.total ?? 0,
+      },
+    ];
   }
   return groups.flatMap((group) =>
     group.options.map((option) => {

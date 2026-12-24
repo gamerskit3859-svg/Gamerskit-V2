@@ -323,9 +323,7 @@ router.post("/create-order", async (req, res) => {
   }
 
   try {
-    const result = await steadfastService.createOrder(
-      parsed.data as SteadfastCreateOrderPayload,
-    );
+    const result = await steadfastService.createOrder(parsed.data as SteadfastCreateOrderPayload);
     res.status(201).json({ item: result });
   } catch (err) {
     sendSteadfastError(res, err);

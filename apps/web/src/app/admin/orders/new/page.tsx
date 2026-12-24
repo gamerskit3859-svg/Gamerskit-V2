@@ -10,13 +10,7 @@ import { formatBDT } from "@/lib/format";
 import { getOrderDeliveryCharge } from "@/lib/delivery";
 import { allLocation } from "@/static/Location";
 import type { Product } from "@/types/shared";
-import {
-  Button,
-  Card,
-  Input,
-  Select,
-  Textarea,
-} from "@/components/ui";
+import { Button, Card, Input, Select, Textarea } from "@/components/ui";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import {
   addToLines,
@@ -52,8 +46,7 @@ type Line = ProductChoice & {
 let nextKey = 1;
 const k = () => `l_${nextKey++}`;
 
-const eyebrow =
-  "text-[10px] uppercase tracking-widest text-fg-muted";
+const eyebrow = "text-[10px] uppercase tracking-widest text-fg-muted";
 
 export default function CustomOrderPage() {
   const router = useRouter();
@@ -82,10 +75,7 @@ export default function CustomOrderPage() {
     () => locations.find((item) => item.district === customer.district),
     [locations, customer.district],
   );
-  const thanas = useMemo(
-    () => selectedDistrict?.thana.filter(Boolean) || [],
-    [selectedDistrict],
-  );
+  const thanas = useMemo(() => selectedDistrict?.thana.filter(Boolean) || [], [selectedDistrict]);
 
   function addProduct(p: Product) {
     setLines((cur) =>
@@ -169,30 +159,33 @@ export default function CustomOrderPage() {
         district: customer.district,
         thana: customer.thana,
       };
-      const r = await api.createOrder({
-        customer: customerPayload,
-        items: lines.map((l) => ({
-          productId: l.productId,
-          title: l.title,
-          image: l.image,
-          unitPrice: l.unitPrice,
-          quantity: l.quantity,
-          selectedVariants: l.selectedVariants,
-          variantSku: l.variantSku,
-          custom: l.custom ?? false,
-          note: l.note,
-        })),
-        shippingFee,
-        discount,
-        advance: paidAmount,
-        paymentMethod,
-        paymentType: onlinePayment ? paymentType : null,
-        paidAmount,
-        dueAmount: remaining,
-        senderNumber: onlinePayment ? customer.phone : null,
-        source: "manual",
-        notes: noteParts.join("\n"),
-      }, token ?? undefined);
+      const r = await api.createOrder(
+        {
+          customer: customerPayload,
+          items: lines.map((l) => ({
+            productId: l.productId,
+            title: l.title,
+            image: l.image,
+            unitPrice: l.unitPrice,
+            quantity: l.quantity,
+            selectedVariants: l.selectedVariants,
+            variantSku: l.variantSku,
+            custom: l.custom ?? false,
+            note: l.note,
+          })),
+          shippingFee,
+          discount,
+          advance: paidAmount,
+          paymentMethod,
+          paymentType: onlinePayment ? paymentType : null,
+          paidAmount,
+          dueAmount: remaining,
+          senderNumber: onlinePayment ? customer.phone : null,
+          source: "manual",
+          notes: noteParts.join("\n"),
+        },
+        token ?? undefined,
+      );
       router.push(`/admin/orders/${r.order._id}`);
     } catch (e) {
       setError(apiErrorMessage(e));
@@ -213,11 +206,7 @@ export default function CustomOrderPage() {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-semibold">Items</h2>
             <div className="flex w-full gap-2 sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={addCustomLine}
-              >
+              <Button variant="ghost" size="sm" onClick={addCustomLine}>
                 <Plus size={12} /> Custom item
               </Button>
               <Button size="sm" onClick={() => setShowSearch(true)}>
@@ -246,79 +235,70 @@ export default function CustomOrderPage() {
                         the numbers — and the original single row from sm, where
                         both wrappers go display:contents. */}
                     <div className="flex items-center gap-3 sm:contents">
-                    <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded bg-bg-soft">
-                      {l.image && (
-                        <Image
-                          src={l.image}
-                          alt=""
-                          fill
-                          sizes="48px"
-                          className="object-cover"
+                      <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded bg-bg-soft">
+                        {l.image && (
+                          <Image src={l.image} alt="" fill sizes="48px" className="object-cover" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1 sm:min-w-[140px]">
+                        <Input
+                          value={l.title}
+                          aria-label="Item title"
+                          onChange={(e) => update(l.key, { title: e.target.value })}
+                          readOnly={!l.custom}
                         />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1 sm:min-w-[140px]">
-                      <Input
-                        value={l.title}
-                        aria-label="Item title"
-                        onChange={(e) =>
-                          update(l.key, { title: e.target.value })
-                        }
-                        readOnly={!l.custom}
-                      />
-                      <LineOptions
-                        product={products.find((p) => p._id === l.productId)}
-                        selected={l.selectedVariants}
-                        onChange={(choice) => update(l.key, choice)}
-                      />
-                    </div>
+                        <LineOptions
+                          product={products.find((p) => p._id === l.productId)}
+                          selected={l.selectedVariants}
+                          onChange={(choice) => update(l.key, choice)}
+                        />
+                      </div>
                     </div>
                     <div className="mt-2 flex items-end justify-between gap-3 sm:mt-0 sm:contents">
-                    <div className="flex flex-col gap-0.5">
-                      <span className={eyebrow}>Price</span>
-                      <Input
-                        className="!w-24 !py-1.5 text-right"
-                        type="number"
-                        min={0}
-                        value={l.unitPrice}
-                        onChange={(e) =>
-                          update(l.key, {
-                            unitPrice: Math.max(0, Number(e.target.value)),
-                          })
-                        }
-                      />
-                      {l.originalPrice !== undefined &&
-                        l.originalPrice !== l.unitPrice && (
+                      <div className="flex flex-col gap-0.5">
+                        <span className={eyebrow}>Price</span>
+                        <Input
+                          className="!w-24 !py-1.5 text-right"
+                          type="number"
+                          min={0}
+                          value={l.unitPrice}
+                          onChange={(e) =>
+                            update(l.key, {
+                              unitPrice: Math.max(0, Number(e.target.value)),
+                            })
+                          }
+                        />
+                        {l.originalPrice !== undefined && l.originalPrice !== l.unitPrice && (
                           <span className="text-[10px] text-fg-muted line-through">
                             {formatBDT(l.originalPrice)}
                           </span>
                         )}
-                    </div>
-                    <div className="flex flex-col gap-0.5">
-                      <span className={eyebrow}>Qty</span>
-                      <Input
-                        className="!w-16 !py-1.5 text-right"
-                        type="number"
-                        min={1}
-                        value={l.quantity}
-                        onChange={(e) =>
-                          update(l.key, {
-                            quantity: Math.max(1, Number(e.target.value)),
-                          })
-                        }
-                      />
-                    </div>
-                    <div className="whitespace-nowrap text-right font-semibold sm:min-w-[80px]">
-                      {formatBDT(l.unitPrice * l.quantity)}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => removeLine(l.key)}
-                      className="rounded-full p-2 hover:bg-bg-soft"
-                      aria-label="Remove"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                      </div>
+                      <div className="flex flex-col gap-0.5">
+                        <span className={eyebrow}>Qty</span>
+                        <Input
+                          className="!w-16 !py-1.5 text-right"
+                          type="number"
+                          min={1}
+                          value={l.quantity}
+                          onChange={(e) =>
+                            update(l.key, {
+                              quantity: Math.max(1, Number(e.target.value)),
+                            })
+                          }
+                        />
+                      </div>
+                      <div className="whitespace-nowrap text-right font-semibold sm:min-w-[80px]">
+                        {formatBDT(l.unitPrice * l.quantity)}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeLine(l.key)}
+                        className="rounded-full p-2 hover:bg-bg-soft"
+                        aria-label="Remove"
+                      >
+                        <Trash2 size={14} />
+                      </button>
                     </div>
                   </motion.li>
                 ))}
@@ -338,9 +318,7 @@ export default function CustomOrderPage() {
               <span className={eyebrow}>Payment</span>
               <Select
                 value={paymentMethod}
-                onChange={(e) =>
-                  setPaymentMethod(e.target.value as PaymentMethod)
-                }
+                onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
               >
                 {PAYMENT_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -381,37 +359,27 @@ export default function CustomOrderPage() {
               <Input
                 placeholder="Full name"
                 value={customer.name}
-                onChange={(e) =>
-                  setCustomer({ ...customer, name: e.target.value })
-                }
+                onChange={(e) => setCustomer({ ...customer, name: e.target.value })}
               />
               <Input
                 placeholder="Phone"
                 value={customer.phone}
-                onChange={(e) =>
-                  setCustomer({ ...customer, phone: e.target.value })
-                }
+                onChange={(e) => setCustomer({ ...customer, phone: e.target.value })}
               />
               <Input
                 placeholder="Alternative phone (optional)"
                 value={customer.alternativePhone}
-                onChange={(e) =>
-                  setCustomer({ ...customer, alternativePhone: e.target.value })
-                }
+                onChange={(e) => setCustomer({ ...customer, alternativePhone: e.target.value })}
               />
               <Input
                 placeholder="Email (optional)"
                 value={customer.email}
-                onChange={(e) =>
-                  setCustomer({ ...customer, email: e.target.value })
-                }
+                onChange={(e) => setCustomer({ ...customer, email: e.target.value })}
               />
               <Textarea
                 placeholder="Address"
                 value={customer.address}
-                onChange={(e) =>
-                  setCustomer({ ...customer, address: e.target.value })
-                }
+                onChange={(e) => setCustomer({ ...customer, address: e.target.value })}
               />
               <div className="grid gap-2 sm:grid-cols-2">
                 <label className="flex flex-col gap-1">
@@ -438,9 +406,7 @@ export default function CustomOrderPage() {
                   <span className={eyebrow}>Thana / Area</span>
                   <Select
                     value={customer.thana}
-                    onChange={(e) =>
-                      setCustomer({ ...customer, thana: e.target.value })
-                    }
+                    onChange={(e) => setCustomer({ ...customer, thana: e.target.value })}
                     disabled={!customer.district}
                   >
                     <option value="">Select thana</option>
@@ -471,11 +437,7 @@ export default function CustomOrderPage() {
               <Row label="Due" value={remaining} bold />
             </div>
             {error && <div className="mt-3 text-sm text-red-600">{error}</div>}
-            <Button
-              onClick={submit}
-              disabled={submitting}
-              className="mt-4 w-full justify-center"
-            >
+            <Button onClick={submit} disabled={submitting} className="mt-4 w-full justify-center">
               {submitting ? "Saving…" : `Create order · ${formatBDT(total)}`}
             </Button>
           </div>
@@ -518,22 +480,9 @@ function NumField({
   );
 }
 
-function Row({
-  label,
-  value,
-  bold,
-}: {
-  label: string;
-  value: number;
-  bold?: boolean;
-}) {
+function Row({ label, value, bold }: { label: string; value: number; bold?: boolean }) {
   return (
-    <div
-      className={cn(
-        "flex justify-between py-0.5 text-sm",
-        bold && "font-semibold",
-      )}
-    >
+    <div className={cn("flex justify-between py-0.5 text-sm", bold && "font-semibold")}>
       <span className={bold ? "" : "text-fg-soft"}>{label}</span>
       <span className="tabular-nums">{formatBDT(value)}</span>
     </div>

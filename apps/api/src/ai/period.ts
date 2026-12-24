@@ -116,7 +116,9 @@ export function resolvePeriod(
         throw new AiToolError("from/to must be real calendar dates (YYYY-MM-DD).");
       }
       if (input.from > input.to) throw new AiToolError("from must not be after to.");
-      if (dhakaDateKeysBetween(input.from, input.to, MAX_CUSTOM_DAYS + 1).length > MAX_CUSTOM_DAYS) {
+      if (
+        dhakaDateKeysBetween(input.from, input.to, MAX_CUSTOM_DAYS + 1).length > MAX_CUSTOM_DAYS
+      ) {
         throw new AiToolError(`custom ranges are limited to ${MAX_CUSTOM_DAYS} days.`);
       }
       from = input.from;
@@ -128,4 +130,3 @@ export function resolvePeriod(
   const range = buildDhakaDateRangeFilter(from, to) as Required<DateRangeFilter>;
   return { period: input.period, from, to, range };
 }
-

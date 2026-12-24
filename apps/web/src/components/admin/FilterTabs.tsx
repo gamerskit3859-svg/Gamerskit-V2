@@ -42,10 +42,7 @@ export function FilterTabs<T extends string>({
       aria-label={label}
       // `-mx-1 px-1` keeps a selected chip's ring from being clipped by the
       // scroll container it sits in.
-      className={cn(
-        "-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1",
-        className,
-      )}
+      className={cn("-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1", className)}
     >
       {options.map((option) => {
         const selected = value === option.value;
@@ -66,10 +63,7 @@ export function FilterTabs<T extends string>({
             {option.label}
             {option.count !== undefined && (
               <span
-                className={cn(
-                  "ml-1.5 tabular-nums",
-                  selected ? "text-white/70" : "text-fg-muted",
-                )}
+                className={cn("ml-1.5 tabular-nums", selected ? "text-white/70" : "text-fg-muted")}
               >
                 {option.count}
               </span>

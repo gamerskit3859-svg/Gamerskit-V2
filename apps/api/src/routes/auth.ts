@@ -80,7 +80,11 @@ router.post("/login", async (req, res) => {
     return;
   }
   const user = await UserModel.findOne({ email: parsed.data.email });
-  if (!user || !user.passwordHash || !(await comparePassword(parsed.data.password, user.passwordHash))) {
+  if (
+    !user ||
+    !user.passwordHash ||
+    !(await comparePassword(parsed.data.password, user.passwordHash))
+  ) {
     res.status(401).json({ error: "invalid credentials" });
     return;
   }

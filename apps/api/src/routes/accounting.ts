@@ -34,7 +34,12 @@ const spentFields = {
   note: z.string().trim().max(200),
 };
 const rowsSchema = z
-  .array(z.object({ name: z.string().trim().min(1).max(60), amount: z.number().min(0).max(1_000_000_000) }))
+  .array(
+    z.object({
+      name: z.string().trim().min(1).max(60),
+      amount: z.number().min(0).max(1_000_000_000),
+    }),
+  )
   .max(20);
 
 function firstError(error: z.ZodError): string {
@@ -55,7 +60,9 @@ router.get("/money", async (_req, res) => {
 });
 
 router.post("/money", async (req, res) => {
-  const parsed = z.object({ accounts: rowsSchema, owed: rowsSchema.default([]) }).safeParse(req.body);
+  const parsed = z
+    .object({ accounts: rowsSchema, owed: rowsSchema.default([]) })
+    .safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: firstError(parsed.error) });
     return;
@@ -110,7 +117,11 @@ router.patch("/expenses/:id", async (req, res) => {
     return;
   }
   const item = isId(req.params.id)
-    ? await ExpenseModel.findByIdAndUpdate(req.params.id, { $set: parsed.data }, { new: true }).lean()
+    ? await ExpenseModel.findByIdAndUpdate(
+        req.params.id,
+        { $set: parsed.data },
+        { new: true },
+      ).lean()
     : null;
   if (!item) {
     res.status(404).json({ error: "This expense is no longer here." });
@@ -120,7 +131,9 @@ router.patch("/expenses/:id", async (req, res) => {
 });
 
 router.delete("/expenses/:id", async (req, res) => {
-  const item = isId(req.params.id) ? await ExpenseModel.findByIdAndDelete(req.params.id).lean() : null;
+  const item = isId(req.params.id)
+    ? await ExpenseModel.findByIdAndDelete(req.params.id).lean()
+    : null;
   if (!item) {
     res.status(404).json({ error: "This expense is no longer here." });
     return;
@@ -136,7 +149,11 @@ router.patch("/monthly/:id", async (req, res) => {
     return;
   }
   const item = isId(req.params.id)
-    ? await MonthlyExpenseModel.findByIdAndUpdate(req.params.id, { $set: parsed.data }, { new: true }).lean()
+    ? await MonthlyExpenseModel.findByIdAndUpdate(
+        req.params.id,
+        { $set: parsed.data },
+        { new: true },
+      ).lean()
     : null;
   if (!item) {
     res.status(404).json({ error: "This monthly expense is no longer here." });
@@ -146,7 +163,9 @@ router.patch("/monthly/:id", async (req, res) => {
 });
 
 router.delete("/monthly/:id", async (req, res) => {
-  const item = isId(req.params.id) ? await MonthlyExpenseModel.findByIdAndDelete(req.params.id).lean() : null;
+  const item = isId(req.params.id)
+    ? await MonthlyExpenseModel.findByIdAndDelete(req.params.id).lean()
+    : null;
   if (!item) {
     res.status(404).json({ error: "This monthly expense is no longer here." });
     return;

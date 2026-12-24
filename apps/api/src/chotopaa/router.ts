@@ -319,5 +319,10 @@ export const chotopaaErrorHandler: ErrorRequestHandler = (err, req, res, _next) 
     );
     return;
   }
-  sendError(res, 500, "Something went wrong", "An unexpected error occurred. Please try again later.");
+  sendError(
+    res,
+    500,
+    "Something went wrong",
+    "An unexpected error occurred. Please try again later.",
+  );
 };

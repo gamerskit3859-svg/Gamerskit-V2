@@ -93,7 +93,11 @@ const cartEvent = {
 describe("marketing settings", () => {
   it("keeps today's pixel until something is saved", async () => {
     const { body } = await call("GET", "/settings/tags", undefined, "");
-    expect(body).toEqual({ facebook: { pixelIds: ["649455848240895"] }, google: null, tiktok: null });
+    expect(body).toEqual({
+      facebook: { pixelIds: ["649455848240895"] },
+      google: null,
+      tiktok: null,
+    });
   });
 
   it("is for the owner only", async () => {
@@ -169,12 +173,24 @@ describe("marketing settings", () => {
     ["facebook", { isOn: true, pixels: [{ pixelId: "12345');alert(1)//" }] }, "only numbers"],
     ["facebook", { isOn: true, pixels: [{ pixelId: "" }] }, "Add the pixel ID"],
     ["facebook", { isOn: true, pixels: [{ pixelId: "", token: TOKEN }] }, "belongs to"],
-    ["facebook", { isOn: true, pixels: [{ pixelId: "123456789012345" }, { pixelId: " 123456789012345" }] }, "twice"],
+    [
+      "facebook",
+      { isOn: true, pixels: [{ pixelId: "123456789012345" }, { pixelId: " 123456789012345" }] },
+      "twice",
+    ],
     ["tiktok", { isOn: true, pixels: [{ pixelId: "abc" }] }, "TikTok pixel ID"],
     ["tiktok", { isOn: true, pixels: [{ pixelId: TIKTOK, token: "short" }] }, "access token"],
     ["google", { isOn: true, adsId: "UA-1234", purchaseLabel: "", analyticsId: "" }, "AW-"],
-    ["google", { isOn: true, adsId: "", purchaseLabel: "", analyticsId: "" }, "before turning it on"],
-    ["google", { isOn: true, adsId: "", purchaseLabel: "AbCdEf", analyticsId: "G-AB12CD34EF" }, "label belongs"],
+    [
+      "google",
+      { isOn: true, adsId: "", purchaseLabel: "", analyticsId: "" },
+      "before turning it on",
+    ],
+    [
+      "google",
+      { isOn: true, adsId: "", purchaseLabel: "AbCdEf", analyticsId: "G-AB12CD34EF" },
+      "label belongs",
+    ],
   ])("refuses a wrong %s setup %#", async (platform, body, reason) => {
     const res = await call("PUT", `/admin/marketing/${platform}`, body);
     expect(res.status).toBe(400);
@@ -281,7 +297,10 @@ describe("events from the server", () => {
       Response.json({ error: { message: `Malformed access token ${TOKEN}` } }, { status: 400 });
     expect((await call("POST", "/fb/event", cartEvent, "")).status).toBe(200);
     const { body } = await call("GET", "/admin/marketing");
-    expect(body.facebook.pixels[0].lastSent).toMatchObject({ ok: false, message: "Malformed access token …" });
+    expect(body.facebook.pixels[0].lastSent).toMatchObject({
+      ok: false,
+      message: "Malformed access token …",
+    });
   });
 
   it("sees TikTok's refusal inside an answer marked 200", async () => {
@@ -322,7 +341,13 @@ describe("events from the server", () => {
       "POST",
       "/orders",
       {
-        customer: { name: "Test Buyer", phone: "01712345678", address: "Road 1", district: "Dhaka", thana: "Gulshan" },
+        customer: {
+          name: "Test Buyer",
+          phone: "01712345678",
+          address: "Road 1",
+          district: "Dhaka",
+          thana: "Gulshan",
+        },
         items: [{ productId, title: "Sticker", unitPrice: 100, quantity: 2 }],
         source: "storefront",
         eventId: "order-event",

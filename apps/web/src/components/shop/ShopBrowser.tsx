@@ -160,7 +160,8 @@ export function ShopBrowser({
       <div className="mx-auto w-full max-w-[1280px] px-5 pb-16 pt-4 lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10 lg:px-8 lg:pt-10">
         <aside
           style={{ top: headerBottom + 16, maxHeight: `calc(100dvh - ${headerBottom + 32}px)` }}
-          className="no-scrollbar sticky hidden self-start overflow-y-auto transition-[top] duration-200 ease-out lg:block">
+          className="no-scrollbar sticky hidden self-start overflow-y-auto transition-[top] duration-200 ease-out lg:block"
+        >
           <CategoryList {...picker} total={total} />
           <div className="mt-6 border-t border-line pt-4">
             <p className="px-3 pb-1 text-sm text-fg-soft">Show only</p>
@@ -205,7 +206,8 @@ export function ShopBrowser({
                     type="button"
                     onClick={() => refine({ q: "" })}
                     aria-label="Clear search"
-                    className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-fg-soft hover:text-foreground">
+                    className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-fg-soft hover:text-foreground"
+                  >
                     <X size={16} />
                   </button>
                 )}
@@ -215,7 +217,8 @@ export function ShopBrowser({
                 aria-label="Sort by"
                 value={query.sort}
                 onChange={(e) => refine({ sort: e.target.value as ShopSort })}
-                className="hidden h-11 rounded-md border border-line-strong bg-background px-3 text-sm focus:border-foreground focus:outline-none lg:block">
+                className="hidden h-11 rounded-md border border-line-strong bg-background px-3 text-sm focus:border-foreground focus:outline-none lg:block"
+              >
                 {SHOP_SORTS.map(({ value, label }) => (
                   <option key={value} value={value}>
                     {label}
@@ -245,7 +248,8 @@ export function ShopBrowser({
             ) : failed ? (
               <Notice
                 heading="The products didn’t load"
-                text="Check your connection and try again.">
+                text="Check your connection and try again."
+              >
                 <Button onClick={() => void loadShopResult(query)}>Try again</Button>
               </Notice>
             ) : (
@@ -329,7 +333,8 @@ function EmptyList({
     return (
       <Notice
         heading={query.category ? `Nothing in ${title} yet` : "No products yet"}
-        text="New stock is added often. Have a look at the rest of the shop.">
+        text="New stock is added often. Have a look at the rest of the shop."
+      >
         {query.category && everywhere}
       </Notice>
     );
@@ -341,7 +346,8 @@ function EmptyList({
         query.category
           ? `Only ${title} was searched. Clear the filters, or look in the whole shop.`
           : "Try a different word, or clear the filters."
-      }>
+      }
+    >
       <Button onClick={() => onRefine({ q: "", sale: false, free: false, fresh: false })}>
         Clear {query.q ? "search" : "filters"}
       </Button>

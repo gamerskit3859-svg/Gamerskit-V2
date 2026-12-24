@@ -37,7 +37,11 @@ const CATEGORIES_DATA = [
   { slug: "sleeves", name: "Hand Sleeves", description: "Sports hand sleeves" },
   { slug: "mask", name: "Masks", description: "Face masks and protective masks" },
   { slug: "yoyo", name: "YoYo", description: "Professional yoyo toys and equipment" },
-  { slug: "pc-accessories", name: "PC Accessories", description: "Computer peripherals and accessories" },
+  {
+    slug: "pc-accessories",
+    name: "PC Accessories",
+    description: "Computer peripherals and accessories",
+  },
   { slug: "consoles", name: "Consoles", description: "Gaming consoles and systems" },
 ];
 
@@ -90,7 +94,7 @@ async function main() {
   for (const p of data) {
     const categorySlug = CATEGORY_MAP[p.name] ?? "rc-car";
     const categoryId = categoryMap.get(categorySlug);
-    
+
     if (!categoryId) {
       console.warn(`[seed] category not found for slug: ${categorySlug}`);
       continue;
@@ -98,8 +102,8 @@ async function main() {
 
     const baseSlug = slugify(p.title);
     const slug = `${baseSlug}-${p._id.slice(-5)}`;
-    const images = [p.mainImage, ...(p.subImages ?? [])].filter(
-      (img): img is string => Boolean(img && img.trim()),
+    const images = [p.mainImage, ...(p.subImages ?? [])].filter((img): img is string =>
+      Boolean(img && img.trim()),
     );
     const price = Number(p.price);
 
@@ -127,10 +131,7 @@ async function main() {
   }
 
   // mark a few products as featured
-  const featuredSlugs = await ProductModel.find()
-    .sort({ stock: -1 })
-    .limit(4)
-    .select("_id");
+  const featuredSlugs = await ProductModel.find().sort({ stock: -1 }).limit(4).select("_id");
   await ProductModel.updateMany(
     { _id: { $in: featuredSlugs.map((d) => d._id) } },
     { featured: true },

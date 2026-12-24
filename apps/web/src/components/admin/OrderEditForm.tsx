@@ -84,12 +84,8 @@ export function OrderEditForm({
   const [lines, setLines] = useState<Line[]>(() => toLines(order.items));
   const [shippingFee, setShippingFee] = useState(Number(order.shippingFee ?? 0));
   const [discount, setDiscount] = useState(Number(order.discount ?? 0));
-  const [paidAmount, setPaidAmount] = useState(
-    Number(order.paidAmount ?? order.advance ?? 0),
-  );
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
-    order.paymentMethod ?? "cod",
-  );
+  const [paidAmount, setPaidAmount] = useState(Number(order.paidAmount ?? order.advance ?? 0));
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(order.paymentMethod ?? "cod");
   const [paymentType, setPaymentType] = useState<PaymentType>(
     order.paymentType === "full" ? "full" : "partial",
   );
@@ -111,15 +107,11 @@ export function OrderEditForm({
   const locations = useMemo(() => allLocation(), []);
   const thanas = useMemo(
     () =>
-      locations.find((item) => item.district === customer.district)?.thana.filter(Boolean) ??
-      [],
+      locations.find((item) => item.district === customer.district)?.thana.filter(Boolean) ?? [],
     [locations, customer.district],
   );
 
-  const productById = useMemo(
-    () => new Map(products.map((p) => [p._id, p])),
-    [products],
-  );
+  const productById = useMemo(() => new Map(products.map((p) => [p._id, p])), [products]);
 
   const subtotal = lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
   const total = Math.max(0, subtotal + shippingFee - discount);
@@ -131,9 +123,7 @@ export function OrderEditForm({
   // whose product was deleted fall back to "not free", matching the server.
   const autoShippingFee = getOrderDeliveryCharge(
     lines.map((l) => ({
-      freeDelivery: l.custom
-        ? false
-        : productById.get(l.productId ?? "")?.freeDelivery === true,
+      freeDelivery: l.custom ? false : productById.get(l.productId ?? "")?.freeDelivery === true,
     })),
     customer.district,
   );
@@ -272,70 +262,72 @@ export function OrderEditForm({
                       numbers — and the original single row from sm, where both
                       wrappers go display:contents. */}
                   <div className="flex items-center gap-3 sm:contents">
-                  <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded bg-bg-soft">
-                    {l.image && (
-                      <Image src={l.image} alt="" fill sizes="48px" className="object-cover" />
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1 sm:min-w-[140px]">
-                    <Input
-                      value={l.title}
-                      aria-label="Item title"
-                      onChange={(e) => update(l.key, { title: e.target.value })}
-                      readOnly={!l.custom}
-                    />
-                    {l.isNew && (
-                      <LineOptions
-                        product={productById.get(l.productId ?? "")}
-                        selected={l.selectedVariants}
-                        onChange={(choice) => update(l.key, choice)}
+                    <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded bg-bg-soft">
+                      {l.image && (
+                        <Image src={l.image} alt="" fill sizes="48px" className="object-cover" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1 sm:min-w-[140px]">
+                      <Input
+                        value={l.title}
+                        aria-label="Item title"
+                        onChange={(e) => update(l.key, { title: e.target.value })}
+                        readOnly={!l.custom}
                       />
-                    )}
-                    {!l.isNew && l.selectedVariants && Object.keys(l.selectedVariants).length > 0 && (
-                      <p className="mt-1 text-[10px] text-fg-muted">
-                        {Object.entries(l.selectedVariants)
-                          .map(([name, value]) => `${name}: ${value}`)
-                          .join(" / ")}
-                      </p>
-                    )}
-                  </div>
+                      {l.isNew && (
+                        <LineOptions
+                          product={productById.get(l.productId ?? "")}
+                          selected={l.selectedVariants}
+                          onChange={(choice) => update(l.key, choice)}
+                        />
+                      )}
+                      {!l.isNew &&
+                        l.selectedVariants &&
+                        Object.keys(l.selectedVariants).length > 0 && (
+                          <p className="mt-1 text-[10px] text-fg-muted">
+                            {Object.entries(l.selectedVariants)
+                              .map(([name, value]) => `${name}: ${value}`)
+                              .join(" / ")}
+                          </p>
+                        )}
+                    </div>
                   </div>
                   <div className="mt-2 flex items-end justify-between gap-3 sm:mt-0 sm:contents">
-                  <div className="flex flex-col gap-0.5">
-                    <span className={eyebrow}>Price</span>
-                    <Input
-                      className="!w-24 !py-1.5 text-right"
-                      type="number"
-                      min={0}
-                      value={l.unitPrice}
-                      onChange={(e) =>
-                        update(l.key, { unitPrice: Math.max(0, Number(e.target.value) || 0) })
-                      }
-                    />
-                  </div>
-                  <div className="flex flex-col gap-0.5">
-                    <span className={eyebrow}>Qty</span>
-                    <Input
-                      className="!w-16 !py-1.5 text-right"
-                      type="number"
-                      min={1}
-                      value={l.quantity}
-                      onChange={(e) =>
-                        update(l.key, { quantity: Math.max(1, Number(e.target.value) || 1) })
-                      }
-                    />
-                  </div>
-                  <div className="whitespace-nowrap text-right font-semibold sm:min-w-[80px]">
-                    {formatBDT(l.unitPrice * l.quantity)}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => removeLine(l.key)}
-                    className="rounded-full p-2 hover:bg-bg-soft"
-                    aria-label="Remove item"
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                    <div className="flex flex-col gap-0.5">
+                      <span className={eyebrow}>Price</span>
+                      <Input
+                        className="!w-24 !py-1.5 text-right"
+                        type="number"
+                        min={0}
+                        value={l.unitPrice}
+                        onChange={(e) =>
+                          update(l.key, { unitPrice: Math.max(0, Number(e.target.value) || 0) })
+                        }
+                      />
+                    </div>
+                    <div className="flex flex-col gap-0.5">
+                      <span className={eyebrow}>Qty</span>
+                      <Input
+                        className="!w-16 !py-1.5 text-right"
+                        type="number"
+                        min={1}
+                        value={l.quantity}
+                        onChange={(e) =>
+                          update(l.key, { quantity: Math.max(1, Number(e.target.value) || 1) })
+                        }
+                      />
+                    </div>
+                    <div className="whitespace-nowrap text-right font-semibold sm:min-w-[80px]">
+                      {formatBDT(l.unitPrice * l.quantity)}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeLine(l.key)}
+                      className="rounded-full p-2 hover:bg-bg-soft"
+                      aria-label="Remove item"
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </div>
                 </motion.li>
               ))}
@@ -490,7 +482,12 @@ export function OrderEditForm({
           )}
           {error && <div className="mt-3 text-sm text-red-600">{error}</div>}
           <div className="mt-4 flex gap-2">
-            <Button variant="ghost" onClick={onCancel} disabled={saving} className="flex-1 justify-center">
+            <Button
+              variant="ghost"
+              onClick={onCancel}
+              disabled={saving}
+              className="flex-1 justify-center"
+            >
               Cancel
             </Button>
             <Button onClick={save} disabled={saving} className="flex-1 justify-center">
@@ -536,15 +533,7 @@ function NumField({
   );
 }
 
-function Row({
-  label,
-  value,
-  bold,
-}: {
-  label: string;
-  value: number;
-  bold?: boolean;
-}) {
+function Row({ label, value, bold }: { label: string; value: number; bold?: boolean }) {
   return (
     <div className={cn("flex justify-between py-0.5 text-sm", bold && "font-semibold")}>
       <span className={bold ? "" : "text-fg-soft"}>{label}</span>

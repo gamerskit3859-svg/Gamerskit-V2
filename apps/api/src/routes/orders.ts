@@ -33,10 +33,7 @@ import {
   hasCourierIdentifier,
   persistCourierStatus,
 } from "../lib/courier-sync.js";
-import {
-  buildDhakaDateRangeFilter,
-  dhakaOrderDateKey,
-} from "../lib/timezone.js";
+import { buildDhakaDateRangeFilter, dhakaOrderDateKey } from "../lib/timezone.js";
 
 const router = Router();
 
@@ -264,9 +261,7 @@ router.post("/", async (req, res) => {
   // On an order staff type in, the price they typed stands.
   const productIds = data.items
     .map((l) => l.productId)
-    .filter(
-      (id): id is string => !!id && mongoose.isValidObjectId(id),
-    );
+    .filter((id): id is string => !!id && mongoose.isValidObjectId(id));
   const products = productIds.length
     ? await ProductModel.find({ _id: { $in: productIds } })
         .select("title images price compareAtPrice freeDelivery isActive variants")
@@ -279,7 +274,9 @@ router.post("/", async (req, res) => {
     items = data.items.map((line) => {
       const p = line.custom ? undefined : productById.get(line.productId ?? "");
       if (!isManual && (!p || p.isActive === false)) {
-        throw new Error(`"${line.title}" is no longer available. Take it out of your bag to order.`);
+        throw new Error(
+          `"${line.title}" is no longer available. Take it out of your bag to order.`,
+        );
       }
       if (!p) return line;
       const selectedVariants = line.selectedVariants ?? {};
@@ -294,8 +291,7 @@ router.post("/", async (req, res) => {
             throw new Error(`Please select ${groupName} for ${p.title}.`);
           }
           const option = (group.options ?? []).find(
-            (candidate: OrderVariantOption) =>
-              String(candidate.value) === selectedValue,
+            (candidate: OrderVariantOption) => String(candidate.value) === selectedValue,
           );
           if (!option) {
             throw new Error(`Selected ${groupName} is not available for ${p.title}.`);
@@ -349,9 +345,8 @@ router.post("/", async (req, res) => {
   const shippingFee = getOrderDeliveryCharge(deliveryItems, deliveryDistrict);
 
   const total = Math.max(0, subtotal + shippingFee - discount);
-  const onlinePayment =
-    data.paymentMethod === "bkash" || data.paymentMethod === "nagad";
-  const paymentType = onlinePayment ? data.paymentType ?? "partial" : null;
+  const onlinePayment = data.paymentMethod === "bkash" || data.paymentMethod === "nagad";
+  const paymentType = onlinePayment ? (data.paymentType ?? "partial") : null;
   const paidAmount = onlinePayment
     ? paymentType === "full"
       ? total
@@ -373,7 +368,9 @@ router.post("/", async (req, res) => {
       return;
     }
     if (paymentType === "partial" && (paidAmount <= 0 || paidAmount >= total)) {
-      res.status(400).json({ error: "Partial paid amount must be greater than 0 and less than total." });
+      res
+        .status(400)
+        .json({ error: "Partial paid amount must be greater than 0 and less than total." });
       return;
     }
   }
@@ -422,10 +419,9 @@ router.post("/", async (req, res) => {
   }).catch((err: unknown) => console.error(`Stock not taken for ${orderNumber}:`, err));
 
   const couponUpdate = couponCode
-    ? CouponModel.findOneAndUpdate(
-        { code: couponCode },
-        { $inc: { redeemed: 1 } },
-      ).catch(() => null)
+    ? CouponModel.findOneAndUpdate({ code: couponCode }, { $inc: { redeemed: 1 } }).catch(
+        () => null,
+      )
     : null;
 
   await Promise.all([stockUpdate, couponUpdate]);
@@ -435,8 +431,7 @@ router.post("/", async (req, res) => {
   const isStorefront = !isManual;
   // The checkout POST comes straight from the browser, so Origin is the storefront.
   const siteOrigin =
-    (typeof req.headers.origin === "string" && req.headers.origin) ||
-    "https://gamerskitbd.com";
+    (typeof req.headers.origin === "string" && req.headers.origin) || "https://gamerskitbd.com";
   void sendShopEvent({
     name: "Purchase",
     id: eventId,
@@ -459,13 +454,10 @@ router.post("/", async (req, res) => {
       // Storefront orders are POSTed by the shopper's browser, so the request
       // itself carries their IP/UA. Manual orders come from the admin, whose
       // IP must not be attributed to the customer.
-      userAgent:
-        data.clientUserAgent ?? (isStorefront ? req.headers["user-agent"] : undefined),
+      userAgent: data.clientUserAgent ?? (isStorefront ? req.headers["user-agent"] : undefined),
       ip:
         data.clientIp ??
-        (isStorefront
-          ? firstIp(req.headers["x-forwarded-for"]) ?? firstIp(req.ip)
-          : undefined),
+        (isStorefront ? (firstIp(req.headers["x-forwarded-for"]) ?? firstIp(req.ip)) : undefined),
     },
     content: {
       value: total,
@@ -539,9 +531,7 @@ function trackQueryMatchesOrder(
 router.get("/track", async (req, res) => {
   const q = String((req.query as Record<string, unknown>).q ?? "").trim();
   if (q.length < 4) {
-    res
-      .status(400)
-      .json({ error: "Enter a phone number, order number or tracking code." });
+    res.status(400).json({ error: "Enter a phone number, order number or tracking code." });
     return;
   }
 
@@ -604,9 +594,7 @@ router.post("/track/courier-refresh", async (req, res) => {
 
   setPrivateNoStore(res);
   const respond = async (refreshed: boolean, reason?: string) => {
-    const fresh = await OrderModel.findById(order._id)
-      .select(PUBLIC_ORDER_FIELDS)
-      .lean();
+    const fresh = await OrderModel.findById(order._id).select(PUBLIC_ORDER_FIELDS).lean();
     res.json({ order: fresh && toPublicOrder(fresh), refreshed, reason });
   };
 
@@ -674,8 +662,7 @@ router.get("/", adminRequired, async (req, res) => {
       .lean();
     const notReadyIds = notReady.map((product) => product._id);
     conditions.push({
-      "items.productId":
-        readyStock === "ready" ? { $nin: notReadyIds } : { $in: notReadyIds },
+      "items.productId": readyStock === "ready" ? { $nin: notReadyIds } : { $in: notReadyIds },
     });
   }
 
@@ -693,8 +680,7 @@ router.get("/", adminRequired, async (req, res) => {
       { "customer.phone": pattern },
     ];
   }
-  const filter =
-    status && status !== "all" ? { ...baseFilter, status } : baseFilter;
+  const filter = status && status !== "all" ? { ...baseFilter, status } : baseFilter;
   const pageNum = Math.max(1, Number(page) || 1);
   const limitNum = Math.max(1, Math.min(Number(limit) || 30, 200));
   const skip = (pageNum - 1) * limitNum;
@@ -703,7 +689,9 @@ router.get("/", adminRequired, async (req, res) => {
       .sort(ORDER_SORTS[sort] ?? ORDER_SORTS.newest)
       .skip(skip)
       .limit(limitNum)
-      .select("orderNumber customer items total dueAmount remaining paymentMethod source status statusChangedAt courier courierScore createdAt")
+      .select(
+        "orderNumber customer items total dueAmount remaining paymentMethod source status statusChangedAt courier courierScore createdAt",
+      )
       .lean(),
     OrderModel.countDocuments(filter),
     OrderModel.aggregate<{ _id: string | null; count: number }>([
@@ -750,9 +738,7 @@ const orderPatchSchema = z.object({
   status: z.enum(ORDER_STATUSES).optional(),
   // null clears the override and hands the amount back to resolveCodAmount.
   courierCodAmount: z.number().min(0).nullable().optional(),
-  paymentStatus: z
-    .enum(["unpaid", "partial", "paid", "refunded"])
-    .optional(),
+  paymentStatus: z.enum(["unpaid", "partial", "paid", "refunded"]).optional(),
   notes: z.string().optional(),
   // Where the items of a cancelled or returned order went.
   itemsBack: z.enum(["stock", "damaged"]).optional(),
@@ -869,12 +855,7 @@ const orderEditSchema = z.object({
   notes: z.string().optional(),
 });
 
-const UNEDITABLE_STATUSES = new Set([
-  "delivered",
-  "returned",
-  "cancelled",
-  "refunded",
-]);
+const UNEDITABLE_STATUSES = new Set(["delivered", "returned", "cancelled", "refunded"]);
 
 router.put("/:id", adminRequired, async (req, res) => {
   const parsed = orderEditSchema.safeParse(req.body);
@@ -895,8 +876,7 @@ router.put("/:id", adminRequired, async (req, res) => {
   // frozen because their stock and revenue have already been accounted for.
   if (existing.courier) {
     res.status(409).json({
-      error:
-        "This order has already been sent to the courier and can no longer be edited.",
+      error: "This order has already been sent to the courier and can no longer be edited.",
     });
     return;
   }
@@ -910,20 +890,16 @@ router.put("/:id", adminRequired, async (req, res) => {
   const items = data.items.map((line) => ({
     ...line,
     productId:
-      line.productId && mongoose.isValidObjectId(line.productId)
-        ? line.productId
-        : undefined,
+      line.productId && mongoose.isValidObjectId(line.productId) ? line.productId : undefined,
     custom: line.custom ?? false,
   }));
 
   const subtotal = items.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
   const total = Math.max(0, subtotal + data.shippingFee - data.discount);
 
-  const onlinePayment =
-    data.paymentMethod === "bkash" || data.paymentMethod === "nagad";
-  const paymentType = onlinePayment ? data.paymentType ?? "partial" : null;
-  const paidAmount =
-    onlinePayment && paymentType === "full" ? total : data.paidAmount;
+  const onlinePayment = data.paymentMethod === "bkash" || data.paymentMethod === "nagad";
+  const paymentType = onlinePayment ? (data.paymentType ?? "partial") : null;
+  const paidAmount = onlinePayment && paymentType === "full" ? total : data.paidAmount;
   const dueAmount = Math.max(0, total - paidAmount);
 
   let senderNumber: string | null = null;
@@ -1008,15 +984,12 @@ router.put("/:id", adminRequired, async (req, res) => {
     return;
   }
 
-  await moveStock(
-    [...orderStockLines(existing.items ?? [], 1), ...orderStockLines(items, -1)],
-    {
-      reason: "order_edit",
-      orderId: existing._id,
-      orderNumber: existing.orderNumber,
-      byEmail: req.user?.email,
-    },
-  );
+  await moveStock([...orderStockLines(existing.items ?? [], 1), ...orderStockLines(items, -1)], {
+    reason: "order_edit",
+    orderId: existing._id,
+    orderNumber: existing.orderNumber,
+    byEmail: req.user?.email,
+  });
 
   res.json({ order: updated });
 });

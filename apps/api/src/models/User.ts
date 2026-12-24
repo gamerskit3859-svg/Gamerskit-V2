@@ -22,8 +22,7 @@ const UserSchema = new Schema(
 UserSchema.index({ role: 1, createdAt: -1 });
 UserSchema.index({ phone: 1 });
 
-export const UserModel =
-  mongoose.models.User ?? mongoose.model("User", UserSchema);
+export const UserModel = mongoose.models.User ?? mongoose.model("User", UserSchema);
 
 export interface UserDocument {
   _id: string;

@@ -180,7 +180,8 @@ export async function sendPageView() {
 
 export async function sendAdEvent(event: AdEvent) {
   const on = await tags();
-  if (on.facebook) safely(() => window.fbq?.("track", event.name, facebookParams(event), { eventID: event.id }));
+  if (on.facebook)
+    safely(() => window.fbq?.("track", event.name, facebookParams(event), { eventID: event.id }));
   if (on.google) safely(() => sendToGoogle(on.google!, event));
   if (on.tiktok) safely(() => sendToTikTok(event));
 }
@@ -213,10 +214,7 @@ const GOOGLE_NAMES: Partial<Record<FbEventName, string>> = {
   CompleteRegistration: "sign_up",
 };
 
-function sendToGoogle(
-  { adsId, purchaseLabel }: NonNullable<AdTags["google"]>,
-  event: AdEvent,
-) {
+function sendToGoogle({ adsId, purchaseLabel }: NonNullable<AdTags["google"]>, event: AdEvent) {
   const name = GOOGLE_NAMES[event.name];
   if (!name || !window.gtag) return;
   const sale = { value: event.value, currency: event.currency, transaction_id: event.orderId };

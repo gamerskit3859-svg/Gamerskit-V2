@@ -77,7 +77,8 @@ function CategoryLink({
         if (event.pointerType === "mouse") onIntent(slug);
       }}
       onPointerDown={() => onIntent(slug)}
-      className={className}>
+      className={className}
+    >
       {children}
     </Link>
   );
@@ -100,8 +101,7 @@ function ScrollRow({
     const row = ref.current;
     const active = row?.querySelector<HTMLElement>("[data-active=true]");
     if (!row || !active) return;
-    const still =
-      !settled.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = !settled.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     settled.current = true;
     const left = Math.min(
       Math.max(0, active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2),
@@ -129,7 +129,8 @@ function ScrollRow({
       className={cn(
         "no-scrollbar relative flex overflow-x-auto px-[var(--row-inset,20px)] [mask-image:linear-gradient(to_right,transparent,black_12px,black_calc(100%-28px),transparent)]",
         className,
-      )}>
+      )}
+    >
       {children}
     </div>
   );
@@ -151,14 +152,16 @@ export function CategoryPicture({
         className={cn(
           "rounded-full border-2 p-0.5 transition-colors duration-200",
           active ? "border-foreground" : "border-transparent",
-        )}>
+        )}
+      >
         {children}
       </span>
       <span
         className={cn(
           "line-clamp-2 w-full text-xs leading-[1.25] md:text-sm",
           active ? "font-semibold text-foreground" : "text-fg-soft",
-        )}>
+        )}
+      >
         {name}
       </span>
     </span>
@@ -182,7 +185,8 @@ export function CategoryRail({ categories, path, ...link }: CategoryPickerProps)
           {...link}
           slug={slug}
           current={active && current === parent}
-          className="block">
+          className="block"
+        >
           <CategoryPicture name={name} active={active}>
             {image}
           </CategoryPicture>
@@ -215,9 +219,7 @@ export function CategoryRail({ categories, path, ...link }: CategoryPickerProps)
           {[{ ...parent, name: "All" }, ...children].map((category) => {
             // A deeper category than this row shows still marks its branch.
             const active =
-              category.slug === parent.slug
-                ? path.length === 1
-                : category.slug === path[1]?.slug;
+              category.slug === parent.slug ? path.length === 1 : category.slug === path[1]?.slug;
             return (
               <span key={category.slug} data-active={active} className="shrink-0">
                 <CategoryLink
@@ -229,7 +231,8 @@ export function CategoryRail({ categories, path, ...link }: CategoryPickerProps)
                     active
                       ? "border-foreground font-semibold text-foreground"
                       : "border-transparent text-fg-soft",
-                  )}>
+                  )}
+                >
                   {category.name}
                   <span className="text-xs font-normal tabular-nums text-fg-muted">
                     {category.productCount}
@@ -277,7 +280,8 @@ export function CategoryList({
                     open || depth === 0 ? "text-foreground" : "text-fg-soft hover:text-foreground",
                     open && "font-medium",
                   ),
-            )}>
+            )}
+          >
             <span className="min-w-0 truncate">{category.name}</span>
             <span className={cn("text-xs tabular-nums", active ? "opacity-70" : "text-fg-muted")}>
               {category.productCount}

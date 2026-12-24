@@ -63,7 +63,10 @@ const clientsStore: OAuthRegisteredClientsStore = {
   },
   async registerClient(client) {
     const info = client as OAuthClientInformationFull;
-    if (info.redirect_uris.length === 0 || !info.redirect_uris.every((u) => isAllowedRedirect(String(u)))) {
+    if (
+      info.redirect_uris.length === 0 ||
+      !info.redirect_uris.every((u) => isAllowedRedirect(String(u)))
+    ) {
       throw new InvalidClientMetadataError("Only Claude can connect to this shop.");
     }
     await ConnectorClientModel.create({
@@ -200,10 +203,7 @@ export const connectorProvider: OAuthServerProvider = {
       await ConnectorGrantModel.deleteOne({ _id: grant._id });
       throw new InvalidTokenError("Please connect again.");
     }
-    await ConnectorGrantModel.updateOne(
-      { _id: grant._id },
-      { $set: { lastUsedAt: new Date() } },
-    );
+    await ConnectorGrantModel.updateOne({ _id: grant._id }, { $set: { lastUsedAt: new Date() } });
     return {
       token,
       clientId: grant.clientId,

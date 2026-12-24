@@ -18,9 +18,7 @@ const heroSchema = z.object({
 
 // Get the hero content (public). Falls back to empty strings before first save.
 router.get("/", async (_req, res) => {
-  const hero = await HeroModel.findOne({ key: HERO_KEY })
-    .select("title subtitle media")
-    .lean();
+  const hero = await HeroModel.findOne({ key: HERO_KEY }).select("title subtitle media").lean();
 
   setPrivateNoStore(res);
   res.json({
@@ -45,9 +43,7 @@ router.put("/", adminRequired, singleMediaUpload, async (req, res) => {
   let previousMediaKey: string | undefined;
 
   if (req.file) {
-    const existing = await HeroModel.findOne({ key: HERO_KEY })
-      .select("media")
-      .lean();
+    const existing = await HeroModel.findOne({ key: HERO_KEY }).select("media").lean();
     previousMediaKey = existing?.media?.key;
 
     const type = mediaTypeFromExtension(path.extname(req.file.originalname).toLowerCase());

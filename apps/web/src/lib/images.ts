@@ -1,9 +1,6 @@
 const CLOUDINARY_UPLOAD_SEGMENT = "/image/upload/";
 
-export function optimizeCloudinaryImage(
-  src: string,
-  transformations = "f_auto,q_auto",
-): string {
+export function optimizeCloudinaryImage(src: string, transformations = "f_auto,q_auto"): string {
   if (!src.includes("res.cloudinary.com") || !src.includes(CLOUDINARY_UPLOAD_SEGMENT)) {
     return src;
   }

@@ -6,10 +6,7 @@ export const dynamic = "force-dynamic";
 
 /** Next writes addresses as they are, and one bare "&" makes the file unreadable. */
 function xmlUrl(path: string) {
-  return absoluteUrl(path)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  return absoluteUrl(path).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

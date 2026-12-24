@@ -20,17 +20,31 @@ async function run(name: string, rawInput: unknown) {
 
 beforeEach(async () => {
   const cat = await CategoryModel.create({ slug: "mice", name: "Mice" });
-  await ProductModel.create({ slug: "g102", title: "Logitech G102", category: cat._id, price: 2300, stock: 1 });
+  await ProductModel.create({
+    slug: "g102",
+    title: "Logitech G102",
+    category: cat._id,
+    price: 2300,
+    stock: 1,
+  });
 });
 
 describe("read tools", () => {
   it("fills defaults and says when a period is empty", async () => {
     const data = await run("getSalesSummary", { period: "today" });
-    expect(data).toMatchObject({ currency: "BDT", orders: 0, note: "No qualifying orders in this period." });
+    expect(data).toMatchObject({
+      currency: "BDT",
+      orders: 0,
+      note: "No qualifying orders in this period.",
+    });
     expect(data.period).toMatchObject({ name: "today", timezone: "Asia/Dhaka" });
 
     const top = await run("getTopSellingProducts", { period: "this_month" });
-    expect(top).toMatchObject({ sortBy: "units", products: [], note: "No products sold in this period." });
+    expect(top).toMatchObject({
+      sortBy: "units",
+      products: [],
+      note: "No products sold in this period.",
+    });
   });
 
   it("uses the dashboard's low-stock threshold by default", async () => {
@@ -39,11 +53,16 @@ describe("read tools", () => {
   });
 
   it("flags ambiguity on search", async () => {
-    expect(await run("searchProduct", { query: "g102" })).toMatchObject({ totalMatches: 1, ambiguous: false });
+    expect(await run("searchProduct", { query: "g102" })).toMatchObject({
+      totalMatches: 1,
+      ambiguous: false,
+    });
   });
 
   it("rejects input outside the schema", () => {
-    expect(getTool("getTopSellingProducts")!.schema.safeParse({ period: "forever" }).success).toBe(false);
+    expect(getTool("getTopSellingProducts")!.schema.safeParse({ period: "forever" }).success).toBe(
+      false,
+    );
     expect(getTool("getLowStockProducts")!.schema.safeParse({ threshold: -1 }).success).toBe(false);
     expect(getTool("searchProduct")!.schema.safeParse({ query: "  " }).success).toBe(false);
   });
@@ -53,6 +72,8 @@ describe("read tools", () => {
   });
 
   it("reports a bad custom range as a tool error", async () => {
-    await expect(run("getSalesSummary", { period: "custom", from: "2026-05-01" })).rejects.toThrow(/needs both/);
+    await expect(run("getSalesSummary", { period: "custom", from: "2026-05-01" })).rejects.toThrow(
+      /needs both/,
+    );
   });
 });

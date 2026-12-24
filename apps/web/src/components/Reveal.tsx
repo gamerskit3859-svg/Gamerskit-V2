@@ -10,7 +10,8 @@ export function Reveal({ children, className }: { children: ReactNode; className
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-40px" }}
       transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-      className={className}>
+      className={className}
+    >
       {children}
     </motion.div>
   );

@@ -1,11 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { adminRequired } from "../lib/auth.js";
-import {
-  OFFER_POSITIONS,
-  POPUP_FREQUENCIES,
-  SiteSettingsModel,
-} from "../models/SiteSettings.js";
+import { OFFER_POSITIONS, POPUP_FREQUENCIES, SiteSettingsModel } from "../models/SiteSettings.js";
 import { setPrivateNoStore } from "../lib/http.js";
 import { getMarketing, type PixelAccount } from "../lib/marketing.js";
 

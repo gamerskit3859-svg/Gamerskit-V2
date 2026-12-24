@@ -4,11 +4,7 @@ export function getCourierStatusText(courier: Order["courier"]): string {
   if (!courier) return "Not sent";
   const responseStatus = getStatusFromResponse(courier.response);
   return (
-    courier.deliveryStatus ||
-    courier.courierStatus ||
-    courier.status ||
-    responseStatus ||
-    "Sent"
+    courier.deliveryStatus || courier.courierStatus || courier.status || responseStatus || "Sent"
   );
 }
 
@@ -33,7 +29,10 @@ const COURIER_STATUS_LABELS: Record<string, string> = {
 
 /** Turn a raw courier state into something a customer can read. */
 export function formatCourierStatus(value: string): string {
-  const key = value.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const key = value
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
   const mapped = COURIER_STATUS_LABELS[key];
   if (mapped) return mapped;
   const words = key.replace(/_/g, " ").trim();
@@ -93,11 +92,7 @@ export function getBalanceAmount(value: unknown): number | null {
   if (!record) return null;
   const data = asRecord(record.data) || record;
   const raw =
-    data.balance ??
-    data.current_balance ??
-    data.currentBalance ??
-    data.amount ??
-    record.balance;
+    data.balance ?? data.current_balance ?? data.currentBalance ?? data.amount ?? record.balance;
   const amount = Number(raw);
   return Number.isFinite(amount) ? amount : null;
 }
@@ -115,19 +110,13 @@ export function getCourierTrackUrl(trackingCode?: string): string | null {
 }
 
 /** Shown to customers in place of that link. */
-export const COURIER_SMS_HINT =
-  "For live tracking, open the link in the SMS from Steadfast.";
+export const COURIER_SMS_HINT = "For live tracking, open the link in the SMS from Steadfast.";
 
 function asRecord(value: unknown): Record<string, unknown> | null {
-  return typeof value === "object" && value !== null
-    ? (value as Record<string, unknown>)
-    : null;
+  return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : null;
 }
 
-function pickString(
-  record: Record<string, unknown> | null,
-  keys: string[],
-): string | null {
+function pickString(record: Record<string, unknown> | null, keys: string[]): string | null {
   if (!record) return null;
   for (const key of keys) {
     const value = record[key];

@@ -47,8 +47,7 @@ AiPendingActionSchema.index({ adminId: 1, status: 1, createdAt: -1 });
 AiPendingActionSchema.index({ status: 1, expiresAt: 1 });
 
 export const AiPendingActionModel =
-  mongoose.models.AiPendingAction ??
-  mongoose.model("AiPendingAction", AiPendingActionSchema);
+  mongoose.models.AiPendingAction ?? mongoose.model("AiPendingAction", AiPendingActionSchema);
 
 export interface AiPendingActionDocument {
   _id: Types.ObjectId;

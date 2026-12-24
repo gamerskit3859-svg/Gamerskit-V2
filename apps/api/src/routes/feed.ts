@@ -59,7 +59,10 @@ function escapeXml(value: unknown): string {
 }
 
 function stripHtml(value: string): string {
-  return value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return value
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function categoryText(product: FeedProduct, categories: Map<string, FeedCategory>): string {
@@ -90,8 +93,7 @@ function feedRows(products: FeedProduct[], categories: Map<string, FeedCategory>
     .map((product) => {
       const category = categoryText(product, categories);
       const description =
-        stripHtml(product.description || product.title).slice(0, 5000) ||
-        product.title;
+        stripHtml(product.description || product.title).slice(0, 5000) || product.title;
       const effectivePrice = getEffectivePrice(product);
       const [image, ...extraImages] = (product.images ?? []).filter(Boolean);
       return {
@@ -163,7 +165,10 @@ function googleTsv(rows: ReturnType<typeof feedRows>): string {
     "google_product_category",
     "identifier_exists",
   ];
-  const clean = (value: unknown) => String(value ?? "").replace(/\t|\r|\n/g, " ").trim();
+  const clean = (value: unknown) =>
+    String(value ?? "")
+      .replace(/\t|\r|\n/g, " ")
+      .trim();
   return [
     headers.join("\t"),
     ...rows.map((row) =>

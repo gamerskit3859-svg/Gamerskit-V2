@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { DEFAULT_LOW_STOCK_THRESHOLD, getLowStockProducts } from "../../services/product.service.js";
+import {
+  DEFAULT_LOW_STOCK_THRESHOLD,
+  getLowStockProducts,
+} from "../../services/product.service.js";
 import { defineTool } from "../types.js";
 
 const schema = z.object({
@@ -24,15 +27,27 @@ export default defineTool({
         maximum: 10000,
         description: `Stock at or below this counts as low. Default ${DEFAULT_LOW_STOCK_THRESHOLD}.`,
       },
-      limit: { type: "integer", minimum: 1, maximum: 50, description: "Max products to return. Default 20." },
-      includeInactive: { type: "boolean", description: "Also include products hidden from the storefront." },
+      limit: {
+        type: "integer",
+        minimum: 1,
+        maximum: 50,
+        description: "Max products to return. Default 20.",
+      },
+      includeInactive: {
+        type: "boolean",
+        description: "Also include products hidden from the storefront.",
+      },
     },
     required: [],
     additionalProperties: false,
   },
   schema,
   handler: async ({ threshold, limit, includeInactive }) => {
-    const { total, outOfStock, items } = await getLowStockProducts({ threshold, limit, includeInactive });
+    const { total, outOfStock, items } = await getLowStockProducts({
+      threshold,
+      limit,
+      includeInactive,
+    });
     return {
       data: {
         threshold,
@@ -42,7 +57,9 @@ export default defineTool({
         returned: items.length,
         products: items,
         ...(total === 0 ? { note: `No products at or below stock ${threshold}.` } : {}),
-        ...(total > items.length ? { note: `${total - items.length} more not shown; raise limit to see them.` } : {}),
+        ...(total > items.length
+          ? { note: `${total - items.length} more not shown; raise limit to see them.` }
+          : {}),
       },
     };
   },

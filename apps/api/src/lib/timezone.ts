@@ -20,9 +20,7 @@ function parseDateParts(value: string): { year: number; month: number; day: numb
 
 export function dhakaDayStartUtc(value: string): Date {
   const { year, month, day } = parseDateParts(value);
-  return new Date(
-    Date.UTC(year, month - 1, day, 0, -DHAKA_UTC_OFFSET_MINUTES, 0, 0),
-  );
+  return new Date(Date.UTC(year, month - 1, day, 0, -DHAKA_UTC_OFFSET_MINUTES, 0, 0));
 }
 
 export function addUtcDays(date: Date, days: number): Date {
@@ -34,11 +32,7 @@ export function addDhakaCalendarDays(dayKey: string, days: number): string {
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
 
-export function dhakaDateKeysBetween(
-  from: string,
-  to: string,
-  maxDays = 370,
-): string[] {
+export function dhakaDateKeysBetween(from: string, to: string, maxDays = 370): string[] {
   const start = dhakaDateToKey(from);
   const end = dhakaDateToKey(to);
   const keys: string[] = [];
@@ -48,10 +42,7 @@ export function dhakaDateKeysBetween(
   return keys;
 }
 
-export function buildDhakaDateRangeFilter(
-  from?: string,
-  to?: string,
-): DateRangeFilter | undefined {
+export function buildDhakaDateRangeFilter(from?: string, to?: string): DateRangeFilter | undefined {
   if (!from && !to) return undefined;
   const range: DateRangeFilter = {};
   if (from) range.$gte = dhakaDayStartUtc(from);

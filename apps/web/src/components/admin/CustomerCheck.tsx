@@ -62,9 +62,7 @@ export function CustomerCheck({
     ? [
         score.parcels && score.parcels !== "0" ? `${score.parcels} parcels` : null,
         score.cancelled && score.cancelled !== "0" ? `${score.cancelled} cancelled` : null,
-        score.reports
-          ? `${score.reports} seller report${score.reports === 1 ? "" : "s"}`
-          : null,
+        score.reports ? `${score.reports} seller report${score.reports === 1 ? "" : "s"}` : null,
         score.level ? `level: ${score.level}` : null,
       ].filter(Boolean)
     : [];

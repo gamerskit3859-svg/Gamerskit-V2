@@ -49,8 +49,7 @@ export default function AdminProfilePage() {
     // Keep the sidebar's name and email in step. A token kept in local
     // storage (rather than the cookie) is swapped for the reissued one.
     const stored =
-      typeof window !== "undefined" &&
-      window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+      typeof window !== "undefined" && window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
     setSession({ token: stored && token ? token : COOKIE_SESSION, user: next });
   }
 
@@ -83,11 +82,8 @@ function Notice({ ok, text }: { ok: boolean; text: string }) {
   return (
     <p
       role={ok ? "status" : "alert"}
-      className={
-        ok
-          ? "flex items-center gap-1.5 text-sm text-emerald-700"
-          : "text-sm text-red-600"
-      }>
+      className={ok ? "flex items-center gap-1.5 text-sm text-emerald-700" : "text-sm text-red-600"}
+    >
       {ok && <CheckCircle2 size={15} />}
       {text}
     </p>
@@ -111,9 +107,7 @@ function DetailsForm({
   const emailChanged = email.trim() !== user.email;
   const needsPassword = emailChanged && user.hasPassword !== false;
   const changed =
-    emailChanged ||
-    name.trim() !== (user.name ?? "") ||
-    phone.trim() !== (user.phone ?? "");
+    emailChanged || name.trim() !== (user.name ?? "") || phone.trim() !== (user.phone ?? "");
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -146,7 +140,8 @@ function DetailsForm({
         <div className="flex items-center gap-4">
           <span
             aria-hidden
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-foreground text-lg font-semibold uppercase text-background">
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-foreground text-lg font-semibold uppercase text-background"
+          >
             {(user.name?.trim() || user.email).slice(0, 1)}
           </span>
           <div className="min-w-0">

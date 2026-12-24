@@ -135,7 +135,10 @@ export default function AccountingPage() {
             <StepButton label="Earlier" onClick={() => setPeriod(step(period, -1))}>
               <ChevronLeft size={17} />
             </StepButton>
-            <span aria-live="polite" className="min-w-28 text-center sm:min-w-32 text-sm font-semibold">
+            <span
+              aria-live="polite"
+              className="min-w-28 text-center sm:min-w-32 text-sm font-semibold"
+            >
               {nameOf(period)}
             </span>
             <StepButton label="Later" disabled={isNow} onClick={() => setPeriod(step(period, 1))}>
@@ -148,7 +151,11 @@ export default function AccountingPage() {
             className="no-print inline-flex rounded-full border border-line bg-bg-soft p-1"
           >
             {[
-              { label: "Month", on: !isYear(period), to: () => (period === today.slice(0, 4) ? today.slice(0, 7) : `${period}-12`) },
+              {
+                label: "Month",
+                on: !isYear(period),
+                to: () => (period === today.slice(0, 4) ? today.slice(0, 7) : `${period}-12`),
+              },
               { label: "Year", on: isYear(period), to: () => period.slice(0, 4) },
             ].map((tab) => (
               <button
@@ -176,9 +183,16 @@ export default function AccountingPage() {
       </AdminPageHeader>
 
       {error && (
-        <p role="alert" className="no-print mb-3 rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-red-700">
+        <p
+          role="alert"
+          className="no-print mb-3 rounded-lg border border-red-100 bg-red-50 p-3 text-sm text-red-700"
+        >
           {error}{" "}
-          <button type="button" onClick={refresh} className="font-medium underline underline-offset-2">
+          <button
+            type="button"
+            onClick={refresh}
+            className="font-medium underline underline-offset-2"
+          >
             Try again
           </button>
         </p>
@@ -186,7 +200,11 @@ export default function AccountingPage() {
       {payouts.failed && (
         <p className={NOTICE}>
           Steadfast could not be asked for new payouts, so the newest ones may be missing here.{" "}
-          <button type="button" onClick={payouts.check} className="font-medium underline underline-offset-2">
+          <button
+            type="button"
+            onClick={payouts.check}
+            className="font-medium underline underline-offset-2"
+          >
             Try again
           </button>
         </p>
@@ -196,8 +214,9 @@ export default function AccountingPage() {
       ))}
       {missing.length > 0 && (
         <p className={NOTICE}>
-          Profit looks higher than it is, because {missing.length === 1 ? "one item" : `${missing.length} items`}{" "}
-          sold without a buying price: {missing.slice(0, 3).join(", ")}
+          Profit looks higher than it is, because{" "}
+          {missing.length === 1 ? "one item" : `${missing.length} items`} sold without a buying
+          price: {missing.slice(0, 3).join(", ")}
           {missing.length > 3 ? ` and ${missing.length - 3} more` : ""}. Add it in{" "}
           <Link href="/admin/products" className="font-medium underline underline-offset-2">
             Products
@@ -223,7 +242,11 @@ export default function AccountingPage() {
               icon={Package}
               iconTone="info"
               value={taka(accounts.costOfGoods + accounts.damagedCost)}
-              hint={accounts.damagedCost > 0 ? `${formatBDT(accounts.damagedCost)} of it damaged` : "What they cost you"}
+              hint={
+                accounts.damagedCost > 0
+                  ? `${formatBDT(accounts.damagedCost)} of it damaged`
+                  : "What they cost you"
+              }
             />
             <StatCard
               label="Expenses"
@@ -344,9 +367,10 @@ function OldTotal({
     onSettled();
     setBusy(false);
   };
-  const span = old.from.endsWith("-01-01") && old.to.endsWith("-12-31")
-    ? old.from.slice(0, 4)
-    : `${old.from} to ${old.to}`;
+  const span =
+    old.from.endsWith("-01-01") && old.to.endsWith("-12-31")
+      ? old.from.slice(0, 4)
+      : `${old.from} to ${old.to}`;
   return (
     <div className={NOTICE}>
       <p>
